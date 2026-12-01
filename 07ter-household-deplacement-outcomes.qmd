@@ -1649,11 +1649,29 @@ modelsummary(list(
 d_strict_mig_es <- dat_migrant_did2s |>
   filter(GROUP == "Control" | (GROUP == "Treatment" & is_strict(IUCN_CAT)))
 
+d_multi_mig_es <- dat_migrant_did2s |>
+  filter(GROUP == "Control" | (GROUP == "Treatment" & is_multi(IUCN_CAT)))
+
+# Référence de l'étude d'événements : sous les données appariées actuelles,
+# le sous-échantillon strict ne compte qu'une seule cohorte traitée (2015)
+# observée aux vagues 1997/2008/2018/2021, donc les bins disponibles sont
+# −5, −4, 1 et 3 : le bin "−1" (référence du modèle pooled) y est vide.
+# On utilise comme référence le dernier bin pré-traitement commun aux deux
+# sous-échantillons (calculé dynamiquement), soit "−4" ici.
+common_pre_ref <- function(d1, d2) {
+  pre <- function(d) {
+    lv <- setdiff(unique(as.character(d$rel_year_2yr2)), "never")
+    as.numeric(lv[lv < 0])
+  }
+  as.character(max(intersect(pre(d1), pre(d2))))
+}
+es_ref <- common_pre_ref(d_strict_mig_es, d_multi_mig_es)
+
 did2s_migrant_es_strict <- did2s(
   data         = d_strict_mig_es,
   yname        = "migrant",
   first_stage  = ~ education + spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1", "never")),
+  second_stage = ~ i(rel_year_2yr2, ref = c(es_ref, "never")),
   treatment    = "treat_on",
   cluster_var  = "cluster_uid",
   weights      = "w_all"
@@ -1666,7 +1684,7 @@ did2s_migrant_es_multi <- did2s(
   data         = d_multi_mig_es,
   yname        = "migrant",
   first_stage  = ~ education + spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1", "never")),
+  second_stage = ~ i(rel_year_2yr2, ref = c(es_ref, "never")),
   treatment    = "treat_on",
   cluster_var  = "cluster_uid",
   weights      = "w_all"
@@ -1677,7 +1695,7 @@ tidy_es_mig <- function(mod, type) {
     filter(grepl("^rel_year_2yr2::", term)) |>
     mutate(
       k = sub("^rel_year_2yr2::", "", term),
-      k = factor(k, levels = c("-5", "-4", "-3", "-2", "0", "1", "2", "3", "4", "5")),
+      k = droplevels(factor(k, levels = c("-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5"))),
       type = type
     ) |>
     arrange(k)
