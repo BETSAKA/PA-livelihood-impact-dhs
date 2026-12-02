@@ -1972,13 +1972,13 @@ L'analyse en event study confirme l'absence d'effet significatif avant le traite
 
 ### Test pour une distance de 15km
 
-**Analyse 15 km suspendue — données dérivées manquantes.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds`, `spatial_covars_spei_staggered_15km.rds`, `hr_<année>_final_15km.rds`, fichiers appariés) n'ont pas pu être récupérés localement : seul un fichier partiel (`spatial_covars_partial_max_temp_15km.rds`) existe. Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les blocs ci-dessous sont conservés à titre de documentation reproductible mais **non exécutés** (`eval: false`). Le bloc d'appariement a été réécrit pour l'implémentation v2 (identique au chapitre 6) ; il sera exécuté, ainsi que le reste de l'analyse, lorsque les dérivés spatiaux 15 km auront été restaurés dans `data/derived_robustness/`.
+**Analyse 15 km — produits spatiaux restaurés.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds` : extractions `mapme.biodiversity` long format ; `spatial_covars_spei_staggered_15km.rds` : SPEI annuel 1981–2021) ont été restaurés à partir de l'extraction fournie par la collaboratrice ; le SPEI 15 km a été précalculé hors rendu par `utils/spei_precompute_15km.R` (même recette que le bloc documentaire ci-dessous, reproduisant la valeur de référence documentée, SPEI 2017 = −2,21 pour la grappe témoin). Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les deux blocs d'acquisition/extraction restent **non exécutés** (`eval: false`) et le bloc SPEI lit l'artefact précalculé ; les blocs aval (classification, consolidation, appariement v2, estimations) sont exécutés et consomment ces produits depuis `data/derived/`.
 
 #### Assignation du traitement
 
 ```{r}
 #| label: classification-15km
-#| eval: false
+#| eval: true
 library(dplyr)
 library(sf)
 library(tmap)
@@ -1987,9 +1987,9 @@ library(tmap)
 buffer_dist <- 15000
 
 # Spécification des AP avant-après 2008--------
-wdpa_before_2008 <- wdpa_terrestre_mod %>%
+wdpa_before_2008 <- pa_sf %>%
   dplyr::filter(STATUS_YR < 2008)
-wdpa_from_2008 <- wdpa_terrestre_mod %>%
+wdpa_from_2008 <- pa_sf %>%
   dplyr::filter(STATUS_YR >= 2008)
 
 # Créer des buffers de 5 km autour des AP
@@ -2713,7 +2713,7 @@ Dans l'ensemble, la série oscille autour de zéro, alternant des périodes humi
 
 ```{r}
 #| label: hr-consolidation-15km-precompute
-#| eval: false
+#| eval: true
 # Covariates spatio-temporelles + classification de traitement
 spatial_covars_spei_15km <- readRDS("data/derived/spatial_covars_spei_staggered_15km.rds")
 all_covars <- spatial_covars_spei_15km %>%
@@ -2841,7 +2841,7 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 
 ```{r}
 #| label: matching-15km
-#| eval: false
+#| eval: true
 
 # Appariement v2 (identique au chapitre 6, utils/matching_v2.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
@@ -2929,7 +2929,7 @@ Cette étape vérifie l'équilibre relatif des variables mesurées dans des unit
 
 ```{r}
 #| label: balance-before-15km
-#| eval: false
+#| eval: true
 # Load 
 hr_list <- setNames(
   lapply(yrs, function(y) read_rds(paste0("data/derived/hr_", y, "_final_15km.rds"))),
@@ -3023,7 +3023,7 @@ L'analyse de l'équilibre avant appariement montre que, pour la plupart des ann�
 
 ```{r}
 #| label: balance-after-15km
-#| eval: false
+#| eval: true
 # Balance test after matching: Quantile- quantile QQ Plot analysis
 check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
   
@@ -3142,7 +3142,7 @@ L'indice de richesse utilisé dans cette section est celui défini dans le plan 
 
 ```{r}
 #| label: did2x2-15km
-#| eval: false
+#| eval: true
 # 2X2 DiD----------------------------------------------
 library(fixest)
 library(broom)
@@ -3373,7 +3373,7 @@ Les tests placebo (1997-2008) montre l'absence de d'effet avant la création des
 
 ```{r}
 #| label: qte-cic-15km
-#| eval: false
+#| eval: true
 # Quantile treatment effects
 # Testing Quantile treatment effect------------------------------
 library(qte)
@@ -3437,7 +3437,7 @@ Pour le placebo (1997-2008), Les ménages les plus pauvres semblent peu affecté
 
 ```{r}
 #| label: staggered-zscore-15km
-#| eval: false
+#| eval: true
 # Staggered DiD-----------------------------------------
 yvar <- "zscore_wealth"
 
@@ -3498,7 +3498,7 @@ Le modèle event study ne met en évidence aucune tendance significative avant l
 
 ```{r}
 #| label: heterogeneity-iucn-15km
-#| eval: false
+#| eval: true
 # DID 2x2-----------------------------------------------------
 dat2 <- dat_15km %>%
   mutate(
