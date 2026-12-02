@@ -838,7 +838,7 @@ Dans l'ensemble, la série oscille autour de zéro, alternant des périodes humi
 
 Nous combinons les clusters de 1997, 2008, 2011, 2013, 2016, 2018 et 2021 avec leurs caractéristiques géophysiques et leur variable de résultat respectif dans un seul dataframe.
 
-**Prétraitement précalculé.** La consolidation ci-dessous (lecture des fichiers DHS bruts, jointure avec les covariables spatiales précalculées et les centiles de richesse) a déjà été exécutée ; ses produits `hr_<année>_final_5km.rds` sont récupérés localement. Le bloc historique est conservé **non exécuté** et le chunk exécutable qui suit charge et valide les produits récupérés.
+**Consolidation à date.** La consolidation ci-dessous (lecture des fichiers DHS bruts, jointure avec les covariables spatiales précalculées — aucune extraction mapme — et les centiles de richesse) est réexécutée à chaque rendu sous la classification alignée sur le chapitre 01 ; elle produit les `hr_<année>_final_5km.rds` que le chunk exécutable suivant recharge et valide.
 
 ```{r}
 #| label: hr-consolidation-5km-precompute
@@ -977,7 +977,7 @@ write_rds(hr_2018_final_5km, "data/derived/hr_2018_final_5km.rds")
 write_rds(hr_2021_final_5km, "data/derived/hr_2021_final_5km.rds")
 
 # Sauvegarde consolidée
-write_rds(hr_consolidated_5km, "data/derived/hr_consolidated_5km_1997_2008_2011_2013_2016_2018_2021.rds")
+write_rds(hr_consolidated, "data/derived/hr_consolidated_5km_1997_2008_2011_2013_2016_2018_2021.rds")
 cat("Données enregistrées\n")
 ```
 
@@ -2722,8 +2722,8 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 # Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
-# remède d'élargissement préenregistré. Ce bloc reste non exécuté tant que
-# les dérivés spatiaux 15 km (hr_<année>_final_15km.rds) ne sont pas restaurés.
+# remède d'élargissement préenregistré. Les produits hr_<année>_final_15km.rds
+# sont reconstruits par le bloc de consolidation 15 km exécuté ci-dessus.
 library(tidyverse)
 library(sf)
 library(cobalt)
@@ -4861,7 +4861,7 @@ source("utils/iucn_sets.R")
 
 # Cache du scénario permanent validé par empreinte md5 des entrées.
 # Si le cache est absent ou périmé (entrées modifiées), la chaîne
-# complète 04 -> 06 est relancée en isolation via
+# complète 04 -> 05 (consolidation + appariement v2) est relancée en isolation via
 # pa_perm_run_substitution(force = TRUE) ; les entrées de production
 # (data/derived/, paper/, docs/) ne sont jamais modifiées.
 matched_perm_sc <- tryCatch(
