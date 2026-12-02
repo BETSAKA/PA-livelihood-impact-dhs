@@ -36,14 +36,15 @@ Anthropometric z-scores are only available in surveys that measured children's h
 
 ¹ The MIS birth histories are truncated to the five years preceding each survey and record far fewer deaths than the adjacent DHS and MICS rounds (9.7–23.5 versus 50–58 under-5 deaths per 1,000 recent births), indicating systematic under-recording of child deaths; the MIS years are therefore excluded from the mortality analysis.
 
-² The MICS-6 birth history file (`bh.sav`) covers all births since 1982; we restrict it to births within the five years preceding the interview so that the mortality outcome has the same definition in every year. WAZ matched counts differ from HAZ by at most two observations (2,761 in total).
+² The MICS-6 birth history file (`bh.sav`) covers all births since 1982; we restrict it to births within 59 months of the interview so that the mortality outcome has the same definition in every year. WAZ matched counts differ from HAZ by at most five observations (2,769 in total).
 
 The MIS surveys (2011, 2013, 2016) did not include anthropometric measurements. The 2008 DHS measured height but not weight, so WAZ is unavailable for that year. Consequently:
 
 - **HAZ analysis**: 4 time points (1997, 2008, 2018, 2021), 3,437 observations.
-- **WAZ analysis**: 3 time points (1997, 2018, 2021), 2,761 observations.
+- **WAZ analysis**: 3 time points (1997, 2018, 2021), 2,769 observations.
 - **Under-5 mortality analysis**: 4 time points (1997, 2008, 2018, 2021), 5,702 births.
 - For comparison, the household-level wealth analysis uses 11,177 observations across the same seven survey years.
+- One further caveat: the 1997 KR window covers ages 0–35 months only (births since mid-1994), narrower than the 0–59-month window of the later rounds. Since under-5 deaths are concentrated in the first two years of life, the effect on the 1997 crude mortality rate is modest, and age-standardized z-scores make the composition difference largely immaterial for HAZ and WAZ.
 
 ## Variable definitions
 
@@ -65,12 +66,12 @@ Height-for-age z-scores measure a child's height relative to the WHO Child Growt
 
 Weight-for-age z-scores measure a child's weight relative to the WHO 2006 reference. A WAZ below −2 SD indicates underweight; below −3 SD indicates severe underweight. This is a composite indicator reflecting both chronic and acute malnutrition.
 
-- DHS: `hw71` (KR file) or `hc71` (PR/HW file). Same coding as HAZ. Available for 1997 and 2021 only (not measured in 2008 Madagascar DHS).
+- DHS: `hw71` (KR file) or `hc71` (PR/HW file). Same coding as HAZ. Among DHS rounds, available for 1997 and 2021 only (the 2008 DHS measured height but not weight).
 - MICS: `WAZ2`. Same coding as `HAZ2`.
 
 ### Under-5 mortality
 
-A binary indicator equal to 1 if a child died before age 5, 0 otherwise. The DHS KR file contains one record for every birth to interviewed women within the five years preceding the survey (children aged 0–59 months at interview), **including children who died**; we verified that the recorded birth dates span exactly this window in every DHS round used here. This is not the complete birth history (that is the BR file, available only for 1997, 2008 and 2021), so the outcome measures under-5 deaths among recent births rather than lifetime mortality.
+A binary indicator equal to 1 if a child died before age 5, 0 otherwise. The DHS KR file contains one record for every birth to interviewed women within the survey's under-5 window — children aged 0–59 months at interview in 2008 and 2021 — **including children who died** (we verified the recorded birth dates against the interview dates). This is not the complete birth history (that is the BR file, available only for 1997, 2008 and 2021), so the outcome measures under-5 deaths among recent births rather than lifetime mortality. In the 1997 round the recorded window is narrower (ages 0–35 months; see the data availability summary).
 
 - DHS (1997, 2008, 2021): `b5` (child is alive: 1 = yes, 0 = no) from the KR files. `b7` (age at death in completed months) is available but not needed for the binary outcome.
 - MIS (2011, 2013, 2016): the birth history is truncated to recent births and deaths are systematically under-recorded (see the data availability summary); these years are excluded from the mortality analysis.
@@ -1267,5 +1268,5 @@ gt(summary_table) |>
   tab_header(title = "Staggered DiD (did2s): static treatment effects on child health outcomes")
 ```
 
-None of the child-health estimates is statistically significant at the 5% level. The static staggered effect on height-for-age is small (−0.05 SD, 95% CI [−0.47, 0.38]); on weight-for-age it is larger in magnitude but equally imprecise (−0.32 SD, 95% CI [−0.74, 0.11]). The mortality point estimate is positive — suggesting worse, not better, survival outcomes near protected areas — but insignificant (+0.02, 95% CI [−0.009, 0.048]). By PA type, the WAZ estimates are marginally significant with opposing signs (strict +0.47 SD, p = 0.07; multi-use −0.41 SD, p = 0.06); given the number of models estimated and the null long-window 2×2 check for WAZ (−0.07, SE 0.18), we read this pattern as suggestive heterogeneity at best. Given the width of the intervals and the modest matched samples — particularly around the 1997 baseline — these results are best read as under-powered rather than as evidence of precisely estimated null effects. The mortality outcome measures under-5 deaths among births in the five years preceding each survey (see the data availability summary); the MIS years are excluded because their birth histories under-record deaths.
+None of the child-health estimates is statistically significant at the 5% level. The static staggered effect on height-for-age is small (−0.05 SD, 95% CI [−0.47, 0.38]); on weight-for-age it is larger in magnitude but equally imprecise (−0.32 SD, 95% CI [−0.74, 0.11]). The mortality point estimate is positive — suggesting worse, not better, survival outcomes near protected areas — but insignificant (+0.02, 95% CI [−0.009, 0.048]). By PA type, the WAZ estimates are marginally significant with opposing signs (strict +0.47 SD, p = 0.07; multi-use −0.41 SD, p = 0.06); given the number of models estimated and the null long-window 2×2 check for WAZ (−0.07, SE 0.18), we read this pattern as suggestive heterogeneity at best. Given the width of the intervals and the modest matched samples — particularly around the 1997 baseline — these results are best read as under-powered rather than as evidence of precisely estimated null effects. The mortality outcome measures under-5 deaths among births within the survey's under-5 window (see the data availability summary); the MIS years are excluded because their birth histories under-record deaths.
 ```

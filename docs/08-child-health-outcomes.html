@@ -470,13 +470,14 @@ window.Quarto = {
 </tbody>
 </table>
 <p>¹ The MIS birth histories are truncated to the five years preceding each survey and record far fewer deaths than the adjacent DHS and MICS rounds (9.7–23.5 versus 50–58 under-5 deaths per 1,000 recent births), indicating systematic under-recording of child deaths; the MIS years are therefore excluded from the mortality analysis.</p>
-<p>² The MICS-6 birth history file (<code>bh.sav</code>) covers all births since 1982; we restrict it to births within the five years preceding the interview so that the mortality outcome has the same definition in every year. WAZ matched counts differ from HAZ by at most two observations (2,761 in total).</p>
+<p>² The MICS-6 birth history file (<code>bh.sav</code>) covers all births since 1982; we restrict it to births within 59 months of the interview so that the mortality outcome has the same definition in every year. WAZ matched counts differ from HAZ by at most five observations (2,769 in total).</p>
 <p>The MIS surveys (2011, 2013, 2016) did not include anthropometric measurements. The 2008 DHS measured height but not weight, so WAZ is unavailable for that year. Consequently:</p>
 <ul>
 <li><strong>HAZ analysis</strong>: 4 time points (1997, 2008, 2018, 2021), 3,437 observations.</li>
-<li><strong>WAZ analysis</strong>: 3 time points (1997, 2018, 2021), 2,761 observations.</li>
+<li><strong>WAZ analysis</strong>: 3 time points (1997, 2018, 2021), 2,769 observations.</li>
 <li><strong>Under-5 mortality analysis</strong>: 4 time points (1997, 2008, 2018, 2021), 5,702 births.</li>
 <li>For comparison, the household-level wealth analysis uses 11,177 observations across the same seven survey years.</li>
+<li>One further caveat: the 1997 KR window covers ages 0–35 months only (births since mid-1994), narrower than the 0–59-month window of the later rounds. Since under-5 deaths are concentrated in the first two years of life, the effect on the 1997 crude mortality rate is modest, and age-standardized z-scores make the composition difference largely immaterial for HAZ and WAZ.</li>
 </ul>
 </section>
 </section>
@@ -500,13 +501,13 @@ window.Quarto = {
 <h3 data-number="10.2.2" class="anchored" data-anchor-id="weight-for-age-z-score-waz"><span class="header-section-number">10.2.2</span> Weight-for-age z-score (WAZ)</h3>
 <p>Weight-for-age z-scores measure a child’s weight relative to the WHO 2006 reference. A WAZ below −2 SD indicates underweight; below −3 SD indicates severe underweight. This is a composite indicator reflecting both chronic and acute malnutrition.</p>
 <ul>
-<li>DHS: <code>hw71</code> (KR file) or <code>hc71</code> (PR/HW file). Same coding as HAZ. Available for 1997 and 2021 only (not measured in 2008 Madagascar DHS).</li>
+<li>DHS: <code>hw71</code> (KR file) or <code>hc71</code> (PR/HW file). Same coding as HAZ. Among DHS rounds, available for 1997 and 2021 only (the 2008 DHS measured height but not weight).</li>
 <li>MICS: <code>WAZ2</code>. Same coding as <code>HAZ2</code>.</li>
 </ul>
 </section>
 <section id="under-5-mortality" class="level3" data-number="10.2.3">
 <h3 data-number="10.2.3" class="anchored" data-anchor-id="under-5-mortality"><span class="header-section-number">10.2.3</span> Under-5 mortality</h3>
-<p>A binary indicator equal to 1 if a child died before age 5, 0 otherwise. The DHS KR file contains one record for every birth to interviewed women within the five years preceding the survey (children aged 0–59 months at interview), <strong>including children who died</strong>; we verified that the recorded birth dates span exactly this window in every DHS round used here. This is not the complete birth history (that is the BR file, available only for 1997, 2008 and 2021), so the outcome measures under-5 deaths among recent births rather than lifetime mortality.</p>
+<p>A binary indicator equal to 1 if a child died before age 5, 0 otherwise. The DHS KR file contains one record for every birth to interviewed women within the survey’s under-5 window — children aged 0–59 months at interview in 2008 and 2021 — <strong>including children who died</strong> (we verified the recorded birth dates against the interview dates). This is not the complete birth history (that is the BR file, available only for 1997, 2008 and 2021), so the outcome measures under-5 deaths among recent births rather than lifetime mortality. In the 1997 round the recorded window is narrower (ages 0–35 months; see the data availability summary).</p>
 <ul>
 <li>DHS (1997, 2008, 2021): <code>b5</code> (child is alive: 1 = yes, 0 = no) from the KR files. <code>b7</code> (age at death in completed months) is available but not needed for the binary outcome.</li>
 <li>MIS (2011, 2013, 2016): the birth history is truncated to recent births and deaths are systematically under-recorded (see the data availability summary); these years are excluded from the mortality analysis.</li>
@@ -1089,25 +1090,25 @@ Figure&nbsp;10.3: 2×2 DiD estimates for HAZ
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_z5i22xrjjxtjmrsu101v = TinyTable.createTableFunctions("tinytable_z5i22xrjjxtjmrsu101v");
+      const tableFns_rb2j9wghzrzye0sre4rv = TinyTable.createTableFunctions("tinytable_rb2j9wghzrzye0sre4rv");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_acuxt15ou92ijdb8npz0',}, 
-          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_q0iyv17943ogf6t66de4',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_cqivnwmnv3ue4xvz7wh0',}, 
-          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_yv9t4l8u3u441it5q39n',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_8k2kohej8aff91r7tlme',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_iz6onctux29d8lpwqny1',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_46whhmwfcaxtf22a6j14',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_vydwbw973k0yrjt1a4jl',}, 
+          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_mqwtatqzqem5r0p7i99a',}, 
+          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_o9vog09o3umou3qs661t',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_kb202papnvs9tvluuqib',}, 
+          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_17adogqjfpt7r9cxhtny',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_cn29n2cf7kxpxlkc4jnl',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_r8n3p4yp7kmgmzw38jjo',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_ho66dm8qd11v6n18qlvm',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_bivb7rji10mo1c5w38ex',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_z5i22xrjjxtjmrsu101v.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_rb2j9wghzrzye0sre4rv.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -1116,17 +1117,17 @@ Figure&nbsp;10.3: 2×2 DiD estimates for HAZ
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_acuxt15ou92ijdb8npz0, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_acuxt15ou92ijdb8npz0 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_q0iyv17943ogf6t66de4, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_q0iyv17943ogf6t66de4 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_cqivnwmnv3ue4xvz7wh0, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_cqivnwmnv3ue4xvz7wh0 { text-align: center }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_yv9t4l8u3u441it5q39n, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_yv9t4l8u3u441it5q39n {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_8k2kohej8aff91r7tlme, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_8k2kohej8aff91r7tlme {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_iz6onctux29d8lpwqny1, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_iz6onctux29d8lpwqny1 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_46whhmwfcaxtf22a6j14, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_46whhmwfcaxtf22a6j14 { text-align: left }
-    #tinytable_z5i22xrjjxtjmrsu101v td.tinytable_css_vydwbw973k0yrjt1a4jl, #tinytable_z5i22xrjjxtjmrsu101v th.tinytable_css_vydwbw973k0yrjt1a4jl {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_mqwtatqzqem5r0p7i99a, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_mqwtatqzqem5r0p7i99a {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_o9vog09o3umou3qs661t, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_o9vog09o3umou3qs661t {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_kb202papnvs9tvluuqib, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_kb202papnvs9tvluuqib { text-align: center }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_17adogqjfpt7r9cxhtny, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_17adogqjfpt7r9cxhtny {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_cn29n2cf7kxpxlkc4jnl, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_cn29n2cf7kxpxlkc4jnl {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_r8n3p4yp7kmgmzw38jjo, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_r8n3p4yp7kmgmzw38jjo {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_ho66dm8qd11v6n18qlvm, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_ho66dm8qd11v6n18qlvm { text-align: left }
+    #tinytable_rb2j9wghzrzye0sre4rv td.tinytable_css_bivb7rji10mo1c5w38ex, #tinytable_rb2j9wghzrzye0sre4rv th.tinytable_css_bivb7rji10mo1c5w38ex {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_z5i22xrjjxtjmrsu101v" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_rb2j9wghzrzye0sre4rv" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -1375,25 +1376,25 @@ Figure&nbsp;10.5: 2×2 DiD estimate for WAZ (1997–2021)
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_jt81v40m829e7k5c5uvl = TinyTable.createTableFunctions("tinytable_jt81v40m829e7k5c5uvl");
+      const tableFns_3tg7ls64efitmkixaor0 = TinyTable.createTableFunctions("tinytable_3tg7ls64efitmkixaor0");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_pf0uy732jy1p8m7pihaz',}, 
-          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_psmuxahxsn0iwrspkmhw',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_sprgt31ma68nssmm7deq',}, 
-          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_2v4691qwbi4rv20447q0',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_80g3h5m40prgdmkcfwot',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_jg9f460aumuyr8u8gytv',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_x1rhmkh84jfttj3fhgd1',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_smpo39myocjt49rngufg',}, 
+          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_33ye7u6rcxn98m54i5t7',}, 
+          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_vafy182vuan5iuuvnfp8',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_wzv6a1eatuhffqwlingb',}, 
+          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_ksgwkqfrarqqsjemv2oj',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_03spyt6neubz5xpbk6wo',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_z7eow6krq48wrscdy844',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_nw1rgexsw948f7nionev',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_jegy99dv9q4lknz190io',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_jt81v40m829e7k5c5uvl.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_3tg7ls64efitmkixaor0.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -1402,17 +1403,17 @@ Figure&nbsp;10.5: 2×2 DiD estimate for WAZ (1997–2021)
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_pf0uy732jy1p8m7pihaz, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_pf0uy732jy1p8m7pihaz {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_psmuxahxsn0iwrspkmhw, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_psmuxahxsn0iwrspkmhw {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_sprgt31ma68nssmm7deq, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_sprgt31ma68nssmm7deq { text-align: center }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_2v4691qwbi4rv20447q0, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_2v4691qwbi4rv20447q0 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_80g3h5m40prgdmkcfwot, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_80g3h5m40prgdmkcfwot {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_jg9f460aumuyr8u8gytv, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_jg9f460aumuyr8u8gytv {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_x1rhmkh84jfttj3fhgd1, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_x1rhmkh84jfttj3fhgd1 { text-align: left }
-    #tinytable_jt81v40m829e7k5c5uvl td.tinytable_css_smpo39myocjt49rngufg, #tinytable_jt81v40m829e7k5c5uvl th.tinytable_css_smpo39myocjt49rngufg {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_33ye7u6rcxn98m54i5t7, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_33ye7u6rcxn98m54i5t7 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_vafy182vuan5iuuvnfp8, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_vafy182vuan5iuuvnfp8 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_wzv6a1eatuhffqwlingb, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_wzv6a1eatuhffqwlingb { text-align: center }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_ksgwkqfrarqqsjemv2oj, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_ksgwkqfrarqqsjemv2oj {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_03spyt6neubz5xpbk6wo, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_03spyt6neubz5xpbk6wo {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_z7eow6krq48wrscdy844, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_z7eow6krq48wrscdy844 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_nw1rgexsw948f7nionev, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_nw1rgexsw948f7nionev { text-align: left }
+    #tinytable_3tg7ls64efitmkixaor0 td.tinytable_css_jegy99dv9q4lknz190io, #tinytable_3tg7ls64efitmkixaor0 th.tinytable_css_jegy99dv9q4lknz190io {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_jt81v40m829e7k5c5uvl" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_3tg7ls64efitmkixaor0" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -1663,25 +1664,25 @@ Figure&nbsp;10.7: 2×2 DiD estimates for under-5 mortality
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_gyka06wghz4kqcm9y9js = TinyTable.createTableFunctions("tinytable_gyka06wghz4kqcm9y9js");
+      const tableFns_u589lpw6mog3p6x4mn09 = TinyTable.createTableFunctions("tinytable_u589lpw6mog3p6x4mn09");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_ibksjl8lx4batp2ol3ms',}, 
-          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_hl1agtke8rmcqrlm5eql',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_cycsve4lnybve47izmvu',}, 
-          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_hyul2oxweus20vtzu68p',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_f7ld426ksfiudcbdsvtw',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_iptthp4iyzo6u0y17tvg',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_36nxf5x03lqb7dpbrv4g',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_a1250fioxolk8p38mhpw',}, 
+          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_n7pl1f474zemu7gomzoi',}, 
+          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_qrrq7afoktwcvu78t9cx',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_pmdhy5pyiyb14azavfkt',}, 
+          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_9ws6zrtszlf5g88uqkd3',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_705wkbjda492tmx8jdik',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_sfirypa42wnitmr3fb59',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_to4akxnyu9e6x1b1oz9h',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_fcip3cr8onv7nqnqxb2q',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_gyka06wghz4kqcm9y9js.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_u589lpw6mog3p6x4mn09.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -1690,17 +1691,17 @@ Figure&nbsp;10.7: 2×2 DiD estimates for under-5 mortality
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_ibksjl8lx4batp2ol3ms, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_ibksjl8lx4batp2ol3ms {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_hl1agtke8rmcqrlm5eql, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_hl1agtke8rmcqrlm5eql {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_cycsve4lnybve47izmvu, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_cycsve4lnybve47izmvu { text-align: center }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_hyul2oxweus20vtzu68p, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_hyul2oxweus20vtzu68p {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_f7ld426ksfiudcbdsvtw, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_f7ld426ksfiudcbdsvtw {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_iptthp4iyzo6u0y17tvg, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_iptthp4iyzo6u0y17tvg {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_36nxf5x03lqb7dpbrv4g, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_36nxf5x03lqb7dpbrv4g { text-align: left }
-    #tinytable_gyka06wghz4kqcm9y9js td.tinytable_css_a1250fioxolk8p38mhpw, #tinytable_gyka06wghz4kqcm9y9js th.tinytable_css_a1250fioxolk8p38mhpw {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_n7pl1f474zemu7gomzoi, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_n7pl1f474zemu7gomzoi {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_qrrq7afoktwcvu78t9cx, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_qrrq7afoktwcvu78t9cx {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_pmdhy5pyiyb14azavfkt, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_pmdhy5pyiyb14azavfkt { text-align: center }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_9ws6zrtszlf5g88uqkd3, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_9ws6zrtszlf5g88uqkd3 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_705wkbjda492tmx8jdik, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_705wkbjda492tmx8jdik {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_sfirypa42wnitmr3fb59, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_sfirypa42wnitmr3fb59 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_to4akxnyu9e6x1b1oz9h, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_to4akxnyu9e6x1b1oz9h { text-align: left }
+    #tinytable_u589lpw6mog3p6x4mn09 td.tinytable_css_fcip3cr8onv7nqnqxb2q, #tinytable_u589lpw6mog3p6x4mn09 th.tinytable_css_fcip3cr8onv7nqnqxb2q {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_gyka06wghz4kqcm9y9js" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_u589lpw6mog3p6x4mn09" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -2039,25 +2040,25 @@ Figure&nbsp;10.9: 2×2 DiD for HAZ by PA type
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_1xaw7vx4omhfffiq6yt1 = TinyTable.createTableFunctions("tinytable_1xaw7vx4omhfffiq6yt1");
+      const tableFns_6bbckewojjxhbca9yi6q = TinyTable.createTableFunctions("tinytable_6bbckewojjxhbca9yi6q");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 }, { i: '9', j: 4 } ], css_id: 'tinytable_css_rvwfy5qmwomcx98581ob',}, 
-          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 }, { i: '2', j: 4 } ], css_id: 'tinytable_css_vdnk07k3qmj5s29nplw3',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 }, { i: '1', j: 4 }, { i: '3', j: 4 }, { i: '4', j: 4 }, { i: '5', j: 4 }, { i: '6', j: 4 }, { i: '7', j: 4 }, { i: '8', j: 4 } ], css_id: 'tinytable_css_tbqkcy79zb03d9whsf0b',}, 
-          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 } ], css_id: 'tinytable_css_jl9s2p8o8m69yb9okbf7',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_x1bu7nwzsebw2za2d6kh',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_8d2r6wubcfreuxwbn5wb',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_xkiou7vk9z5nug16y43l',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_mpqwk6njg28zke5eluql',}, 
+          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 }, { i: '9', j: 4 } ], css_id: 'tinytable_css_yznmk573h51v13bvmj28',}, 
+          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 }, { i: '2', j: 4 } ], css_id: 'tinytable_css_g90s1f1i6naz9veexxes',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 }, { i: '1', j: 4 }, { i: '3', j: 4 }, { i: '4', j: 4 }, { i: '5', j: 4 }, { i: '6', j: 4 }, { i: '7', j: 4 }, { i: '8', j: 4 } ], css_id: 'tinytable_css_lb7dsua7pwvlt6p5j2xd',}, 
+          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 } ], css_id: 'tinytable_css_u68829vkgyo1j2f9oy6g',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_w65yuu2chym7zilkr9tv',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_9js4zqv8a15qw4876b2i',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_l2hn0t2bk03m1q3xymqi',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_z27v377pp87c620dwgpk',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_1xaw7vx4omhfffiq6yt1.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_6bbckewojjxhbca9yi6q.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -2066,17 +2067,17 @@ Figure&nbsp;10.9: 2×2 DiD for HAZ by PA type
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_rvwfy5qmwomcx98581ob, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_rvwfy5qmwomcx98581ob {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_vdnk07k3qmj5s29nplw3, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_vdnk07k3qmj5s29nplw3 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_tbqkcy79zb03d9whsf0b, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_tbqkcy79zb03d9whsf0b { text-align: center }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_jl9s2p8o8m69yb9okbf7, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_jl9s2p8o8m69yb9okbf7 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_x1bu7nwzsebw2za2d6kh, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_x1bu7nwzsebw2za2d6kh {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_8d2r6wubcfreuxwbn5wb, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_8d2r6wubcfreuxwbn5wb {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_xkiou7vk9z5nug16y43l, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_xkiou7vk9z5nug16y43l { text-align: left }
-    #tinytable_1xaw7vx4omhfffiq6yt1 td.tinytable_css_mpqwk6njg28zke5eluql, #tinytable_1xaw7vx4omhfffiq6yt1 th.tinytable_css_mpqwk6njg28zke5eluql {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_yznmk573h51v13bvmj28, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_yznmk573h51v13bvmj28 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_g90s1f1i6naz9veexxes, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_g90s1f1i6naz9veexxes {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_lb7dsua7pwvlt6p5j2xd, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_lb7dsua7pwvlt6p5j2xd { text-align: center }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_u68829vkgyo1j2f9oy6g, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_u68829vkgyo1j2f9oy6g {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_w65yuu2chym7zilkr9tv, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_w65yuu2chym7zilkr9tv {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_9js4zqv8a15qw4876b2i, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_9js4zqv8a15qw4876b2i {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_l2hn0t2bk03m1q3xymqi, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_l2hn0t2bk03m1q3xymqi { text-align: left }
+    #tinytable_6bbckewojjxhbca9yi6q td.tinytable_css_z27v377pp87c620dwgpk, #tinytable_6bbckewojjxhbca9yi6q th.tinytable_css_z27v377pp87c620dwgpk {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_1xaw7vx4omhfffiq6yt1" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_6bbckewojjxhbca9yi6q" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -2201,25 +2202,25 @@ Figure&nbsp;10.9: 2×2 DiD for HAZ by PA type
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_tsteo3sbug2ietdp1kvl = TinyTable.createTableFunctions("tinytable_tsteo3sbug2ietdp1kvl");
+      const tableFns_axvto0lfxolgqkqzd7ct = TinyTable.createTableFunctions("tinytable_axvto0lfxolgqkqzd7ct");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 }, { i: '9', j: 4 } ], css_id: 'tinytable_css_g6yt6bmzxbtj22t9c9jr',}, 
-          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 }, { i: '2', j: 4 } ], css_id: 'tinytable_css_eztr8au95hjtjm8554rl',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 }, { i: '1', j: 4 }, { i: '3', j: 4 }, { i: '4', j: 4 }, { i: '5', j: 4 }, { i: '6', j: 4 }, { i: '7', j: 4 }, { i: '8', j: 4 } ], css_id: 'tinytable_css_3rjeuvmq3h0a84l1hfpl',}, 
-          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 } ], css_id: 'tinytable_css_am7ztsmehehi0sjb92j2',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_2fqa5q0lx34r43iy6ymf',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_oyvrgsqpkzby1vzmwvjt',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_amfxkxdi4pm0wkrb0hye',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_k424eszhtonbd9jcar36',}, 
+          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 }, { i: '9', j: 4 } ], css_id: 'tinytable_css_m0s44l15484ky76dzjhx',}, 
+          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 }, { i: '2', j: 4 } ], css_id: 'tinytable_css_cdhzhhppodtok7uezhc3',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 }, { i: '1', j: 4 }, { i: '3', j: 4 }, { i: '4', j: 4 }, { i: '5', j: 4 }, { i: '6', j: 4 }, { i: '7', j: 4 }, { i: '8', j: 4 } ], css_id: 'tinytable_css_ha7nl34r2321yhq8e2ek',}, 
+          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 } ], css_id: 'tinytable_css_q3ikjzcgc58wggwj3gci',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_tm3x4lmwdbsm921qibhb',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_lkrb7d07x6j21dcvtkl4',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_v4t1z3ql8z6bfae2dt77',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_t87u9rbr4494ph16fapk',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_tsteo3sbug2ietdp1kvl.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_axvto0lfxolgqkqzd7ct.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -2228,17 +2229,17 @@ Figure&nbsp;10.9: 2×2 DiD for HAZ by PA type
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_g6yt6bmzxbtj22t9c9jr, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_g6yt6bmzxbtj22t9c9jr {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_eztr8au95hjtjm8554rl, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_eztr8au95hjtjm8554rl {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_3rjeuvmq3h0a84l1hfpl, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_3rjeuvmq3h0a84l1hfpl { text-align: center }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_am7ztsmehehi0sjb92j2, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_am7ztsmehehi0sjb92j2 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_2fqa5q0lx34r43iy6ymf, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_2fqa5q0lx34r43iy6ymf {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_oyvrgsqpkzby1vzmwvjt, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_oyvrgsqpkzby1vzmwvjt {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_amfxkxdi4pm0wkrb0hye, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_amfxkxdi4pm0wkrb0hye { text-align: left }
-    #tinytable_tsteo3sbug2ietdp1kvl td.tinytable_css_k424eszhtonbd9jcar36, #tinytable_tsteo3sbug2ietdp1kvl th.tinytable_css_k424eszhtonbd9jcar36 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_m0s44l15484ky76dzjhx, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_m0s44l15484ky76dzjhx {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_cdhzhhppodtok7uezhc3, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_cdhzhhppodtok7uezhc3 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_ha7nl34r2321yhq8e2ek, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_ha7nl34r2321yhq8e2ek { text-align: center }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_q3ikjzcgc58wggwj3gci, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_q3ikjzcgc58wggwj3gci {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_tm3x4lmwdbsm921qibhb, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_tm3x4lmwdbsm921qibhb {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_lkrb7d07x6j21dcvtkl4, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_lkrb7d07x6j21dcvtkl4 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_v4t1z3ql8z6bfae2dt77, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_v4t1z3ql8z6bfae2dt77 { text-align: left }
+    #tinytable_axvto0lfxolgqkqzd7ct td.tinytable_css_t87u9rbr4494ph16fapk, #tinytable_axvto0lfxolgqkqzd7ct th.tinytable_css_t87u9rbr4494ph16fapk {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_tsteo3sbug2ietdp1kvl" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_axvto0lfxolgqkqzd7ct" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -2508,25 +2509,25 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_qg4zyd07rtx3hfzyesou = TinyTable.createTableFunctions("tinytable_qg4zyd07rtx3hfzyesou");
+      const tableFns_bl23svh0ku5xapeakuoh = TinyTable.createTableFunctions("tinytable_bl23svh0ku5xapeakuoh");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 }, { i: '9', j: 4 } ], css_id: 'tinytable_css_1i12juydmvoe73b0qa4m',}, 
-          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 }, { i: '2', j: 4 } ], css_id: 'tinytable_css_tv2byxr6zbpq67stcrg3',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 }, { i: '1', j: 4 }, { i: '3', j: 4 }, { i: '4', j: 4 }, { i: '5', j: 4 }, { i: '6', j: 4 }, { i: '7', j: 4 }, { i: '8', j: 4 } ], css_id: 'tinytable_css_rkk88f3vqev8t0sygd3t',}, 
-          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 } ], css_id: 'tinytable_css_xx03oti0qpu7g4pldiss',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_vu82kxzvptsfif3pdg4l',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_7lbrejw72f1dddp50hso',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_vcqyowufvuwdg7ggxtnj',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_k46rnfj5al05ly18f3ia',}, 
+          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 }, { i: '9', j: 4 } ], css_id: 'tinytable_css_ppnqwljlfwgmzkd85i6y',}, 
+          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 }, { i: '2', j: 4 } ], css_id: 'tinytable_css_c711j9ybq8qyh95wuo7z',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 }, { i: '1', j: 4 }, { i: '3', j: 4 }, { i: '4', j: 4 }, { i: '5', j: 4 }, { i: '6', j: 4 }, { i: '7', j: 4 }, { i: '8', j: 4 } ], css_id: 'tinytable_css_s865dnnx0a5muprncdlt',}, 
+          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 }, { i: '0', j: 4 } ], css_id: 'tinytable_css_h39chr5gz7xfi37xferr',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_t7ikyzpji370enf9fx36',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_19p1qwrxnug4nbc3h6gw',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_srvqc3jw0l3mqgj3lhxg',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_wos5uinn251wtc74n8wg',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_qg4zyd07rtx3hfzyesou.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_bl23svh0ku5xapeakuoh.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -2535,17 +2536,17 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_1i12juydmvoe73b0qa4m, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_1i12juydmvoe73b0qa4m {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_tv2byxr6zbpq67stcrg3, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_tv2byxr6zbpq67stcrg3 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_rkk88f3vqev8t0sygd3t, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_rkk88f3vqev8t0sygd3t { text-align: center }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_xx03oti0qpu7g4pldiss, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_xx03oti0qpu7g4pldiss {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_vu82kxzvptsfif3pdg4l, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_vu82kxzvptsfif3pdg4l {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_7lbrejw72f1dddp50hso, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_7lbrejw72f1dddp50hso {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_vcqyowufvuwdg7ggxtnj, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_vcqyowufvuwdg7ggxtnj { text-align: left }
-    #tinytable_qg4zyd07rtx3hfzyesou td.tinytable_css_k46rnfj5al05ly18f3ia, #tinytable_qg4zyd07rtx3hfzyesou th.tinytable_css_k46rnfj5al05ly18f3ia {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_ppnqwljlfwgmzkd85i6y, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_ppnqwljlfwgmzkd85i6y {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_c711j9ybq8qyh95wuo7z, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_c711j9ybq8qyh95wuo7z {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_s865dnnx0a5muprncdlt, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_s865dnnx0a5muprncdlt { text-align: center }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_h39chr5gz7xfi37xferr, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_h39chr5gz7xfi37xferr {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_t7ikyzpji370enf9fx36, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_t7ikyzpji370enf9fx36 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_19p1qwrxnug4nbc3h6gw, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_19p1qwrxnug4nbc3h6gw {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_srvqc3jw0l3mqgj3lhxg, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_srvqc3jw0l3mqgj3lhxg { text-align: left }
+    #tinytable_bl23svh0ku5xapeakuoh td.tinytable_css_wos5uinn251wtc74n8wg, #tinytable_bl23svh0ku5xapeakuoh th.tinytable_css_wos5uinn251wtc74n8wg {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_qg4zyd07rtx3hfzyesou" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_bl23svh0ku5xapeakuoh" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -2747,23 +2748,23 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
 <span id="cb52-30"><a href="#cb52-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_header</span>(<span class="at">title =</span> <span class="st">"Staggered DiD (did2s): static treatment effects on child health outcomes"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="qdpajirgww" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#qdpajirgww table {
+<div id="ydecpmkjeo" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#ydecpmkjeo table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#qdpajirgww thead, #qdpajirgww tbody, #qdpajirgww tfoot, #qdpajirgww tr, #qdpajirgww td, #qdpajirgww th {
+#ydecpmkjeo thead, #ydecpmkjeo tbody, #ydecpmkjeo tfoot, #ydecpmkjeo tr, #ydecpmkjeo td, #ydecpmkjeo th {
   border-style: none;
 }
 
-#qdpajirgww p {
+#ydecpmkjeo p {
   margin: 0;
   padding: 0;
 }
 
-#qdpajirgww .gt_table {
+#ydecpmkjeo .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2789,12 +2790,12 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-left-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_caption {
+#ydecpmkjeo .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#qdpajirgww .gt_title {
+#ydecpmkjeo .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2806,7 +2807,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-bottom-width: 0;
 }
 
-#qdpajirgww .gt_subtitle {
+#ydecpmkjeo .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2818,7 +2819,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-top-width: 0;
 }
 
-#qdpajirgww .gt_heading {
+#ydecpmkjeo .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2830,13 +2831,13 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-right-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_bottom_border {
+#ydecpmkjeo .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_col_headings {
+#ydecpmkjeo .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2851,7 +2852,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-right-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_col_heading {
+#ydecpmkjeo .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2871,7 +2872,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   overflow-x: hidden;
 }
 
-#qdpajirgww .gt_column_spanner_outer {
+#ydecpmkjeo .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2883,15 +2884,15 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   padding-right: 4px;
 }
 
-#qdpajirgww .gt_column_spanner_outer:first-child {
+#ydecpmkjeo .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#qdpajirgww .gt_column_spanner_outer:last-child {
+#ydecpmkjeo .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#qdpajirgww .gt_column_spanner {
+#ydecpmkjeo .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2903,11 +2904,11 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   width: 100%;
 }
 
-#qdpajirgww .gt_spanner_row {
+#ydecpmkjeo .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#qdpajirgww .gt_group_heading {
+#ydecpmkjeo .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2933,7 +2934,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   text-align: left;
 }
 
-#qdpajirgww .gt_empty_group_heading {
+#ydecpmkjeo .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2948,15 +2949,15 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   vertical-align: middle;
 }
 
-#qdpajirgww .gt_from_md > :first-child {
+#ydecpmkjeo .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#qdpajirgww .gt_from_md > :last-child {
+#ydecpmkjeo .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#qdpajirgww .gt_row {
+#ydecpmkjeo .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2975,7 +2976,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   overflow-x: hidden;
 }
 
-#qdpajirgww .gt_stub {
+#ydecpmkjeo .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2988,7 +2989,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   padding-right: 5px;
 }
 
-#qdpajirgww .gt_stub_row_group {
+#ydecpmkjeo .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3002,15 +3003,15 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   vertical-align: top;
 }
 
-#qdpajirgww .gt_row_group_first td {
+#ydecpmkjeo .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#qdpajirgww .gt_row_group_first th {
+#ydecpmkjeo .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#qdpajirgww .gt_summary_row {
+#ydecpmkjeo .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3020,16 +3021,16 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   padding-right: 5px;
 }
 
-#qdpajirgww .gt_first_summary_row {
+#ydecpmkjeo .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_first_summary_row.thick {
+#ydecpmkjeo .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#qdpajirgww .gt_last_summary_row {
+#ydecpmkjeo .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3039,7 +3040,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-bottom-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_grand_summary_row {
+#ydecpmkjeo .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3049,7 +3050,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   padding-right: 5px;
 }
 
-#qdpajirgww .gt_first_grand_summary_row {
+#ydecpmkjeo .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3059,7 +3060,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-top-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_last_grand_summary_row_top {
+#ydecpmkjeo .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3069,11 +3070,11 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-bottom-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_striped {
+#ydecpmkjeo .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#qdpajirgww .gt_table_body {
+#ydecpmkjeo .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3082,7 +3083,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-bottom-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_footnotes {
+#ydecpmkjeo .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3096,7 +3097,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-right-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_footnote {
+#ydecpmkjeo .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -3105,7 +3106,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   padding-right: 5px;
 }
 
-#qdpajirgww .gt_sourcenotes {
+#ydecpmkjeo .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3119,7 +3120,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   border-right-color: #D3D3D3;
 }
 
-#qdpajirgww .gt_sourcenote {
+#ydecpmkjeo .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -3127,72 +3128,72 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
   padding-right: 5px;
 }
 
-#qdpajirgww .gt_left {
+#ydecpmkjeo .gt_left {
   text-align: left;
 }
 
-#qdpajirgww .gt_center {
+#ydecpmkjeo .gt_center {
   text-align: center;
 }
 
-#qdpajirgww .gt_right {
+#ydecpmkjeo .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#qdpajirgww .gt_font_normal {
+#ydecpmkjeo .gt_font_normal {
   font-weight: normal;
 }
 
-#qdpajirgww .gt_font_bold {
+#ydecpmkjeo .gt_font_bold {
   font-weight: bold;
 }
 
-#qdpajirgww .gt_font_italic {
+#ydecpmkjeo .gt_font_italic {
   font-style: italic;
 }
 
-#qdpajirgww .gt_super {
+#ydecpmkjeo .gt_super {
   font-size: 65%;
 }
 
-#qdpajirgww .gt_footnote_marks {
+#ydecpmkjeo .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#qdpajirgww .gt_asterisk {
+#ydecpmkjeo .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#qdpajirgww .gt_indent_1 {
+#ydecpmkjeo .gt_indent_1 {
   text-indent: 5px;
 }
 
-#qdpajirgww .gt_indent_2 {
+#ydecpmkjeo .gt_indent_2 {
   text-indent: 10px;
 }
 
-#qdpajirgww .gt_indent_3 {
+#ydecpmkjeo .gt_indent_3 {
   text-indent: 15px;
 }
 
-#qdpajirgww .gt_indent_4 {
+#ydecpmkjeo .gt_indent_4 {
   text-indent: 20px;
 }
 
-#qdpajirgww .gt_indent_5 {
+#ydecpmkjeo .gt_indent_5 {
   text-indent: 25px;
 }
 
-#qdpajirgww .katex-display {
+#ydecpmkjeo .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#qdpajirgww div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#ydecpmkjeo div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3290,7 +3291,7 @@ Figure&nbsp;10.10: 2×2 DiD for under-5 mortality by PA type
 </div>
 </div>
 </div>
-<p>None of the child-health estimates is statistically distinguishable from zero at conventional levels. The static staggered effect on height-for-age is small (−0.05 SD, 95% CI [−0.47, 0.38]) and the effect on weight-for-age is similarly imprecise (−0.07 SD, 95% CI [−0.41, 0.27]). The mortality point estimates are positive — suggesting worse, not better, survival outcomes near protected areas — but insignificant (+0.02, 95% CI [−0.009, 0.048]). By PA type, strict PAs show positive but imprecise anthropometric coefficients (HAZ +0.64, WAZ +0.30), while multi-use PAs show small negative or null ones. Given the width of these intervals and the modest matched samples — particularly around the 1997 baseline — these results are best read as under-powered rather than as evidence of precisely estimated null effects. The mortality outcome measures under-5 deaths among births in the five years preceding each survey (see the data availability summary); the MIS years are excluded because their birth histories under-record deaths. ```</p>
+<p>None of the child-health estimates is statistically significant at the 5% level. The static staggered effect on height-for-age is small (−0.05 SD, 95% CI [−0.47, 0.38]); on weight-for-age it is larger in magnitude but equally imprecise (−0.32 SD, 95% CI [−0.74, 0.11]). The mortality point estimate is positive — suggesting worse, not better, survival outcomes near protected areas — but insignificant (+0.02, 95% CI [−0.009, 0.048]). By PA type, the WAZ estimates are marginally significant with opposing signs (strict +0.47 SD, p = 0.07; multi-use −0.41 SD, p = 0.06); given the number of models estimated and the null long-window 2×2 check for WAZ (−0.07, SE 0.18), we read this pattern as suggestive heterogeneity at best. Given the width of the intervals and the modest matched samples — particularly around the 1997 baseline — these results are best read as under-powered rather than as evidence of precisely estimated null effects. The mortality outcome measures under-5 deaths among births within the survey’s under-5 window (see the data availability summary); the MIS years are excluded because their birth histories under-record deaths. ```</p>
 
 
 </section>
