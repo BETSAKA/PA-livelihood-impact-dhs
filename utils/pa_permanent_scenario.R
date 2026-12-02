@@ -2,8 +2,8 @@
 # Sensibilité de la datation du traitement : décrets de création
 # permanents (scénario "permanent")
 #
-# Logique réutilisable partagée par le chapitre 08
-# (08-sensitivity-checks.qmd, section « Sensibilité à la datation du
+# Logique réutilisable partagée par le chapitre 10
+# (10-sensitivity-checks.qmd, section « Sensibilité à la datation du
 # traitement »). Elle reproduit verbatim la chaîne de production
 # 04-variable-consolidation.qmd (jointure build_year) ->
 # 05-matching.qmd (appariement génétique v2, utils/matching_v2.R) ->

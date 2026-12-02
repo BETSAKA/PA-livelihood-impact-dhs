@@ -1,7 +1,7 @@
 # =====================================================================
 # treatment_classification_robustness.R — classification des grappes
 # DHS/MICS pour les variantes géographiques de robustesse (buffers
-# 5 km / 15 km du chapitre 08), strictement alignée sur la logique de
+# 5 km / 15 km du chapitre 10), strictement alignée sur la logique de
 # 01-treatment-assignation.qmd (spécification principale) :
 #   - univers de traitement : AP terrestres hors "Proposed", STATUS_YR
 #     2008–dernière vague, hors lac Kinkony (décision d'équipe) ;
@@ -23,7 +23,7 @@
 # (buffer_dist = 5 000 / 15 000 au lieu de 10 000).
 #
 # Toutes les fonctions et variables sont préfixées tc_ pour éviter toute
-# collision avec l'environnement du chapitre 08 (qui définit notamment
+# collision avec l'environnement du chapitre 10 (qui définit notamment
 # pa_first et survey_reference_date avec des recettes distinctes).
 # =====================================================================
 

@@ -19,7 +19,7 @@
 # Les colonnes de classification embarquées dans l'extraction source
 # (groupe, WDPAID, STATUS_YR, IUCN_CAT, dist_km) sont volontairement
 # écartées : la classification 15 km est rejointe à l'étape de
-# consolidation du chapitre 08 depuis l'export courant de 01.
+# consolidation du chapitre 10 depuis l'export courant de 01.
 #
 # Usage (console R, à la racine du projet) :
 #   source("utils/spei_precompute_15km.R")
@@ -152,7 +152,7 @@ clusters_sf <- sf::st_as_sf(
 ) |>
   dplyr::mutate(lat = LATNUM)
 
-# ---- SPEI (identique au bloc 15 km du chapitre 08) ------------------
+# ---- SPEI (identique au bloc 15 km du chapitre 10) ------------------
 compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
   d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
   d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
