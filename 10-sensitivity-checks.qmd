@@ -894,7 +894,22 @@ build_year <- function(hr_object,
                  names_to = "indicator", values_to = "data") %>%
     unnest(data) %>%
     filter(indicator != "spei_wc" | year(datetime) %in% spei_years) %>%
-    mutate(year_indicator = paste0(indicator, "_", year(datetime))) %>%
+    # Alignement sur la consolidation 04 : covariables statiques datées de
+    # l'année d'extraction - 1 (ex. treecover 1999) ramenées au millésime
+    # nominal 2000 — mêmes noms de colonnes que le bras principal.
+    mutate(
+      dt_year = year(datetime),
+      dt_year = if_else(
+        !is.na(datetime) &
+          indicator %in% c("treecover_area", "slope", "elevation",
+                           "population_count", "traveltime_2000") &
+          inherits(datetime, "POSIXct") &
+          dt_year == 1999,
+        2000,
+        dt_year
+      ),
+      year_indicator = paste0(indicator, "_", dt_year)
+    ) %>%
     select(hv001, hv002, year_indicator, value)
   
   df_wide <- df_long %>%
@@ -2635,7 +2650,22 @@ build_year <- function(hr_object,
                  names_to = "indicator", values_to = "data") %>%
     unnest(data) %>%
     dplyr::filter(indicator != "spei_wc" | year(datetime) %in% spei_years) %>%
-    dplyr::mutate(year_indicator = paste0(indicator, "_", year(datetime))) %>%
+    # Alignement sur la consolidation 04 : covariables statiques datées de
+    # l'année d'extraction - 1 (ex. treecover 1999) ramenées au millésime
+    # nominal 2000 — mêmes noms de colonnes que le bras principal.
+    dplyr::mutate(
+      dt_year = year(datetime),
+      dt_year = if_else(
+        !is.na(datetime) &
+          indicator %in% c("treecover_area", "slope", "elevation",
+                           "population_count", "traveltime_2000") &
+          inherits(datetime, "POSIXct") &
+          dt_year == 1999,
+        2000,
+        dt_year
+      ),
+      year_indicator = paste0(indicator, "_", dt_year)
+    ) %>%
     dplyr::select(hv001, hv002, year_indicator, value)
   
   df_wide <- df_long %>%

@@ -311,8 +311,13 @@ pa_perm_run_matching_year <- function(year) {
   matching_variables <- pa_perm_matching_variables
   dat_m <- dat |>
     dplyr::filter(GROUP %in% c("Treatment", "Control")) |>
-    dplyr::mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L)) |>
-    tidyr::drop_na(dplyr::all_of(intersect(matching_variables, names(.))))
+    dplyr::mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L))
+  # NB : pas de pipe natif ici — names(.) n'existe pas avec |> ; étape
+  # séparée pour que l'intersection voie les colonnes après mutate().
+  dat_m <- tidyr::drop_na(
+    dat_m,
+    dplyr::all_of(intersect(matching_variables, names(dat_m)))
+  )
   n_treat <- sum(dat_m$treatment == 1, na.rm = TRUE)
   n_ctrl <- sum(dat_m$treatment == 0, na.rm = TRUE)
   prop_ids <- readr::read_csv(
