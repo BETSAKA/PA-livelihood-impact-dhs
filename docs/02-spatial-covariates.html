@@ -243,27 +243,39 @@ div.csl-indent {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./08-sensitivity-checks.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Sensitivity tests</span></span></a>
+  <a href="./08-child-health-outcomes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Child health outcomes: anthropometric z-scores and under-5 mortality</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./09-puissance-test.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Puissance statistique</span></span></a>
+  <a href="./09-household-deplacement-outcomes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Migration outcomes: household mobility</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-sensitivity-checks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Sensitivity tests</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-puissance-test.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Puissance statistique</span></span></a>
   </div>
 </li>
       </ul>
   </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./10-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Interpretation</span></span></a>
+  <a href="./12-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Interpretation</span></span></a>
   </div>
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./11-references.html" class="sidebar-item-text sidebar-link">
+  <a href="./13-references.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">References</span></a>
   </div>
 </li>
@@ -305,7 +317,7 @@ div.csl-indent {
 </header>
 
 
-<p>Ce document vise à charger les données géophysiques des ménages à l’aide du package R mapme.biodiversity (<a href="https://mapme-initiative.github.io/mapme.biodiversity/index.html" class="uri">https://mapme-initiative.github.io/mapme.biodiversity/index.html</a>) <span class="citation" data-cites="Gorgen2022">Görgen and Bhandari (<a href="11-references.html#ref-Gorgen2022" role="doc-biblioref">2022</a>)</span>. Ce package va automatiser la récupération de données volumineuses au format raster et leur traitement pour produire une série d’indicateurs appliqués à des polygones.</p>
+<p>Ce document vise à charger les données géophysiques des ménages à l’aide du package R mapme.biodiversity (<a href="https://mapme-initiative.github.io/mapme.biodiversity/index.html" class="uri">https://mapme-initiative.github.io/mapme.biodiversity/index.html</a>) <span class="citation" data-cites="Gorgen2022">Görgen and Bhandari (<a href="13-references.html#ref-Gorgen2022" role="doc-biblioref">2022</a>)</span>. Ce package va automatiser la récupération de données volumineuses au format raster et leur traitement pour produire une série d’indicateurs appliqués à des polygones.</p>
 <section id="données-dhs" class="level2" data-number="3.1">
 <h2 data-number="3.1" class="anchored" data-anchor-id="données-dhs"><span class="header-section-number">3.1</span> Données DHS</h2>
 <p>Avant le chargement des données des clusters GPS, nous définissons les systèmes de coordonnées. Les coordonnées GPS sont fournies dans le système de référence géographique WGS 84 (EPSG: 4326). Toutefois, pour effectuer des calculs précis de distances ou de surfaces, nous utilisons le système de projection officiel de Madagascar, qui est le Laborde (EPSG: 29702). On travaille en 4326 puis on le transforme en 29702 lorsque les opérations métriques sont nécessaires. Après le chargement des données, certains clusters n’ont pas de coordonnées valides (0,0). On les retire pour éviter des erreurs dans les calculs géospatiaux. On regroupe ensuite les clusters de l’année 1997, 2008, 2011, 2013, 2016 et 2021 et 2021 dans un seul objet spatial pour faciliter les opérations ultérieures. Puis, on applique un buffer zone de 10 km autour de chaque cluster, qui serviront à extraire les données géophysiques et à analyser les expositions à certaines zones.</p>
@@ -403,11 +415,11 @@ Geodetic CRS:  WGS 84</code></pre>
 <h1 data-number="4"><span class="header-section-number">4</span> Chargement des données géophysiques des ménages</h1>
 <p>Nous allons charger et extraire les données sur les données géophysiques des ménages qui serviront de variables d’appariement et de variables de contrôle pour l’analyse. Ces covariables sont des covariables succeptibles d’influencer le traitement (aires protégées créées à proximité du ménage) et le résultat (wealth index et inégalité des ménages):</p>
 <ul>
-<li><p>Le couvert forestier en 2000 <span class="citation" data-cites="Hansen2013"><span class="nocase">Hansen et al.</span> (<a href="11-references.html#ref-Hansen2013" role="doc-biblioref">2013</a>)</span></p></li>
-<li><p>La pente et l’altitude <span class="citation" data-cites="NASAJPL2020">NASA JPL (<a href="11-references.html#ref-NASAJPL2020" role="doc-biblioref">2020</a>)</span></p></li>
-<li><p>La densité de population en 2000 <span class="citation" data-cites="WorldPop2018">WorldPop and CIESIN (<a href="11-references.html#ref-WorldPop2018" role="doc-biblioref">2018</a>)</span></p></li>
-<li><p>L’accessibilité en 2000 <span class="citation" data-cites="Uchida2011">Uchida and Nelson (<a href="11-references.html#ref-Uchida2011" role="doc-biblioref">2011</a>)</span></p></li>
-<li><p>Les données worldclim <span class="citation" data-cites="VicenteSerrano2010">Vicente-Serrano et al. (<a href="11-references.html#ref-VicenteSerrano2010" role="doc-biblioref">2010</a>)</span></p></li>
+<li><p>Le couvert forestier en 2000 <span class="citation" data-cites="Hansen2013"><span class="nocase">Hansen et al.</span> (<a href="13-references.html#ref-Hansen2013" role="doc-biblioref">2013</a>)</span></p></li>
+<li><p>La pente et l’altitude <span class="citation" data-cites="NASAJPL2020">NASA JPL (<a href="13-references.html#ref-NASAJPL2020" role="doc-biblioref">2020</a>)</span></p></li>
+<li><p>La densité de population en 2000 <span class="citation" data-cites="WorldPop2018">WorldPop and CIESIN (<a href="13-references.html#ref-WorldPop2018" role="doc-biblioref">2018</a>)</span></p></li>
+<li><p>L’accessibilité en 2000 <span class="citation" data-cites="Uchida2011">Uchida and Nelson (<a href="13-references.html#ref-Uchida2011" role="doc-biblioref">2011</a>)</span></p></li>
+<li><p>Les données worldclim <span class="citation" data-cites="VicenteSerrano2010">Vicente-Serrano et al. (<a href="13-references.html#ref-VicenteSerrano2010" role="doc-biblioref">2010</a>)</span></p></li>
 </ul>
 <p>Afin d’automatiser le téléchargement et la gestion de ces données spatiales, nous configurons notre environnement de travail à l’aide de mapme.biodiversity. Nous utilisons la fonction get_resources () pour cela en démarrant un chronomètre avec le package tictoc pour suivre le temps d’exécution du bloc de code.</p>
 <div class="cell">
