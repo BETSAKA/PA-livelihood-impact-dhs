@@ -1050,7 +1050,7 @@ matching_variables <- c(
   "population_count_2000","traveltime_2000_2000"
 )
 
-# Appariement v2 (identique au chapitre 6, utils/matching_v2.R) : optimisation
+# Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
 # remède d'élargissement préenregistré. Caches suffixés _5km dans
@@ -1318,7 +1318,7 @@ walk(yrs, function(y){
 })
 ```
 
-Après le matching, pour l'ensemble des variables de chaque année, la différence moyenne standardisée est nettement améliorée : toutes les covariables passent sous le seuil de 0.1 dans les six vagues, à la seule exception marginale du temps de déplacement en 2016 (0.104). La densité de population — la covariable la plus déséquilibrée avant appariement (SMD jusqu'à 8.5 en 2013) — est ramenée sous 0.1 dans toutes les vagues (maximum 0.093 en 2016). Cela s'explique par le fait que les aires protégées ne sont pas implantées de manière aléatoire dans le paysage: celles gérées pour la conservation de la biodiversité se situent généralement dans des zones plus isolées et moins peuplées, tandis que les aires gérées pour des usages mixtes sont entourées de populations plus denses. Comme le souligne @chung2018 "la densité démographique autour des zones protégées gérées à des fins mixtes est également plus élevée que celle des zones protégées gérées principalement pour la conservation de la biodiversité." Ce manque d'overlap dans la distribution de la densité de population rendait cette covariable difficile à équilibrer sous l'ancienne implémentation de l'appariement ; l'optimisation génétique des poids (max |SMD| ≤ 0.1, cf. chapitre 6) y parvient désormais dans toutes les vagues.
+Après le matching, pour l'ensemble des variables de chaque année, la différence moyenne standardisée est nettement améliorée : toutes les covariables passent sous le seuil de 0.1 dans les six vagues, à la seule exception marginale du temps de déplacement en 2016 (0.104). La densité de population — la covariable la plus déséquilibrée avant appariement (SMD jusqu'à 8.5 en 2013) — est ramenée sous 0.1 dans toutes les vagues (maximum 0.093 en 2016). Cela s'explique par le fait que les aires protégées ne sont pas implantées de manière aléatoire dans le paysage: celles gérées pour la conservation de la biodiversité se situent généralement dans des zones plus isolées et moins peuplées, tandis que les aires gérées pour des usages mixtes sont entourées de populations plus denses. Comme le souligne @chung2018 "la densité démographique autour des zones protégées gérées à des fins mixtes est également plus élevée que celle des zones protégées gérées principalement pour la conservation de la biodiversité." Ce manque d'overlap dans la distribution de la densité de population rendait cette covariable difficile à équilibrer sous l'ancienne implémentation de l'appariement ; l'optimisation génétique des poids (max |SMD| ≤ 0.1, cf. chapitre 5) y parvient désormais dans toutes les vagues.
 
 #### Estimation
 
@@ -2719,7 +2719,7 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 #| label: matching-15km
 #| eval: true
 
-# Appariement v2 (identique au chapitre 6, utils/matching_v2.R) : optimisation
+# Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
 # remède d'élargissement préenregistré. Ce bloc reste non exécuté tant que
@@ -3552,7 +3552,7 @@ res_zscore <- run_did2s_es(dat3, "zscore_wealth")
 
 ## Sensibilité au mode d'appariement (GenMatch par défaut)
 
-Le chapitre 6 retient pour l'appariement une implémentation « v2 » (cf. chapitre 6, Méthodes) : optimisation génétique des poids de la distance de Mahalanobis généralisée sur la cible préenregistrée (max |SMD| ≤ 0,1), puis assignation gloutonne 1:1 sans remise sous un caliper de distance, élargi si nécessaire selon le remède préenregistré. Ce choix d'implémentation était rendu nécessaire par les limites des fonctions d'origine (cf. l'encadré « Écarts de mise en œuvre » du chapitre 6). Afin de vérifier que les résultats ne dépendent pas de ces choix, nous ré-estimons ici la spécification principale en remplaçant l'appariement v2 par un genetic matching « manuel » calqué sur les réglages par défaut du package `Matching` : fonction objectif par défaut de `GenMatch()` (optimisation lexicographique des p-values des tests t et de Kolmogorov-Smirnov, covariable par covariable), appariement 1:1 **avec remise** et **sans caliper** — l'usage standard dans la littérature. Les covariables, les échantillons éligibles et la procédure d'estimation (DID échelonnée de Gardner–Butts, cf. chapitre 7) sont identiques à la spécification principale.
+Le chapitre 5 retient pour l'appariement une implémentation « v2 » (cf. chapitre 5, Méthodes) : optimisation génétique des poids de la distance de Mahalanobis généralisée sur la cible préenregistrée (max |SMD| ≤ 0,1), puis assignation gloutonne 1:1 sans remise sous un caliper de distance, élargi si nécessaire selon le remède préenregistré. Ce choix d'implémentation était rendu nécessaire par les limites des fonctions d'origine (cf. l'encadré « Écarts de mise en œuvre » du chapitre 5). Afin de vérifier que les résultats ne dépendent pas de ces choix, nous ré-estimons ici la spécification principale en remplaçant l'appariement v2 par un genetic matching « manuel » calqué sur les réglages par défaut du package `Matching` : fonction objectif par défaut de `GenMatch()` (optimisation lexicographique des p-values des tests t et de Kolmogorov-Smirnov, covariable par covariable), appariement 1:1 **avec remise** et **sans caliper** — l'usage standard dans la littérature. Les covariables, les échantillons éligibles et la procédure d'estimation (DID échelonnée de Gardner–Butts, cf. chapitre 7) sont identiques à la spécification principale.
 
 ### Appariement selon les réglages par défaut de GenMatch
 
@@ -3631,7 +3631,7 @@ run_genmatch_default <- function(year, overwrite = FALSE) {
 yrs_gm <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 res_gm <- setNames(lapply(yrs_gm, run_genmatch_default), yrs_gm)
 
-# Équilibre obtenu : comparaison GenMatch défauts vs implémentation v2 (chapitre 6)
+# Équilibre obtenu : comparaison GenMatch défauts vs implémentation v2 (chapitre 5)
 bal_cmp <- imap_dfr(res_gm, function(r, y) {
   v2 <- readRDS(glue("data/derived/matching_result_{y}.rds"))$meta
   tibble(
@@ -3647,7 +3647,7 @@ bal_cmp
 write_csv(bal_cmp, "output/balance_genmatch_default_vs_v2.csv")
 ```
 
-Les réglages par défaut convergent très vite (0,6 à 14,5 minutes par vague ; l'algorithme s'arrête dès que la fonction objectif lexicographique cesse de s'améliorer), mais ils laissent un équilibre nettement moins bon que l'implémentation v2 : le max |SMD| après appariement s'échelonne de 0,04 à 0,35 selon la vague et dépasse le seuil préenregistré de 0,1 dans six vagues sur sept, contre une fourchette de 0,01 à 0,08 — toujours sous le seuil — pour l'implémentation principale. Ce constat confirme rétroactivement le choix de la fonction objectif opéré au chapitre 6 : la perte par défaut de `GenMatch()` (p-values des tests t et de Kolmogorov-Smirnov) ne cible pas directement le critère préenregistré, et l'appariement avec remise, sans caliper, réutilise un sous-ensemble restreint de contrôles (les lignes appariées incluent des doublons de contrôles).
+Les réglages par défaut convergent très vite (0,6 à 14,5 minutes par vague ; l'algorithme s'arrête dès que la fonction objectif lexicographique cesse de s'améliorer), mais ils laissent un équilibre nettement moins bon que l'implémentation v2 : le max |SMD| après appariement s'échelonne de 0,04 à 0,35 selon la vague et dépasse le seuil préenregistré de 0,1 dans six vagues sur sept, contre une fourchette de 0,01 à 0,08 — toujours sous le seuil — pour l'implémentation principale. Ce constat confirme rétroactivement le choix de la fonction objectif opéré au chapitre 5 : la perte par défaut de `GenMatch()` (p-values des tests t et de Kolmogorov-Smirnov) ne cible pas directement le critère préenregistré, et l'appariement avec remise, sans caliper, réutilise un sous-ensemble restreint de contrôles (les lignes appariées incluent des doublons de contrôles).
 
 ### Ré-estimation du DID échelonné sous l'appariement par défaut
 
@@ -3728,7 +3728,7 @@ cmp_static <- bind_rows(
     mutate(specification = "GenMatch défauts (avec remise, sans caliper)"),
   broom::tidy(est_static_gm(dat_v2), conf.int = TRUE) |>
     filter(term == "treat_on::1") |>
-    mutate(specification = "Implémentation v2 (chapitre 6)")
+    mutate(specification = "Implémentation v2 (chapitre 5)")
 ) |>
   dplyr::select(specification, estimate, std.error, p.value, conf.low, conf.high) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
@@ -3742,7 +3742,7 @@ cmp_es <- bind_rows(
     mutate(specification = "GenMatch défauts"),
   broom::tidy(est_es_gm(dat_v2), conf.int = TRUE) |>
     filter(grepl("^rel_year_2yr2::", term)) |>
-    mutate(specification = "v2 (chapitre 6)")
+    mutate(specification = "v2 (chapitre 5)")
 ) |>
   dplyr::select(specification, term, estimate, std.error, p.value) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
@@ -4846,7 +4846,7 @@ Cette section évalue la sensibilité des estimations échelonnées du chapitre 
 
 ### Définition et échantillon
 
-L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 06 (`utils/matching_v2.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
+L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_v2.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
 
 L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est **indépendante de la datation** et s'applique à l'identique dans les deux scénarios ; elle se distingue du statut `Excluded` induit par l'absence de décret résolu (Tsinjoarivo Ambalaomby, Ivohiboro, Kinkony Lake). L'incertitude documentaire restante sur Ankafobe (décret 2021-919 vs texte « PROJET » 2026-1526 non adopté) n'a aucune conséquence ici : aucune grappe assignée, cohorte 2022 postérieure à la fenêtre d'observation.
 

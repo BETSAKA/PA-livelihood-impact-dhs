@@ -6,7 +6,7 @@
 # (08-sensitivity-checks.qmd, section « Sensibilité à la datation du
 # traitement »). Elle reproduit verbatim la chaîne de production
 # 04-variable-consolidation.qmd (jointure build_year) ->
-# 06-matching.qmd (appariement génétique v2, utils/matching_v2.R) ->
+# 05-matching.qmd (appariement génétique v2, utils/matching_v2.R) ->
 # 07-estimation_staggered.qmd (préparation dat/dat2 et spécifications
 # did2s échelonnées), en l'appliquant à l'export de classification
 # « permanent » de 01-treatment-assignation.qmd.
@@ -30,7 +30,7 @@
 
 pa_perm_waves <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 
-# Dépendance : implémentation génétique v2 partagée avec 06-matching.qmd
+# Dépendance : implémentation génétique v2 partagée avec 05-matching.qmd
 if (!exists("run_matching_year_v2")) {
   source("utils/matching_v2.R")
 }
@@ -297,7 +297,7 @@ pa_perm_build_year <- function(
 }
 
 # ------------------------------------------------- 06 : appariement ------
-# Règle du 06-matching.qmd (production) : appariement génétique v2
+# Règle du 05-matching.qmd (production) : appariement génétique v2
 # (utils/matching_v2.R) — optimisation genoud des poids sur la cible
 # préenregistrée max |SMD| <= 0.10, puis assignation gloutonne 1:1 sans
 # remise sous caliper de distance, élargi (remède PAP) si nécessaire.
