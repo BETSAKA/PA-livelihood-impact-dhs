@@ -216,6 +216,22 @@ run_matching_year_v2 <- function(
     factor <- caliper_factor
     repeat {
       a <- matching_v2_assign(X, w_star, tr_idx, ct_idx, factor)
+      if (is.null(a$ctrl_col)) {
+        # Remède PAP : caliper trop serré pour compléter l'assignation
+        # gloutonne (pools de contrôles épuisés — covariables au niveau
+        # grappe, lignes de traités identiques) — élargir et réessayer.
+        cat(glue::glue(
+          ">> caliper (facteur {round(factor,3)}) : assignation gloutonne ",
+          "incomplète -> élargissement\n"
+        ))
+        factor <- factor * 1.5
+        if (factor > caliper_factor * 10) {
+          stop(
+            "matching_v2 : aucune assignation complète même au caliper maximal"
+          )
+        }
+        next
+      }
       smd_after <- matching_v2_smd(
         X,
         tr_idx,
