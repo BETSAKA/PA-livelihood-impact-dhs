@@ -1524,7 +1524,7 @@ pre_5km <- dat_5km %>%
 
 f_pre <- as.formula(paste(
   yvar, "~ treat + post + treat_post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre <- feols(f_pre, data = pre_5km, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -1613,7 +1613,7 @@ stopifnot(
 did2s_static_5km <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -1625,7 +1625,7 @@ etable(did2s_static_5km, headers = "did2s statique")
 did2s_es_5km <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -1675,7 +1675,7 @@ yvar <- "zscore_wealth"
 did2s_static_5km_zscore <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -1687,7 +1687,7 @@ etable(did2s_static_5km_zscore, headers = "did2s statique")
 did2s_es_5km_zscore <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -1747,7 +1747,7 @@ cic_res <- suppressWarnings(CiC(
   panel = FALSE, # repeated cross-sections
   se = TRUE, iters = 200, # bootstrap
   probs = seq(0.05, 0.95, 0.05),
-  xformla = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220
+  xformla = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000
 ))
 
 summary(cic_res)
@@ -1770,7 +1770,7 @@ cic_pre <-  suppressWarnings(CiC(
   panel = FALSE, # repeated cross-sections
   se = TRUE, iters = 100, # bootstrap
   probs = seq(0.05, 0.95, 0.05),
-  xformla = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220
+  xformla = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000
 ))
 
 summary(cic_pre)
@@ -1807,7 +1807,7 @@ pre <- dat2 %>%
 # Strict
 f_pre_strict <- as.formula(paste(
   yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -1815,7 +1815,7 @@ m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ c
 # Multi
 f_pre_multi <- as.formula(paste(
   yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre_multi <- feols(f_pre_multi, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -1890,7 +1890,7 @@ run_did2s_es <- function(data, yvar) {
   did2s_static_5km <- did2s(
     data        = data,
     yname       = yvar,
-    first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
     second_stage = ~ treat_on * IUCN_group,
     treatment   = "treat_on",
     cluster_var = "cluster_uid",
@@ -1903,7 +1903,7 @@ run_did2s_es <- function(data, yvar) {
   did2s_es_5km <- did2s(
     data = data,
     yname = yvar, 
-    first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
     second_stage = ~ i(rel_year_binned, IUCN_group, ref = "-1"),
     treatment   = "treat_on",
     cluster_var = "cluster_uid",
@@ -3236,7 +3236,7 @@ pre_15km <- dat_15km %>%
 
 f_pre <- as.formula(paste(
   yvar, "~ treat + post + treat_post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre <- feols(f_pre, data = pre_15km, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -3322,7 +3322,7 @@ stopifnot(
 did2s_static <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -3334,7 +3334,7 @@ etable(did2s_static, headers = "did2s statique")
 did2s_es <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -3393,7 +3393,7 @@ cic_res <- suppressWarnings(CiC(
   panel = FALSE, # repeated cross-sections
   se = TRUE, iters = 200, # bootstrap
   probs = seq(0.05, 0.95, 0.05),
-  xformla = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220
+  xformla = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000
 ))
 
 summary(cic_res)
@@ -3416,7 +3416,7 @@ cic_pre <-  suppressWarnings(CiC(
   panel = FALSE, # repeated cross-sections
   se = TRUE, iters = 100, # bootstrap
   probs = seq(0.05, 0.95, 0.05),
-  xformla = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220
+  xformla = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000
 ))
 
 summary(cic_pre)
@@ -3446,7 +3446,7 @@ yvar <- "zscore_wealth"
 did2s_static <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -3458,7 +3458,7 @@ etable(did2s_static, headers = "did2s statique")
 did2s_es <- did2s(
   data        = dat3,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -3517,7 +3517,7 @@ pre <- dat2 %>%
 # Strict
 f_pre_strict <- as.formula(paste(
   yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -3525,7 +3525,7 @@ m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ c
 # Multi
 f_pre_multi <- as.formula(paste(
   yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre_multi <- feols(f_pre_multi, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -3600,7 +3600,7 @@ run_did2s_es <- function(data, yvar) {
   did2s_static_15km <- did2s(
     data        = data,
     yname       = yvar,
-    first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
     second_stage = ~ treat_on * IUCN_group,
     treatment   = "treat_on",
     cluster_var = "cluster_uid",
@@ -3613,7 +3613,7 @@ run_did2s_es <- function(data, yvar) {
   did2s_es_15km <- did2s(
     data = data,
     yname = yvar, 
-    first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
     second_stage = ~ i(rel_year_binned, IUCN_group, ref = "-1"),
     treatment   = "treat_on",
     cluster_var = "cluster_uid",
@@ -4120,7 +4120,7 @@ pre <- dat %>%
 
 f_pre <- as.formula(paste(
   yvar, "~ treat + post + treat_post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre <- feols(f_pre, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -4163,7 +4163,7 @@ h2_2x2_plot <- ggplot(did_df, aes(x = period, y = estimate)) +
 did2s_static_h2 <- did2s(
   data        = dat2,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -4187,7 +4187,7 @@ dat2 <- dat2 |>
 did2s_es_2yr <- did2s(
   data        = dat2,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_2yr2, ref = c("-1", "never")),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -4310,7 +4310,7 @@ pre_strict <- dat3 %>%
 
 f_pre_strict <- as.formula(paste(
   yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre_strict <- feols(f_pre_strict, data = pre_strict, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -4326,7 +4326,7 @@ pre_multi <- dat3 %>%
 
 f_pre_multi <- as.formula(paste(
   yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220"
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
 ))
 
 m_pre_multi <- feols(f_pre_multi, data = pre_multi, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -4433,89 +4433,195 @@ Dans l’analyse, la variable de résultat peut être corrélée avec des élém
 La première étape est de construire les cohortes de ménage en sélectionnant les moyennes des variables de résultat, des covariables. Le pseudo panel ainsi construit est présenté sous forme de tableau où chaque ligne correspond à une cohorte observée à une année donnée. La dernière étape est de faire une estimation à effet fixe pour corriger les biais liées aux variables non observés, pondérer les observations en fonction de la taille des cohortes.
 
 ```{r}
-library(tidyr)
+#| label: pseudo-panel-cohortes
+# Cohortes conformément au PAP : sexe du chef de ménage × quartile d'année de
+# naissance × région — regroupement exogène et invariant dans le temps —,
+# pondération par l'inverse de la racine carrée de la taille de la cohorte
+# (Dargay 2007).
+library(sf)
+library(haven)
 library(fixest)
-library(readr)
+library(broom)
+library(gt)
 
-# Chargement des données 
 hr_consolidated <- read_rds("data/derived/hr_consolidated_1997_2008_2011_2013_2016_2018_2021.rds")
 
-# Construction des cohortes de ménage
-pseudo_panel <- hr_consolidated %>%
-  group_by(DHSYEAR, hv001) %>%
-  summarise(
-    # Variables de résultat
-    wealth_centile_mean = mean(wealth_centile_rural_simple, na.rm = TRUE),
-    zscore_wealth_mean = mean(zscore_wealth, na.rm = TRUE),
-    
-    # Variables environnementales
-    dist_mean = mean(dist_km, na.rm = TRUE),
-    treecover_mean = mean(treecover_area_2000, na.rm = TRUE),
-    slope_mean = mean(slope_2000, na.rm = TRUE),
-    elevation_mean = mean(elevation_2000, na.rm = TRUE),
-    population_count_mean = mean(population_count_2000, na.rm = TRUE),
-    traveltime_mean = mean(traveltime_2000_2000, na.rm = TRUE),
-    
-    # Variable de contrôle
-    prop_urban = mean(URBAN_RURA == 1, na.rm = TRUE),
-    prop_female_head = mean(hv219 == 2, na.rm = TRUE),
-    prop_male_head = mean(hv219 == 1, na.rm = TRUE),
-    age_mean = mean(hv220, na.rm = TRUE),
-    
-    # Taille de cohorte (nombre de ménages)
-    cohort_size = n(),
-    .groups = "drop"
-  ) %>%
+# Région : hv024 (DHS/MIS) et HH7 (MICS 2018) n'ont ni les mêmes codes ni les
+# mêmes libellés selon les vagues ; harmonisation vers les six anciennes
+# provinces, seule partition régionale stable sur l'ensemble de la période.
+harmonize_province <- function(x) {
+  x <- tolower(trimws(x))
+  case_when(
+    str_detect(x, "analamanga|vakinankaratra|itasy|bongolava|^antananarivo") ~ "antananarivo",
+    str_detect(x, "matsiatra|mania|vatovavy|ihorombe|^atsimo atsinanana|^fianarantsoa") ~ "fianarantsoa",
+    str_detect(x, "^atsinanana|analanjirofo|alaotra|toamasina") ~ "toamasina",
+    str_detect(x, "boeny|sofia|betsiboka|melaky|mahajanga") ~ "mahajanga",
+    str_detect(x, "andrefana|androy|anosy|menabe|tolia") ~ "toliara",
+    str_detect(x, "diana|^sava|antsiranana") ~ "antsiranana",
+    TRUE ~ NA_character_
+  )
+}
+
+regions_dhs <- list(
+  `1997` = "data/raw/dhs/DHS_1997/MDHR31DT/MDHR31FL.DTA",
+  `2008` = "data/raw/dhs/DHS_2008/MDHR51DT/MDHR51FL.DTA",
+  `2011` = "data/raw/dhs/DHS_2011/MDHR61DT/MDHR61FL.DTA",
+  `2016` = "data/raw/dhs/DHS_2016/MDHR71DT/MDHR71FL.DTA",
+  `2021` = "data/raw/dhs/DHS_2021/MDHR81DT/MDHR81FL.DTA"
+) |>
+  imap(\(path, yr) read_dta(path, col_select = c("hv001", "hv002", "hv024")) |>
+         mutate(DHSYEAR = as.integer(yr),
+                province = harmonize_province(as.character(as_factor(hv024))))) |>
+  bind_rows()
+
+regions_mics <- read_sav("data/raw/mics/2018/SPSS datasets/hh.sav") |>
+  transmute(DHSYEAR = 2018L,
+            hv001 = as.integer(HH1),
+            hv002 = as.integer(HH2),
+            province = harmonize_province(tolower(as.character(as_factor(HH7)))))
+
+regions_all <- bind_rows(regions_dhs, regions_mics) |>
+  select(DHSYEAR, hv001, hv002, province)
+stopifnot(!any(is.na(regions_all$province)))
+
+# Distance de chaque grappe à la frontière de l'univers de traitement (AP
+# créées entre 2008 et 2021, même recette que pa_first ci-dessus). Le recalcul
+# est nécessaire : la variable dist_km de la classification n'est définie que
+# pour les grappes traitées, alors que le pseudo panel du PAP requiert une
+# dose (distance) pour l'ensemble des cohortes. Distance tronquée à 10 km
+# conformément au PAP.
+pa_dates <- st_read("data/PA_creation/dynamic_wdpa.gpkg", quiet = TRUE)
+st_geometry(pa_dates) <- "geometry"
+pa_universe <- pa_dates |>
+  filter(MARINE %in% 0:1) |>
+  mutate(WDPAID = as.integer(WDPAID)) |>
+  mutate(DESIG = if_else(
+    WDPAID %in% c(555547961L, 166880L) &
+      DESIG == "Ramsar Site, Wetland of International Importance",
+    "Paysage Harmonieux Protégé", DESIG)) |>
+  filter(DESIG != "Ramsar Site, Wetland of International Importance",
+         STATUS != "Inscribed",
+         zone_type == "external_boundary",
+         is.na(STATUS) | STATUS != "Proposed") |>
+  dplyr::select(WDPAID, valid_from) |>
   mutate(
-    weight = 1 / sqrt(cohort_size),
-    cluster_uid = interaction(DHSYEAR, hv001, drop = TRUE),
-    hv001 = as.factor(hv001),
-    DHSYEAR = as.factor(DHSYEAR)
+    valid_from = as.Date(valid_from),
+    valid_from = if_else(WDPAID == 555697871 & valid_from < as.Date("2015-01-01"),
+                         as.Date("2015-01-01"), valid_from)
+  ) |>
+  group_by(WDPAID) |> slice_min(valid_from, n = 1, with_ties = FALSE) |>
+  ungroup() |> st_drop_geometry() |>
+  filter(lubridate::year(valid_from) >= 2008)
+
+pa_union <- st_read("data/PA_creation/wdpa_data/dynamic_pa_fixed_last.gpkg", quiet = TRUE) |>
+  mutate(WDPAID = as.integer(WDPAID)) |>
+  inner_join(pa_universe, by = "WDPAID") |>
+  st_transform(mdg_crs) |> st_union() |> st_as_sf() |> st_make_valid()
+
+gps_paths <- c(
+  `1997` = "data/raw/dhs/DHS_1997/MDGE32FL/MDGE32FL.shp",
+  `2008` = "data/raw/dhs/DHS_2008/MDGE53FL/MDGE53FL.shp",
+  `2011` = "data/raw/dhs/DHS_2011/MDGE61FL/MDGE61FL.shp",
+  `2016` = "data/raw/dhs/DHS_2016/MDGE71FL/MDGE71FL.shp",
+  `2018` = "data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp",
+  `2021` = "data/raw/dhs/DHS_2021/MDGE81FL/MDGE81FL.shp"
+)
+
+gps_all <- imap(gps_paths, \(path, yr) {
+  g <- st_read(path, quiet = TRUE)
+  if (yr == "2018") {
+    g |> transmute(DHSYEAR = 2018L, DHSCLUST = as.integer(HH1))
+  } else {
+    g |> transmute(DHSYEAR = as.integer(yr), DHSCLUST = as.integer(DHSCLUST))
+  }
+}) |> bind_rows() |> st_transform(mdg_crs)
+
+gps_dist <- gps_all |>
+  mutate(dist_pa_km = units::drop_units(st_distance(gps_all, pa_union)[, 1]) / 1000) |>
+  st_drop_geometry() |>
+  filter(dist_pa_km <= 1600) |>  # exclut les grappes DHS délocalisées hors de Madagascar
+  select(DHSYEAR, DHSCLUST, dist_pa_km)
+
+# SPEI de l'année précédant l'enquête (t-1), même correspondance que le reste du chapitre
+pseudo_panel <- hr_consolidated |>
+  filter(DHSYEAR != 2013) |>  # le recode HR du MIS 2013 ne contient aucune région
+  left_join(regions_all, by = c("DHSYEAR", "hv001", "hv002")) |>
+  left_join(gps_dist, by = c("DHSYEAR", "hv001" = "DHSCLUST")) |>
+  mutate(
+    birth_year     = DHSYEAR - hv220,
+    birth_quartile = ntile(birth_year, 4),  # bornes fixées sur l'échantillon rural poolé
+    sex            = if_else(as.integer(hv219) == 2, "femme", "homme"),
+    spei_t1 = case_when(
+      DHSYEAR == 1997 ~ spei_wc_1996, DHSYEAR == 2008 ~ spei_wc_2007,
+      DHSYEAR == 2011 ~ spei_wc_2010, DHSYEAR == 2016 ~ spei_wc_2015,
+      DHSYEAR == 2018 ~ spei_wc_2017, DHSYEAR == 2021 ~ spei_wc_2020
+    ),
+    dist_pa_10 = pmin(dist_pa_km, 10)
+  ) |>
+  filter(!is.na(province), !is.na(birth_quartile), !is.na(dist_pa_km)) |>
+  group_by(cohort = paste(sex, birth_quartile, province, sep = "_"), DHSYEAR) |>
+  summarise(
+    wealth_centile_mean = mean(wealth_centile_rural_weighted, na.rm = TRUE),
+    spei_mean     = mean(spei_t1, na.rm = TRUE),
+    drought_share = mean(spei_t1 < 0, na.rm = TRUE),
+    dist_mean     = mean(dist_pa_10, na.rm = TRUE),
+    cohort_size   = n(),
+    .groups = "drop"
+  ) |>
+  mutate(
+    weight  = 1 / sqrt(cohort_size),
+    cohort  = factor(cohort),
+    DHSYEAR = factor(DHSYEAR)
   )
 
+cat("Cohortes :", n_distinct(pseudo_panel$cohort),
+    "- cellules cohorte × vague :", nrow(pseudo_panel), "\n")
+```
 
-# Estimation d'un modèle à effets fixes---------------------------------
-
-# Outcome: wealth_centile_rural_simple
-fe_model_wealth <- feols(
-  wealth_centile_mean ~ dist_mean + treecover_mean + slope_mean + elevation_mean + population_count_mean + traveltime_mean + prop_urban + prop_female_head + prop_male_head + age_mean| hv001 + DHSYEAR,
-  data = pseudo_panel,
-  weights = ~ weight
+```{r}
+#| label: pseudo-panel-estimation
+# Modèle du PAP : effets fixes de cohorte et de vague, dose (distance moyenne
+# à la frontière des AP, ≤ 10 km) interagie avec les vagues postérieures à
+# 2015, contrôles de précipitations (moyenne du SPEI t-1 et part en sécheresse).
+fe_model <- feols(
+  wealth_centile_mean ~ i(DHSYEAR, dist_mean, ref = c("1997", "2008", "2011")) +
+    spei_mean + drought_share | cohort + DHSYEAR,
+  data = pseudo_panel, weights = ~ weight
 )
+summary(fe_model, cluster = ~ cohort)
 
-summary(fe_model_wealth, cluster = ~ cluster_uid)
+# Sensibilité : sans la vague MICS 2018 (indice de richesse issu d'une source
+# différente des DHS)
+fe_model_s2018 <- update(fe_model, data = pseudo_panel |> filter(DHSYEAR != 2018))
+summary(fe_model_s2018, cluster = ~ cohort)
 
-# Outcome:  zscore_wealth
-fe_model_zscore <- feols(
-   zscore_wealth_mean ~ dist_mean + treecover_mean + slope_mean + elevation_mean + population_count_mean + traveltime_mean + prop_urban + prop_female_head + prop_male_head + age_mean| hv001 + DHSYEAR,
-  data = pseudo_panel,
-  weights = ~ weight
-)
+results_pp <- bind_rows(
+  broom::tidy(fe_model, conf.int = TRUE, cluster = ~ cohort) |>
+    mutate(modele = "Vagues 1997–2021 (sauf 2013)"),
+  broom::tidy(fe_model_s2018, conf.int = TRUE, cluster = ~ cohort) |>
+    mutate(modele = "Sans MICS 2018")
+) |>
+  filter(term %in% c("DHSYEAR::2016:dist_mean", "DHSYEAR::2018:dist_mean",
+                     "DHSYEAR::2021:dist_mean", "spei_mean", "drought_share")) |>
+  mutate(term = case_when(
+    term == "DHSYEAR::2016:dist_mean" ~ "Distance × 2016",
+    term == "DHSYEAR::2018:dist_mean" ~ "Distance × 2018",
+    term == "DHSYEAR::2021:dist_mean" ~ "Distance × 2021",
+    term == "spei_mean"               ~ "SPEI (t-1), moyenne",
+    term == "drought_share"           ~ "Part en sécheresse (SPEI < 0)"
+  )) |>
+  select(modele, term, estimate, std.error, conf.low, conf.high, statistic, p.value)
 
-summary(fe_model_zscore, cluster = ~ cluster_uid) 
-
-# Extraire tidy des deux modèles FE 
-tidy_wealth <- broom::tidy(fe_model_wealth, conf.int = TRUE, cluster = ~ cluster_uid) %>%
-  mutate(outcome = "wealth_centile_mean")
-
-tidy_zscore <- broom::tidy(fe_model_zscore, conf.int = TRUE, cluster = ~ cluster_uid) %>%
-  mutate(outcome = "zscore_wealth_mean")
-
-# Combiner les deux résultats 
-results_fe <- bind_rows(tidy_wealth, tidy_zscore) %>%
-  dplyr::select(outcome, term, estimate, std.error, conf.low, conf.high, statistic, p.value)
-
-# Transformer en tableau gt 
-tbl_fe <- results_fe %>%
-  gt(groupname_col = "outcome") %>%
+tbl_pp <- results_pp |>
+  gt() |>
   fmt_number(
     columns = vars(estimate, std.error, conf.low, conf.high, statistic, p.value),
     decimals = 3
-  ) %>%
+  ) |>
   tab_header(
-    title = "Pseudo panel Analysis",
-    subtitle = "Clustered standard errors at the hv001 level"
-  ) %>%
+    title = "Pseudo panel",
+    subtitle = "Effets fixes de cohorte (sexe × quartile de naissance × province) et de vague ; erreurs-types groupées par cohorte"
+  ) |>
   cols_label(
     term = "Variable",
     estimate = "Estimate",
@@ -4524,18 +4630,25 @@ tbl_fe <- results_fe %>%
     conf.high = "CI Upper",
     statistic = "t value",
     p.value = "p-value"
-  ) %>%
+  ) |>
   tab_style(
     style = list(cell_text(weight = "bold")),
     locations = cells_column_labels(columns = everything())
   )
 
-
-write_rds(tbl_fe, "paper/tables/pseudo_results.rds")
-
+write_rds(tbl_pp, "paper/tables/pseudo_results.rds")
+tbl_pp
 ```
 
-L'analyse du pseudo panel montre que l'indice de richesse moyen des cohortes de ménages est influencée par les facteurs environnementaux: plusieurs covariables apparaissent robustes et significatifs. Les résultats indiquent que les ménages situés en altitude et dans des zones densément peuplées présentent un indice de richesse plus élevé. La couverture forestière est également positive et significative. Tandis que la pente et l'accessibilité montre un effet négatif sur l'indice de richesse. En revanche, les variables socio-démographiques (sexe et âge du chef de ménage) n'ont pas d'effet significatif, suggérant que les conditions spatiales et environnementales jouent un rôle plus déterminant que les caractéristiques individuelles des ménages.
+Choix d'implémentation, documentés car ils s'écartent du strict libellé du PAP :
+
+- **Région** : les codes régionaux diffèrent entre les vagues (six provinces en 1997, 22 régions ensuite, zones climatiques dans le MIS 2013) ; les cohortes sont définies sur les six anciennes provinces, seule partition régionale disponible et stable sur toute la période.
+- **Vague MIS 2013 exclue** : son recode HR ne contient aucun identifiant de région (`hv024` y code des zones climatiques) ; la construction de cohortes invariantes y est donc impossible.
+- **Distance recalculée pour toutes les grappes** : la variable `dist_km` de la classification n'est définie que pour les grappes traitées, alors que la dose du PAP concerne l'ensemble des cohortes ; elle est tronquée à 10 km conformément au PAP. Les grappes que la procédure de brouillage DHS a délocalisées hors de Madagascar (distance constante de ≈ 6 030 km) sont exclues.
+- La seconde estimation de la version précédente de cette section (moyenne par cohorte du z-score de richesse calculé au sein du même cluster) était dégénérée — ce z-score étant centré au niveau du cluster, sa moyenne par cohorte-cellule est identiquement nulle ; elle a été retirée.
+
+Le gradient de niveau de vie par rapport à la distance aux AP n'est pas stable d'une vague à l'autre : positif en 2016 (+1,98 point de centile par km, p = 0,10), négatif en 2018 (−6,72, p < 0,001) et en 2021 (−4,82, p = 0,01). Un coefficient négatif signifie que les cohortes situées plus près des AP sont relativement plus riches que les cohortes comparables plus éloignées — à l'inverse de la direction attendue sous H1. La vague MICS 2018, fondée sur un indice de richesse de source différente, concentre l'essentiel de la magnitude : sans elle, seul le coefficient de 2021 demeure significatif (−5,38, p = 0,006) et celui de 2016 n'est plus significatif (p = 0,20). Le SPEI de l'année précédant l'enquête est associé négativement au niveau de vie des cohortes dans la spécification complète, mais ce coefficient n'est pas robuste à l'exclusion de 2018. Au total, ce test ne met pas en évidence d'effet négatif robuste de la proximité des AP sur le niveau de vie et ne modifie pas la lecture des résultats principaux.
+
 
 ## Analyse de sensibilité de Rosenbaum
 
@@ -4723,8 +4836,7 @@ yvar <- "wealth_centile_rural_weighted"
 did_sex <- did2s(
   data = dat,
   yname = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 +
-  spei_wc_n + hv220 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv220 | treatment_cohort + DHSYEAR,
   second_stage = ~ treat_on * hv219, # interaction avec sexe
   treatment = "treat_on",
   cluster_var = "cluster_uid",
@@ -4776,7 +4888,7 @@ dat <- dat %>%
 did_age <- did2s(
   data = dat,
   yname = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n | treatment_cohort + DHSYEAR, 
+  first_stage = ~ spei_wc_n_1 | treatment_cohort + DHSYEAR, 
   second_stage = ~ treat_on * age_group,
   treatment = "treat_on",
   cluster_var = "cluster_uid",
@@ -4815,7 +4927,7 @@ Les résultats montrent que les aires protégées n'ont pas d'impact significati
 ```{r}
 # Effet hétérogène par pluviométrie (pluie vs sécheresse)
 dat <- dat %>%
-  mutate(rain_group = ifelse(spei_wc_n > 0, "rain", "drought"))
+  mutate(rain_group = ifelse(spei_wc_n_1 > 0, "rain", "drought"))
 
 did_rain <- did2s(
   data = dat, 
@@ -4853,3 +4965,305 @@ tbl_did_rain <- tidy_did_rain %>%
 ```
 
 Le résultat montre que les aires protégées n'ont pas d'impact significatif sur la richesse, quelle que soit la condition climatique, même si les ménages observées en période de pluies semblent légèrement plus riches.
+
+## Sensibilité à la datation du traitement : décrets de création permanents
+
+Cette section évalue la sensibilité des estimations échelonnées du chapitre 07 à la définition de la **date d'entrée en traitement**. Dans la spécification principale, le traitement d'une aire protégée date du **premier jalon individuel de protection ou de gestion vérifié** (registre de `01-treatment-assignation.qmd` : arrêté de mise en protection temporaire, contrat ou délégation de gestion, etc.). La variante testée ici remplace cette date par celle du **premier décret de création définitive (permanent) vérifié** (`date_permanent` du même registre : décret individuel, ou site nommé dans un décret collectif dont l'appariement est documenté `high`/`medium`). La protection temporaire et ses prorogations, la délégation de gestion, les actes blanket et les modifications ultérieures de limites ne qualifient pas ; lorsqu'aucun décret ne peut être attribué avec certitude (absence de décret vérifié, ou décret daté au-delà de la fenêtre d'observation), les catchments potentiels de l'AP sont classés `Excluded` et ne rejoignent jamais le pool de contrôle.
+
+**Portée de l'exercice.** Il s'agit d'une analyse de sensibilité à la **datation** du traitement, et non d'une estimation de l'effet causal incrémental du statut permanent : les deux scénarios datent le même traitement de deux façons différentes, ils ne constituent pas deux designs causaux distincts. Les formules d'estimation, les covariables du PAP, les pondérations (enquête × appariement), le clustering (grappes d'enquête), les bornes temporelles et les binnes d'event-study sont strictement identiques au chapitre 07 ; seule la date d'entrée en traitement change, avec sa conséquence sur la construction des cohortes (`g_eff`) et de `treat_on`.
+
+### Définition et échantillon
+
+L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement par cardinalité du chapitre 06 (règle figée : ATT, tolérances standardisées 0,095, solveur `highs`), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
+
+L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est **indépendante de la datation** et s'applique à l'identique dans les deux scénarios ; elle se distingue du statut `Excluded` induit par l'absence de décret résolu (Tsinjoarivo Ambalaomby, Ivohiboro, Kinkony Lake). L'incertitude documentaire restante sur Ankafobe (décret 2021-919 vs texte « PROJET » 2026-1526 non adopté) n'a aucune conséquence ici : aucune grappe assignée, cohorte 2022 postérieure à la fenêtre d'observation.
+
+```{r}
+#| label: perm-scenario-setup
+#| message: false
+#| warning: false
+library(did2s)
+library(broom)
+source("utils/pa_permanent_scenario.R")
+source("utils/iucn_sets.R")
+
+# Cache du scénario permanent validé par empreinte md5 des entrées.
+# Si le cache est absent ou périmé (entrées modifiées), la chaîne
+# complète 04 -> 06 est relancée en isolation via
+# pa_perm_run_substitution(force = TRUE) ; les entrées de production
+# (data/derived/, paper/, docs/) ne sont jamais modifiées.
+matched_perm_sc <- tryCatch(
+  pa_perm_load_matched(regenerate = FALSE),
+  error = function(e) {
+    message("pa_perm : régénération du cache du scénario permanent (",
+            conditionMessage(e), ")")
+    pa_perm_run_substitution(force = TRUE)
+    pa_perm_load_matched(regenerate = FALSE)
+  }
+)
+
+dat_main_sc <- pa_perm_build_dat(pa_perm_matched_main_paths())
+dat_perm_sc <- pa_perm_build_dat(pa_perm_matched_perm_paths())
+dat2_main_sc <- pa_perm_build_dat2(dat_main_sc)
+dat2_perm_sc <- pa_perm_build_dat2(dat_perm_sc)
+
+# Gardes-fous : cohérence export/estimateur au niveau grappe-vague,
+# unicité des clés ménages, codage des contrôles, bornes temporelles.
+recon_sc <- bind_rows(
+  pa_perm_check_export_exposure(dat2_main_sc, pa_perm_export_main()) |>
+    mutate(scenario = "principal"),
+  pa_perm_check_export_exposure(dat2_perm_sc, pa_perm_export_permanent()) |>
+    mutate(scenario = "permanent")
+) |>
+  group_by(scenario) |>
+  summarise(
+    `grappes-vagues comparées` = sum(n_compared),
+    divergences = sum(n_mismatch),
+    perdues_par_appariement = sum(n_export_lost),
+    .groups = "drop"
+  )
+pa_perm_boundary_checks(dat2_main_sc, "principal")
+pa_perm_boundary_checks(dat2_perm_sc, "permanent")
+
+recon_sc
+
+bind_rows(
+  dat2_main_sc |> sf::st_drop_geometry() |> mutate(scenario = "principal"),
+  dat2_perm_sc |> sf::st_drop_geometry() |> mutate(scenario = "permanent")
+) |>
+  group_by(scenario) |>
+  summarise(
+    ménages_appariés = n(),
+    grappes = n_distinct(hv001),
+    ménages_traités = sum(treat == 1L),
+    ménages_traités_exposés = sum(treat == 1L & treated_now == 1),
+    .groups = "drop"
+  )
+```
+
+La réconciliation export/estimateur ne relève aucune divergence dans les deux scénarios ; les grappes-vagues « perdues » le sont uniquement par l'appariement, jamais par reclassification. L'échantillon permanent compte 37 802 ménages appariés contre 38 348 dans le scénario principal.
+
+### Chronologie et support du traitement
+
+```{r}
+#| label: perm-scenario-deltas
+#| message: false
+deltas_sc <- pa_perm_assignment_deltas()
+deltas_sc |>
+  gt() |>
+  fmt_number(columns = c(DHSYEAR), decimals = 0) |>
+  cols_label(
+    DHSYEAR = "Vague",
+    n_clusters = "Grappes",
+    n_treatment_to_excluded = "Trait. → Exclus",
+    n_treated_now_flips = "Bascules treated_now",
+    n_cohort_changes = "Changements de cohorte",
+    n_wdpaid_changes = "Réaffectations d'AP"
+  ) |>
+  tab_caption("Divergences d'affectation entre les deux datations (grappes-vagues)")
+```
+
+Par rapport à la datation principale, le scénario permanent produit **six grappes-vagues `Treatment → Excluded`** (buffers d'exclusion de Tsinjoarivo Ambalaomby et Ivohiboro, désormais sans décret résolu avant 2021), **six bascules de `treated_now`** (1 → 0 : trois grappes en 2011, trois en 2013), **61 changements de cohorte effective** parmi les 186 grappes-vagues `Treatment` communes — dont 42 de 2009 à 2015 et 19 de 2014 à 2015 sous la règle du 1er juin — et **quatre réaffectations d'AP** (WDPAID). Concrètement, les actes de protection temporaire de 2009 et 2014 ne comptent plus comme entrée en traitement : les AP concernées ne « démarrent » qu'à leur décret de création définitive, qui tombe en 2015 pour l'essentiel du réseau.
+
+Il convient de distinguer l'**année civile de l'acte** (`treatment_year`) de la **cohorte effective** (`g_eff`) : un décret signé après le 1er juin de son année place l'AP dans la cohorte de l'année suivante (règle du 1er juin, identique aux deux scénarios).
+
+```{r}
+#| label: perm-scenario-cohorts
+#| message: false
+cohort_support_sc <- bind_rows(
+  dat2_main_sc |> sf::st_drop_geometry() |>
+    filter(GROUP == "Treatment") |> mutate(scenario = "principal"),
+  dat2_perm_sc |> sf::st_drop_geometry() |>
+    filter(GROUP == "Treatment") |> mutate(scenario = "permanent")
+) |>
+  group_by(scenario, cohorte = g_eff) |>
+  summarise(
+    n_ap = n_distinct(WDPAID),
+    vagues_avant = n_distinct(DHSYEAR[treated_now == 0]),
+    vagues_apres = n_distinct(DHSYEAR[treated_now == 1]),
+    ménages_avant = sum(treated_now == 0),
+    ménages_apres = sum(treated_now == 1),
+    .groups = "drop"
+  )
+
+cohort_support_sc |>
+  gt() |>
+  fmt_number(columns = c(cohorte, n_ap, vagues_avant, vagues_apres, ménages_avant, ménages_apres), decimals = 0) |>
+  cols_label(
+    cohorte = "Cohorte (g_eff)",
+    n_ap = "AP",
+    vagues_avant = "Vagues avant",
+    vagues_apres = "Vagues après",
+    ménages_avant = "Ménages avant",
+    ménages_apres = "Ménages après"
+  ) |>
+  tab_caption("Support des cohortes de traitement : datation principale vs décrets permanents")
+```
+
+Sous la datation principale, l'identification post-traitement repose sur quatre cohortes (2009, 2014, 2015, 2020). Sous la datation permanente, **toutes** les grappes traitées et exposées appartiennent à une cohorte unique, **2015**, observée après traitement aux vagues 2016 (+1), 2018 (+3) et 2021 (+6) ; les périodes pré-traitement proviennent des vagues 1997–2013 des mêmes AP. Les cohortes 2018 (Anjajavy) et 2022 (Ankafobe) n'ont aucune grappe assignée dans aucun échantillon apparié : l'estimateur ne les observe jamais, et il n'existe **aucun support post-traitement** pour ces sites dans le scénario permanent.
+
+### Estimations
+
+```{r}
+#| label: perm-scenario-estimates
+#| message: false
+#| warning: false
+# Les neuf spécifications échelonnées du chapitre 07, refaites à
+# l'identique sur les deux scénarios (formules, contrôles, poids,
+# clustering et binnes inchangés).
+est_main_sc <- pa_perm_run_models(dat2_main_sc, "principal")
+est_perm_sc <- pa_perm_run_models(dat2_perm_sc, "permanent")
+est_all_sc <- bind_rows(est_main_sc, est_perm_sc)
+
+tbl_perm_static <- est_all_sc |>
+  filter(family == "static") |>
+  mutate(
+    outcome = dplyr::recode(
+      model_id,
+      "h1_static" = "H1 — centile de richesse",
+      "h2_static" = "H2 — z-score de richesse",
+      "h3_static_strict" = "H3 — strictes (IUCN I–IV)",
+      "h3_static_multi" = "H3 — multi-usages (IUCN V–VI)"
+    ),
+    scenario = factor(scenario, levels = c("principal", "permanent"),
+                      labels = c("Datation principale", "Décrets permanents"))
+  ) |>
+  dplyr::select(outcome, scenario, estimate, std.error, nobs) |>
+  gt() |>
+  fmt_number(columns = c(estimate, std.error), decimals = 3) |>
+  fmt_number(columns = c(nobs), decimals = 0) |>
+  cols_label(
+    outcome = "Résultat",
+    scenario = "Scénario",
+    estimate = "Coefficient",
+    std.error = "É.-t.",
+    nobs = "N"
+  ) |>
+  tab_caption("Effet statique (did2s, traité au 1er juin de référence) : datation principale vs décrets permanents")
+
+tbl_perm_static
+```
+
+L'effet statique garde le même signe (positif) et le même ordre de grandeur dans les deux scénarios : H1 passe de 5,45 (é.-t. 3,63) à 3,92 (é.-t. 3,30) centiles de richesse, soit un niveau d'environ 28 % plus faible sous la datation permanente ; H2 passe de 0,0173 (é.-t. 0,0074) à 0,0227 (é.-t. 0,0081) écart-type, légèrement plus élevé. Aucun scénario ne fait basculer un résultat significatif en non significatif ou inversement (H2 : t ≈ 2,4 et 2,8 ; H1 statique reste imprécis, t ≈ 1,5 et 1,2). L'hétérogénéité H3 suit la même logique, avec la limite de support propre au sous-échantillon strict signalée au chapitre 07, qui se retrouve — et se durcit — sous datation permanente.
+
+```{r}
+#| label: perm-scenario-es-figure
+#| message: false
+#| fig-cap: "Event-study (did2s, binnes de deux ans) : datation principale vs décrets permanents. Seules les binnes estimables sont représentées ; les binnes sans support ne sont ni tracées ni assimilées à zéro."
+es_plot_sc <- est_all_sc |>
+  filter(family == "es", model_id %in% c("h1_es", "h2_es"), !is.na(term)) |>
+  mutate(
+    outcome = dplyr::recode(model_id, "h1_es" = "H1 — centile de richesse",
+                     "h2_es" = "H2 — z-score de richesse"),
+    bin = sub("^rel_year_2yr2::", "", term),
+    bin = factor(bin, levels = pa_perm_es_levels),
+    scenario = factor(scenario, levels = c("principal", "permanent"),
+                      labels = c("Datation principale", "Décrets permanents"))
+  )
+
+ggplot(es_plot_sc, aes(bin, estimate, colour = scenario, group = scenario)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_point(position = position_dodge(width = 0.4)) +
+  geom_errorbar(
+    aes(ymin = conf.low, ymax = conf.high),
+    position = position_dodge(width = 0.4),
+    width = 0.2
+  ) +
+  facet_wrap(~outcome, ncol = 1, scales = "free_y") +
+  scale_x_discrete(labels = pa_perm_bin_label) +
+  labs(
+    x = "Année par rapport au traitement (binnes de 2 ans)",
+    y = "Effet estimé",
+    colour = "Scénario"
+  ) +
+  theme_minimal(base_size = 13)
+```
+
+Sur les binnes estimables dans les deux scénarios, les coefficients d'event-study sont proches (H1, binne −2 : 6,60 vs 6,67 ; binne 0 : −2,93 vs −3,11 ; binne +3 : 5,60 vs 5,60), avec des é.-t. légèrement plus serrés sous datation permanente. Aucune binne de pré-traitement n'est significativement différente de zéro dans les deux scénarios (test faible : la binne −2 est la seule à moins de deux ans du traitement).
+
+```{r}
+#| label: perm-scenario-es-support
+#| message: false
+# Support par binne (diagnostics agrégés uniquement) : les binnes sans
+# observation n'existent pas dans la régression et ne doivent pas être
+# lues comme des zéros.
+es_support_sc <- bind_rows(
+  pa_perm_es_support(dat2_main_sc, "principal"),
+  pa_perm_es_support(dat2_perm_sc, "permanent")
+)
+
+es_support_sc |>
+  dplyr::select(scenario, bin_label, n_hh_exposed, n_clusters, n_pas, n_cohorts, waves) |>
+  gt() |>
+  fmt_number(columns = c(n_hh_exposed, n_clusters, n_pas, n_cohorts), decimals = 0) |>
+  cols_label(
+    scenario = "Scénario",
+    bin_label = "Binne",
+    n_hh_exposed = "Ménages exposés",
+    n_clusters = "Grappes",
+    n_pas = "AP",
+    n_cohorts = "Cohortes",
+    waves = "Vagues"
+  ) |>
+  tab_caption("Support des binnes d'event-study (côté traité)")
+```
+
+### Diagnostic à échantillon commun
+
+Pour isoler l'effet de la **rechronologie** du traitement de celui des changements d'échantillon, on restreint les deux scénarios à l'intersection de leurs échantillons appariés (**37 359 ménages** ; appartenance de groupe identique à 100 % ; poids d'appariement identiques pour chaque ménage commun). Sur cet échantillon fixe — résultats, covariables, formules, clustering et poids inchangés — seule la datation du traitement varie, y compris sa conséquence sur la construction des cohortes. Il s'agit d'une **décomposition diagnostique**, pas d'une estimation causale de la permanence.
+
+```{r}
+#| label: perm-scenario-common
+#| message: false
+prep_sc <- pa_perm_common_sample_prep(
+  dat_main_sc, dat_perm_sc, dat2_main_sc, dat2_perm_sc
+)
+
+diag_specs_sc <- pa_perm_model_specs |>
+  filter(model_id %in% c("h1_static", "h2_static"))
+
+est_common_sc <- bind_rows(
+  pa_perm_run_models(prep_sc$dat2_common_main, "principal", diag_specs_sc),
+  pa_perm_run_models(prep_sc$dat2_common_perm, "permanent", diag_specs_sc)
+) |>
+  mutate(variant = "Échantillon commun")
+
+est_samepa_sc <- bind_rows(
+  pa_perm_run_models(prep_sc$dat2_samepa_main, "principal", diag_specs_sc),
+  pa_perm_run_models(prep_sc$dat2_samepa_perm, "permanent", diag_specs_sc)
+) |>
+  mutate(variant = "Même AP (traités réaffectés exclus)")
+
+bind_rows(est_common_sc, est_samepa_sc) |>
+  filter(family == "static") |>
+  mutate(
+    outcome = dplyr::recode(model_id,
+      "h1_static" = "H1 — centile de richesse",
+      "h2_static" = "H2 — z-score de richesse"),
+    scenario = factor(scenario, levels = c("principal", "permanent"),
+                      labels = c("Datation principale", "Décrets permanents"))
+  ) |>
+  dplyr::select(variant, outcome, scenario, estimate, std.error, nobs) |>
+  gt() |>
+  fmt_number(columns = c(estimate, std.error), decimals = 3) |>
+  fmt_number(columns = c(nobs), decimals = 0) |>
+  cols_label(
+    variant = "Variante",
+    outcome = "Résultat",
+    scenario = "Scénario",
+    estimate = "Coefficient",
+    std.error = "É.-t.",
+    nobs = "N"
+  ) |>
+  tab_caption("Diagnostic de décomposition : mêmes ménages, seule la datation change")
+
+prep_sc$counts
+```
+
+À échantillon commun, H1 passe de 5,52 (datation principale) à 3,88 (permanente) et H2 de 0,0178 à 0,0229 : la décomposition reproduit l'essentiel de l'écart entre spécifications complètes. Le contraste est donc attribuable à la **rechronologie du traitement**, et non aux grappes-vagues exclues, aux 123 ménages sous les quatre AP réaffectées, ni aux pools de contrôle resélectionnés. La variante « même AP » (traités conservant le même WDPAID dans les deux scénarios : 5 394 ménages traités sur 5 517) confirme le même sens et une ampleur comparable (H1 : 6,04 → 4,23). Rien n'indique que ces écarts soient eux-mêmes statistiquement significatifs : aucun test approprié de différence entre scénarios n'est effectué ici, et aucune prétention en ce sens n'est formulée.
+
+### Limites
+
+- **Design effectivement monocohorte.** Sous datation permanente, l'adoption échelonnée s'effondre sur une seule cohorte observée (2015) : l'event-study ne peut pas soutenir des dynamiques fines et les binnes « −6 à −5 », « 4 à 5 », « 8 à 9 » et « 10 et plus » (indices −3, +2, +4 et +5) sont **non estimables** par construction (aucune observation) ; elles ne sont ni tracées ni rapportées comme des zéros.
+- **Pré-periods non propres.** Les AP redatées en cohorte 2015 incluent celles datées 2009 et 2014 dans le scénario principal (décisions collectives, protections temporaires) : leurs observations 2008–2013 peuvent donc correspondre à des années de protection ou de gestion temporaires déjà effectives. Les coefficients de pré-period du scénario permanent ne sont pas des pré-tendances « non traitées » au sens propre et sous-estiment, le cas échéant, les écarts au contrefactuel non traité.
+- **Portée.** L'exercice explore la sensibilité des estimations au moment retenu de l'entrée en traitement ; il ne date pas le début opérationnel de la protection et n'identifie pas d'effet distinct du statut permanent. Aucune affirmation directionnelle sur un biais n'est possible sans hypothèse d'identification supplémentaire.
