@@ -34,6 +34,12 @@ library(labelled) # Manipulation des labels
 standard_crs <- 4326
 mdg_crs <- 29702 
 
+# Contour national (GADM level 0), réutilisé dans tout le document
+# (identique au chapitre 01 ; servi par le cache data/raw/gadm)
+contour_mada <- geodata::gadm(country = "Madagascar", level = 0,
+                              path = "data/raw/gadm") |>
+  st_as_sf()
+
 # On charge les données
 gps_1997_initial <- st_read("data/raw/dhs/DHS_1997/MDGE32FL/MDGE32FL.shp", quiet = TRUE)
 gps_2008_initial <- st_read("data/raw/dhs/DHS_2008/MDGE53FL/MDGE53FL.shp", quiet = TRUE) 
