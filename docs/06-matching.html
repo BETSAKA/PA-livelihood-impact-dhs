@@ -108,6 +108,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 </head>
 
@@ -288,10 +317,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Le document illustre l’application de la méthode de matching dans l’analyse. L’objectif de cette méthode est d’équilibrer les échantillons, c’est-à-dire de maximiser la comparabilité entre les groupes de traitement et de contrôle en termes de caractéristiques observables <span class="citation" data-cites="ho2007">(<a href="11-references.html#ref-ho2007" role="doc-biblioref"><strong>ho2007?</strong></a>)</span>. Nous comparons donc des groupes traités et contrôles en les appariant selon 5 covariables environnementales (taux de couvert forestier en 2000, la pente, l’altitude, la densité de population en 2000 et l’accessibilité en 2000).</p>
-<p>En effet, si les deux groupes sont très différents avant le traitement, il est difficile de savoir si les différences observées après viennent du traitement ou simplement de ces différences initiales. D’où l’importance du matching, qui permet de neutraliser ces différences. Plus précisement, nous utilisons le genetic matching, une variante des méthodes de matching. Bien qu’ayant le même objectif, cette approche repose sur des algorithmes d’optimisation qui ajustent les facteurs de confusion susceptibles d’influencer à la fois la probabilité de recevoir le traitement et les résultats observés.</p>
+<p>En effet, si les deux groupes sont très différents avant le traitement, il est difficile de savoir si les différences observées après viennent du traitement ou simplement de ces différences initiales. D’où l’importance du matching, qui permet de neutraliser ces différences. Plus précisément, nous utilisons le genetic matching, une variante des méthodes de matching. Cette approche ne modifie pas les facteurs de confusion eux-mêmes, mais les poids qui leur sont accordés dans la mesure de distance entre ménages : un algorithme génétique recherche la pondération des covariables qui rend les groupes traité et de contrôle les plus comparables possible sur l’ensemble de leurs caractéristiques observables.</p>
 <section id="méthodes" class="level2" data-number="8.1">
 <h2 data-number="8.1" class="anchored" data-anchor-id="méthodes"><span class="header-section-number">8.1</span> Méthodes</h2>
-<p>Nous réalisons le matching en deux étapes, selon une implémentation transparente du genetic matching décrit dans le plan de pré-analyse. Dans un premier temps, un algorithme génétique (fonction <code>genoud()</code> du package <code>rgenoud</code>) recherche la combinaison optimale de poids attribués à chaque covariable, dans le but de minimiser l’écart-type standardisé maximal (max |SMD|) entre le groupe de traitement et le groupe de contrôle sur l’échantillon apparié — ce qui opérationnalise directement la cible de calibrage préenregistrée (max |SMD| ≤ 0,1). Nous obtenons ainsi un vecteur de poids, mais aucune paire n’est encore formée. Dans un second temps, nous constituons les paires par assignation optimale 1:1 sans remise (algorithme hongrois, <code>clue::solve_LSAP()</code>), sur la distance de Mahalanobis généralisée pondérée par ces poids, en imposant un caliper de 0,25 écart-type de la distance de Mahalanobis (mesuré sur l’ensemble des paires traités-contrôles possibles), de sorte que tous les ménages traités conservent une contrepartie. Chaque année est exécutée avec une graine aléatoire fixe, ce qui rend les appariements reproductibles ; les poids, la graine, les paramètres et les SMD obtenus sont archivés dans <code>data/derived/matching_result_&lt;année&gt;.rds</code>.</p>
+<p>Nous réalisons le matching en deux étapes, selon une implémentation transparente du genetic matching décrit dans le plan de pré-analyse (script <code>utils/matching_v2.R</code>). Dans un premier temps, un algorithme génétique (fonction <code>genoud()</code> du package <code>rgenoud</code>) recherche la combinaison de poids attribués à chaque covariable qui minimise le déséquilibre maximal de l’échantillon apparié, mesuré par l’écart réduit moyen standardisé maximal (max |SMD|) entre le groupe de traitement et le groupe de contrôle — ce qui opérationnalise directement la cible de calibrage préenregistrée (max |SMD| ≤ 0,1). Concrètement, pour chaque vecteur de poids candidat, la fonction objectif construit un appariement 1:1 sans remise par plus proche voisin (méthode gloutonne : chaque ménage traité est apparié au contrôle disponible le plus proche) sur la distance de Mahalanobis généralisée pondérée, <span class="math inline">\(d^2(i,j) = \sum_k w_k (x_{ik} - x_{jk})^2\)</span>, et renvoie le max |SMD| de l’échantillon ainsi apparié. Les SMD sont standardisés sur l’écart-type du groupe traité (convention de <code>cobalt</code> pour l’estimande ATT). La recherche est paramétrée avec pop.size = 200, max.generations = 50 et wait.generations = 5, sur un domaine de poids compris entre 0,01 et 1 000 ; chaque vague est exécutée avec une graine fixe (20260301 + année), ce qui rend le résultat déterministe et reproductible. À l’issue de cette étape, nous disposons d’un vecteur de poids optimal, mais aucune paire n’est encore retenue.</p>
+<p>Dans un second temps, nous constituons les paires définitives par assignation gloutonne 1:1 sans remise, sur la même distance pondérée, en imposant un caliper de 0,25 écart-type de la distance d’appariement (l’écart-type étant calculé sur l’ensemble des distances entre paires traités-contrôles possibles), conformément à la spécification préenregistrée. Lorsque le max |SMD| de l’échantillon apparié dépasse encore 0,1, le remède préenregistré est appliqué : le caliper est élargi par facteurs de 1,5 successifs (plafonnés à un facteur 10) jusqu’à atteindre la cible d’équilibre. Les poids, la graine, les paramètres et les SMD obtenus sont archivés dans <code>data/derived/matching_result_&lt;année&gt;.rds</code> ; les effectifs appariés et l’équilibre obtenu sont présentés dans les sections suivantes.</p>
+<p><strong>Écarts de mise en œuvre par rapport au plan de pré-analyse.</strong> Le plan pré-enregistre un genetic matching « per GenMatch (MatchIt) ». Deux écarts de mise en œuvre, documentés ici, se sont avérés nécessaires :</p>
+<ul>
+<li><strong>Appel direct aux fonctions d’origine impossible.</strong> L’implémentation littérale (objet <code>GenMatch()</code> du package <code>Matching</code> transmis à <code>matchit(method = "genetic", gen.match = ...)</code>) ne fonctionne pas telle quelle : <code>MatchIt</code> ignore silencieusement l’argument <code>gen.match</code> (les poids optimisés ne sont donc jamais utilisés), et le caliper interne de <code>Matching::Match</code> s’applique covariable par covariable (chaque covariable est restreinte à ±0,25 écart-type de sa propre distribution), ce qui exclut environ deux tiers des ménages traités dès que des poids non uniformes sont utilisés et rend la fonction objectif inopérante. Nous réimplémentons donc la procédure de façon transparente (optimisation génétique des poids, puis appariement sous caliper de distance), en conservant tous les paramètres préenregistrés : mêmes covariables, distance de Mahalanobis pondérée, caliper de 0,25 écart-type, cible de bilan et remède identiques.</li>
+<li><strong>Fonction objectif.</strong> <code>GenMatch()</code> minimise par défaut une famille de p-values de tests d’équilibre (tests t et de Kolmogorov-Smirnov covariable par covariable, optimisation lexicographique). Nous minimisons directement le max |SMD|, la quantité que le plan pré-enregistré retient à la fois comme cible de calibrage et comme critère du remède. La procédure reste identique dans sa forme (optimisation génétique des poids de la distance) et le critère d’évaluation est plus aligné avec le plan. Une variante reproduisant les réglages par défaut de <code>GenMatch()</code> est présentée en analyse de sensibilité (chapitre 8, « Sensibilité au mode d’appariement »).</li>
+</ul>
 </section>
 <section id="exécution-du-matching-pour-toutes-les-années" class="level2" data-number="8.2">
 <h2 data-number="8.2" class="anchored" data-anchor-id="exécution-du-matching-pour-toutes-les-années"><span class="header-section-number">8.2</span> Exécution du matching pour toutes les années</h2>
@@ -366,28 +401,437 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>&gt;&gt; overwrite 1997: gen=FALSE, match=FALSEStart 1997
+<pre><code>&gt;&gt; overwrite 1997: gen=TRUE, match=TRUEStart 1997
 === Matching v2 1997 ===
-&gt;&gt; N total=5124, eligible=4007; Traités=308, Contrôles=3699&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 1997 (0.0 min)&gt;&gt; overwrite 2008: gen=FALSE, match=FALSEStart 2008
+&gt;&gt; N total=5124, eligible=4034; Traités=335, Contrôles=3699&gt;&gt; optimisation des poids (genoud)...
+
+
+Tue Dec  1 23:55:55 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     4.199378e-02
+      1     2.647207e-02
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 2.647207e-02
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    2.618278e+01    G[ 1] : 0.000000e+00
+ X[ 2] :    5.780989e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    9.202920e+01    G[ 3] : 0.000000e+00
+ X[ 4] :    4.249108e+01    G[ 4] : 0.000000e+00
+ X[ 5] :    6.609234e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 1
+Number of Generations Run 7
+
+Tue Dec  1 23:58:57 2026
+Total run time : 0 hours 3 minutes and 2 seconds
+&gt;&gt; genoud: 3 min, max|SMD| (greedy) = 0.0265&gt;&gt; caliper (facteur 0.25) = 11053.41; max|SMD| = 0.0265&gt;&gt; N appariés = 670; max|SMD| = 0.0265 (écrit: data/derived/data_matched_1997.rds)Done 1997 (3.0 min)&gt;&gt; overwrite 2008: gen=TRUE, match=TRUEStart 2008
 === Matching v2 2008 ===
-&gt;&gt; N total=13364, eligible=10760; Traités=1063, Contrôles=9697&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 2008 (0.0 min)&gt;&gt; overwrite 2011: gen=FALSE, match=FALSEStart 2011
+&gt;&gt; N total=13364, eligible=10852; Traités=1155, Contrôles=9697&gt;&gt; optimisation des poids (genoud)...
+
+
+Tue Dec  1 23:58:57 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     8.677322e-02
+      1     8.201539e-02
+      2     7.829719e-02
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 7.829719e-02
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    7.388141e+02    G[ 1] : 0.000000e+00
+ X[ 2] :    4.872371e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    5.777455e+02    G[ 3] : 0.000000e+00
+ X[ 4] :    3.393686e+02    G[ 4] : 0.000000e+00
+ X[ 5] :    1.240369e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 2
+Number of Generations Run 8
+
+Wed Dec  2 00:40:30 2026
+Total run time : 0 hours 41 minutes and 33 seconds
+&gt;&gt; genoud: 41.6 min, max|SMD| (greedy) = 0.0783&gt;&gt; caliper (facteur 0.25) = 58518.57; max|SMD| = 0.0783&gt;&gt; N appariés = 2310; max|SMD| = 0.0783 (écrit: data/derived/data_matched_2008.rds)Done 2008 (41.6 min)&gt;&gt; overwrite 2011: gen=TRUE, match=TRUEStart 2011
 === Matching v2 2011 ===
-&gt;&gt; N total=6025, eligible=5026; Traités=409, Contrôles=4617&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 2011 (0.0 min)&gt;&gt; overwrite 2013: gen=FALSE, match=FALSEStart 2013
+&gt;&gt; N total=6025, eligible=5058; Traités=441, Contrôles=4617&gt;&gt; optimisation des poids (genoud)...
+
+
+Wed Dec  2 00:40:31 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     1.334477e-01
+      3     1.324405e-01
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 1.324405e-01
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    4.234292e+00    G[ 1] : 0.000000e+00
+ X[ 2] :    3.958285e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    4.078614e+02    G[ 3] : 0.000000e+00
+ X[ 4] :    9.478668e+02    G[ 4] : 0.000000e+00
+ X[ 5] :    8.016689e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 3
+Number of Generations Run 9
+
+Wed Dec  2 00:45:17 2026
+Total run time : 0 hours 4 minutes and 46 seconds
+&gt;&gt; genoud: 4.8 min, max|SMD| (greedy) = 0.1324&gt;&gt; caliper (facteur 0.25) = 10393.15; max|SMD| = 0.1324&gt;&gt; caliper (facteur 0.375) = 10393.15; max|SMD| = 0.1324&gt;&gt; caliper (facteur 0.562) = 10393.15; max|SMD| = 0.1324&gt;&gt; caliper (facteur 0.844) = 15589.72; max|SMD| = 0.1324&gt;&gt; caliper (facteur 1.266) = 23384.58; max|SMD| = 0.1324&gt;&gt; caliper (facteur 1.898) = 35076.87; max|SMD| = 0.1324&gt;&gt; caliper (facteur 2.848) = 52615.3; max|SMD| = 0.1324&gt;&gt; N appariés = 882; max|SMD| = 0.1324 (écrit: data/derived/data_matched_2011.rds)Done 2011 (4.8 min)&gt;&gt; overwrite 2013: gen=TRUE, match=TRUEStart 2013
 === Matching v2 2013 ===
-&gt;&gt; N total=6375, eligible=5179; Traités=724, Contrôles=4455&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 2013 (0.0 min)&gt;&gt; overwrite 2016: gen=FALSE, match=FALSEStart 2016
+&gt;&gt; N total=6375, eligible=5179; Traités=724, Contrôles=4455&gt;&gt; optimisation des poids (genoud)...
+
+
+Wed Dec  2 00:45:19 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     5.265349e-02
+      1     3.254783e-02
+      5     1.422628e-02
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 1.422628e-02
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    4.887587e+00    G[ 1] : 0.000000e+00
+ X[ 2] :    8.276745e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    6.006538e+02    G[ 3] : 0.000000e+00
+ X[ 4] :    4.095813e+02    G[ 4] : 0.000000e+00
+ X[ 5] :    1.370100e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 5
+Number of Generations Run 11
+
+Wed Dec  2 00:56:34 2026
+Total run time : 0 hours 11 minutes and 15 seconds
+&gt;&gt; genoud: 11.3 min, max|SMD| (greedy) = 0.0142&gt;&gt; caliper (facteur 0.25) = 10091.85; max|SMD| = 0.0142&gt;&gt; N appariés = 1448; max|SMD| = 0.0142 (écrit: data/derived/data_matched_2013.rds)Done 2013 (11.3 min)&gt;&gt; overwrite 2016: gen=TRUE, match=TRUEStart 2016
 === Matching v2 2016 ===
-&gt;&gt; N total=9295, eligible=7775; Traités=605, Contrôles=7170&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 2016 (0.0 min)&gt;&gt; overwrite 2018: gen=FALSE, match=FALSEStart 2018
+&gt;&gt; N total=9295, eligible=7807; Traités=637, Contrôles=7170&gt;&gt; optimisation des poids (genoud)...
+
+
+Wed Dec  2 00:56:35 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     3.527729e-01
+      1     2.951272e-01
+      2     6.831619e-02
+      3     6.475055e-02
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 6.475055e-02
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    1.497260e+01    G[ 1] : 0.000000e+00
+ X[ 2] :    2.136816e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    1.179036e+02    G[ 3] : 0.000000e+00
+ X[ 4] :    9.340712e+02    G[ 4] : 0.000000e+00
+ X[ 5] :    1.847228e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 3
+Number of Generations Run 9
+
+Wed Dec  2 01:09:53 2026
+Total run time : 0 hours 13 minutes and 18 seconds
+&gt;&gt; genoud: 13.3 min, max|SMD| (greedy) = 0.0648&gt;&gt; caliper (facteur 0.25) = 8095.02; max|SMD| = 0.0648&gt;&gt; N appariés = 1274; max|SMD| = 0.0648 (écrit: data/derived/data_matched_2016.rds)Done 2016 (13.3 min)&gt;&gt; overwrite 2018: gen=TRUE, match=TRUEStart 2018
 === Matching v2 2018 ===
-&gt;&gt; N total=14421, eligible=11821; Traités=1090, Contrôles=10731&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 2018 (0.0 min)&gt;&gt; overwrite 2021: gen=FALSE, match=FALSEStart 2021
+&gt;&gt; N total=14421, eligible=11925; Traités=1194, Contrôles=10731&gt;&gt; optimisation des poids (genoud)...
+
+
+Wed Dec  2 01:09:53 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     1.194922e-01
+      1     8.469417e-02
+      2     7.974085e-02
+      4     7.228081e-02
+      6     7.102194e-02
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 7.102194e-02
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    2.320985e-01    G[ 1] : 0.000000e+00
+ X[ 2] :    7.273878e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    2.041029e+02    G[ 3] : 0.000000e+00
+ X[ 4] :    8.744476e+02    G[ 4] : 0.000000e+00
+ X[ 5] :    3.867944e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 6
+Number of Generations Run 12
+
+Wed Dec  2 02:13:43 2026
+Total run time : 1 hours 3 minutes and 50 seconds
+&gt;&gt; genoud: 63.8 min, max|SMD| (greedy) = 0.071&gt;&gt; caliper (facteur 0.25) = 7294.59; max|SMD| = 0.071&gt;&gt; N appariés = 2388; max|SMD| = 0.071 (écrit: data/derived/data_matched_2018.rds)Done 2018 (63.9 min)&gt;&gt; overwrite 2021: gen=TRUE, match=TRUEStart 2021
 === Matching v2 2021 ===
-&gt;&gt; N total=15364, eligible=12239; Traités=1502, Contrôles=10737&gt;&gt; poids: cache trouvé -&gt; lecture
-Done 2021 (0.0 min)</code></pre>
+&gt;&gt; N total=15364, eligible=12338; Traités=1601, Contrôles=10737&gt;&gt; optimisation des poids (genoud)...
+
+
+Wed Dec  2 02:13:45 2026
+Domains:
+ 1.000000e-02   &lt;=  X1   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X2   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X3   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X4   &lt;=    1.000000e+03 
+ 1.000000e-02   &lt;=  X5   &lt;=    1.000000e+03 
+
+Data Type: Floating Point
+Operators (code number, name, population) 
+    (1) Cloning...........................  22
+    (2) Uniform Mutation..................  25
+    (3) Boundary Mutation.................  25
+    (4) Non-Uniform Mutation..............  25
+    (5) Polytope Crossover................  25
+    (6) Simple Crossover..................  26
+    (7) Whole Non-Uniform Mutation........  25
+    (8) Heuristic Crossover...............  26
+    (9) Local-Minimum Crossover...........  0
+
+HARD Maximum Number of Generations: 50
+Maximum Nonchanging Generations: 5
+Population size       : 200
+Convergence Tolerance: 1.000000e-03
+
+Using the BFGS Derivative Based Optimizer on the Best Individual Each Generation.
+Checking Gradients before Stopping.
+Using Out of Bounds Individuals.
+
+Minimization Problem.
+
+
+Generation#     Solution Value
+
+      0     1.649097e-01
+      1     7.176870e-02
+      2     6.028768e-02
+      3     5.836312e-02
+      4     5.684598e-02
+
+'wait.generations' limit reached.
+No significant improvement in 5 generations.
+
+Solution Fitness Value: 5.642622e-02
+
+Parameters at the Solution (parameter, gradient):
+
+ X[ 1] :    6.610291e-02    G[ 1] : 0.000000e+00
+ X[ 2] :    1.996121e+02    G[ 2] : 0.000000e+00
+ X[ 3] :    4.332327e+01    G[ 3] : 0.000000e+00
+ X[ 4] :    7.448229e+02    G[ 4] : 0.000000e+00
+ X[ 5] :    1.952707e+02    G[ 5] : 0.000000e+00
+
+Solution Found Generation 4
+Number of Generations Run 10
+
+Wed Dec  2 03:04:38 2026
+Total run time : 0 hours 50 minutes and 53 seconds
+&gt;&gt; genoud: 50.9 min, max|SMD| (greedy) = 0.0564&gt;&gt; caliper (facteur 0.25) = 7753.69; max|SMD| = 0.0564&gt;&gt; N appariés = 3202; max|SMD| = 0.0564 (écrit: data/derived/data_matched_2021.rds)Done 2021 (50.9 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -417,13 +861,13 @@ Done 2021 (0.0 min)</code></pre>
 <pre><code># A tibble: 7 × 6
    Year Total_observations after_filtre_NA Traited Controls N_matched
   &lt;dbl&gt;              &lt;int&gt;           &lt;int&gt;   &lt;int&gt;    &lt;int&gt;     &lt;int&gt;
-1  1997               5124            4007     308     3699       616
-2  2008              13364           10760    1063     9697      2126
-3  2011               6025            5026     409     4617       818
+1  1997               5124            4034     335     3699       670
+2  2008              13364           10852    1155     9697      2310
+3  2011               6025            5058     441     4617       882
 4  2013               6375            5179     724     4455      1448
-5  2016               9295            7775     605     7170      1210
-6  2018              14421           11821    1090    10731      2180
-7  2021              15364           12239    1502    10737      3004</code></pre>
+5  2016               9295            7807     637     7170      1274
+6  2018              14421           11925    1194    10731      2388
+7  2021              15364           12338    1601    10737      3202</code></pre>
 </div>
 </div>
 <p>Nous obtenons un tableau qui présente, pour chaque année d’analyse, le nombre total d’observations initialement disponibles, le nombre d’observations conservées après exclusion des observations ne relevant ni du groupe Treatment ni du groupe Control, ainsi que celles présentant des valeurs manquantes sur les variables utilisées pour le matching. Le tableau indique également les effectifs des groupes traités et contrôles avant et après le matching.</p>
@@ -535,13 +979,13 @@ Done 2021 (0.0 min)</code></pre>
 <pre><code># A tibble: 7 × 9
    Year Survey Raw_HH_all Raw_HH_rural Excluded_group Treatment_Control
   &lt;dbl&gt; &lt;chr&gt;       &lt;int&gt;        &lt;int&gt;          &lt;int&gt;             &lt;int&gt;
-1  1997 DHS          7171         5124           1117              4007
-2  2008 DHS         17857        13364           2421             10760
-3  2011 MIS          8094         6025            971              5026
+1  1997 DHS          7171         5124           1090              4034
+2  2008 DHS         17857        13364           2329             10852
+3  2011 MIS          8094         6025            939              5058
 4  2013 MIS          8574         6375           1196              5179
-5  2016 MIS         11284         9295           1520              7775
-6  2018 MICS        20117        14421           2600             11821
-7  2021 DHS         20510        15364           3125             12239
+5  2016 MIS         11284         9295           1488              7807
+6  2018 MICS        20117        14421           2496             11925
+7  2021 DHS         20510        15364           3026             12338
 # ℹ 3 more variables: After_NA_drop &lt;int&gt;, Treated &lt;int&gt;, Matched_rows &lt;int&gt;</code></pre>
 </div>
 </div>
@@ -610,42 +1054,42 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>balance_results</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>   Year              Variable         SMD  Equilibre
-1  1997   treecover_area_2000 0.184354894 Unbalanced
-2  1997            slope_2000 0.153723485 Unbalanced
-3  1997        elevation_2000 0.156868844 Unbalanced
-4  1997 population_count_2000 2.050104419 Unbalanced
-5  1997  traveltime_2000_2000 0.015990782   Balanced
-6  2008   treecover_area_2000 0.513142754 Unbalanced
-7  2008            slope_2000 0.009392344   Balanced
-8  2008        elevation_2000 0.412740807 Unbalanced
-9  2008 population_count_2000 1.734772406 Unbalanced
-10 2008  traveltime_2000_2000 0.274184770 Unbalanced
-11 2011   treecover_area_2000 0.620010397 Unbalanced
-12 2011            slope_2000 0.987477758 Unbalanced
-13 2011        elevation_2000 0.961314286 Unbalanced
-14 2011 population_count_2000 4.598372661 Unbalanced
-15 2011  traveltime_2000_2000 0.642181726 Unbalanced
-16 2013   treecover_area_2000 0.182868441 Unbalanced
-17 2013            slope_2000 0.339686935 Unbalanced
-18 2013        elevation_2000 0.696253193 Unbalanced
-19 2013 population_count_2000 7.303115938 Unbalanced
-20 2013  traveltime_2000_2000 0.180030009 Unbalanced
-21 2016   treecover_area_2000 0.484054599 Unbalanced
-22 2016            slope_2000 0.374207096 Unbalanced
-23 2016        elevation_2000 0.808474737 Unbalanced
-24 2016 population_count_2000 4.855652575 Unbalanced
-25 2016  traveltime_2000_2000 0.292810772 Unbalanced
-26 2018   treecover_area_2000 0.635195154 Unbalanced
-27 2018            slope_2000 0.129738741 Unbalanced
-28 2018        elevation_2000 0.321033027 Unbalanced
-29 2018 population_count_2000 0.863685894 Unbalanced
-30 2018  traveltime_2000_2000 0.313218739 Unbalanced
-31 2021   treecover_area_2000 0.689554865 Unbalanced
-32 2021            slope_2000 0.094088937   Balanced
-33 2021        elevation_2000 0.236574842 Unbalanced
-34 2021 population_count_2000 3.093670216 Unbalanced
-35 2021  traveltime_2000_2000 0.417588117 Unbalanced</code></pre>
+<pre><code>   Year              Variable        SMD  Equilibre
+1  1997   treecover_area_2000 0.27628475 Unbalanced
+2  1997            slope_2000 0.23219706 Unbalanced
+3  1997        elevation_2000 0.12955280 Unbalanced
+4  1997 population_count_2000 2.15838623 Unbalanced
+5  1997  traveltime_2000_2000 0.02575329   Balanced
+6  2008   treecover_area_2000 0.59993767 Unbalanced
+7  2008            slope_2000 0.09502454   Balanced
+8  2008        elevation_2000 0.35181855 Unbalanced
+9  2008 population_count_2000 1.82214433 Unbalanced
+10 2008  traveltime_2000_2000 0.32408417 Unbalanced
+11 2011   treecover_area_2000 0.28143859 Unbalanced
+12 2011            slope_2000 0.62187729 Unbalanced
+13 2011        elevation_2000 0.88031537 Unbalanced
+14 2011 population_count_2000 4.77905067 Unbalanced
+15 2011  traveltime_2000_2000 0.58597546 Unbalanced
+16 2013   treecover_area_2000 0.18286844 Unbalanced
+17 2013            slope_2000 0.33968693 Unbalanced
+18 2013        elevation_2000 0.69625319 Unbalanced
+19 2013 population_count_2000 7.30311594 Unbalanced
+20 2013  traveltime_2000_2000 0.18003001 Unbalanced
+21 2016   treecover_area_2000 0.53881727 Unbalanced
+22 2016            slope_2000 0.26869498 Unbalanced
+23 2016        elevation_2000 0.74343459 Unbalanced
+24 2016 population_count_2000 4.98021415 Unbalanced
+25 2016  traveltime_2000_2000 0.29163502 Unbalanced
+26 2018   treecover_area_2000 0.72909128 Unbalanced
+27 2018            slope_2000 0.01748160   Balanced
+28 2018        elevation_2000 0.27740686 Unbalanced
+29 2018 population_count_2000 0.92649782 Unbalanced
+30 2018  traveltime_2000_2000 0.35004791 Unbalanced
+31 2021   treecover_area_2000 0.75552286 Unbalanced
+32 2021            slope_2000 0.16264815 Unbalanced
+33 2021        elevation_2000 0.23365079 Unbalanced
+34 2021 population_count_2000 3.17201404 Unbalanced
+35 2021  traveltime_2000_2000 0.38764893 Unbalanced</code></pre>
 </div>
 </div>
 <p>L’analyse des distributions des covariables avant le matching montrent un déséquilibre important entre les groupes de traitement et de contrôle. En 1997, l’équilibre des covariables est partiellement atteint. Deux variables montrent un déséquilibre dont la couverture forestière en 2000 (avec un SMD = 0.15) et l’accessibilité en 2000 (avec un SMD = 0.17). Cela montre des différences structurelles persistantes entre les groupes. En 2008, l’équilibre est globalement satisfaisant, avec un léger déséquilibre pour la variable densité de population avec un SMD égale à 0.10, tandis que l’ensemble des autres covariables présente un SMD inférieur à 0.05. En 2011, tous les covariables sont bien équilibrées sauf pour la variable densité de population. Cette dernière montre un déséquilibre modéré dont la SMD est égale à 0.15. Cela suggère une certaine hétérogénéité territoriale entre les zones traitées et non traitées. Cette année est celle où le matching est le plus performant. En 2013, la majorité des covariables sont équilibrées mais le temps de déplacement reste déséquilibré avec un SMD égale à 0.14. Cela indique l’existence d’une différence persistante d’accessibilité entre les groupes. En 2016, toutes les covariables présentent un SMD inférieur au seuil de 0.1, qui indique un équilibre satisfaisant entre les groupes. En 2021, plusieurs covariables présentent un léger déséquilibre. Les groupes restent structurellement différents en termes de contexte géographique et socio-démographique.</p>
@@ -1392,42 +1836,42 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb59-28"><a href="#cb59-28" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(balance_after_table)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>   Year              Variable         SMD Equilibre
-1  1997   treecover_area_2000 0.016189292  Balanced
-2  1997            slope_2000 0.008852063  Balanced
-3  1997        elevation_2000 0.022318655  Balanced
-4  1997 population_count_2000 0.021654864  Balanced
-5  1997  traveltime_2000_2000 0.039096895  Balanced
-6  2008   treecover_area_2000 0.003665203  Balanced
-7  2008            slope_2000 0.044288684  Balanced
-8  2008        elevation_2000 0.031413118  Balanced
-9  2008 population_count_2000 0.029357606  Balanced
-10 2008  traveltime_2000_2000 0.048774038  Balanced
-11 2011   treecover_area_2000 0.024096950  Balanced
-12 2011            slope_2000 0.028485859  Balanced
-13 2011        elevation_2000 0.046400089  Balanced
-14 2011 population_count_2000 0.045458842  Balanced
-15 2011  traveltime_2000_2000 0.036376493  Balanced
-16 2013   treecover_area_2000 0.007261883  Balanced
-17 2013            slope_2000 0.009005489  Balanced
-18 2013        elevation_2000 0.012024685  Balanced
-19 2013 population_count_2000 0.003488836  Balanced
-20 2013  traveltime_2000_2000 0.014226284  Balanced
-21 2016   treecover_area_2000 0.016574203  Balanced
-22 2016            slope_2000 0.061860367  Balanced
-23 2016        elevation_2000 0.041344989  Balanced
-24 2016 population_count_2000 0.059193003  Balanced
-25 2016  traveltime_2000_2000 0.012341404  Balanced
-26 2018   treecover_area_2000 0.002504545  Balanced
-27 2018            slope_2000 0.022037469  Balanced
-28 2018        elevation_2000 0.033367475  Balanced
-29 2018 population_count_2000 0.012940353  Balanced
-30 2018  traveltime_2000_2000 0.029039344  Balanced
-31 2021   treecover_area_2000 0.001959916  Balanced
-32 2021            slope_2000 0.072066076  Balanced
-33 2021        elevation_2000 0.060865254  Balanced
-34 2021 population_count_2000 0.021200039  Balanced
-35 2021  traveltime_2000_2000 0.076447743  Balanced</code></pre>
+<pre><code>   Year              Variable         SMD  Equilibre
+1  1997   treecover_area_2000 0.004440425   Balanced
+2  1997            slope_2000 0.026472066   Balanced
+3  1997        elevation_2000 0.014715875   Balanced
+4  1997 population_count_2000 0.011172982   Balanced
+5  1997  traveltime_2000_2000 0.004644291   Balanced
+6  2008   treecover_area_2000 0.002399618   Balanced
+7  2008            slope_2000 0.056259462   Balanced
+8  2008        elevation_2000 0.078297188   Balanced
+9  2008 population_count_2000 0.022851075   Balanced
+10 2008  traveltime_2000_2000 0.030417311   Balanced
+11 2011   treecover_area_2000 0.020431843   Balanced
+12 2011            slope_2000 0.027171109   Balanced
+13 2011        elevation_2000 0.020072733   Balanced
+14 2011 population_count_2000 0.118779563 unbalanced
+15 2011  traveltime_2000_2000 0.132440470 unbalanced
+16 2013   treecover_area_2000 0.007261883   Balanced
+17 2013            slope_2000 0.009005489   Balanced
+18 2013        elevation_2000 0.012024685   Balanced
+19 2013 population_count_2000 0.003488836   Balanced
+20 2013  traveltime_2000_2000 0.014226284   Balanced
+21 2016   treecover_area_2000 0.016155624   Balanced
+22 2016            slope_2000 0.053405692   Balanced
+23 2016        elevation_2000 0.008976013   Balanced
+24 2016 population_count_2000 0.064750554   Balanced
+25 2016  traveltime_2000_2000 0.019972272   Balanced
+26 2018   treecover_area_2000 0.028514642   Balanced
+27 2018            slope_2000 0.071021937   Balanced
+28 2018        elevation_2000 0.018818129   Balanced
+29 2018 population_count_2000 0.021200726   Balanced
+30 2018  traveltime_2000_2000 0.050217602   Balanced
+31 2021   treecover_area_2000 0.013947230   Balanced
+32 2021            slope_2000 0.030563863   Balanced
+33 2021        elevation_2000 0.053453186   Balanced
+34 2021 population_count_2000 0.012538569   Balanced
+35 2021  traveltime_2000_2000 0.056426217   Balanced</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1451,12 +1895,12 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb61-18"><a href="#cb61-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>  Year              Variable  SMD_before   SMD_after
-1 2008   treecover_area_2000 0.513142754 0.003665203
-2 2008            slope_2000 0.009392344 0.044288684
-3 2008        elevation_2000 0.412740807 0.031413118
-4 2008 population_count_2000 1.734772406 0.029357606
-5 2008  traveltime_2000_2000 0.274184770 0.048774038</code></pre>
+<pre><code>  Year              Variable SMD_before   SMD_after
+1 2008   treecover_area_2000 0.59993767 0.002399618
+2 2008            slope_2000 0.09502454 0.056259462
+3 2008        elevation_2000 0.35181855 0.078297188
+4 2008 population_count_2000 1.82214433 0.022851075
+5 2008  traveltime_2000_2000 0.32408417 0.030417311</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1464,42 +1908,42 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(balance_long)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code>   Year              Variable  SMD_before   SMD_after
-1  1997   treecover_area_2000 0.184354894 0.016189292
-2  1997            slope_2000 0.153723485 0.008852063
-3  1997        elevation_2000 0.156868844 0.022318655
-4  1997 population_count_2000 2.050104419 0.021654864
-5  1997  traveltime_2000_2000 0.015990782 0.039096895
-6  2008   treecover_area_2000 0.513142754 0.003665203
-7  2008            slope_2000 0.009392344 0.044288684
-8  2008        elevation_2000 0.412740807 0.031413118
-9  2008 population_count_2000 1.734772406 0.029357606
-10 2008  traveltime_2000_2000 0.274184770 0.048774038
-11 2011   treecover_area_2000 0.620010397 0.024096950
-12 2011            slope_2000 0.987477758 0.028485859
-13 2011        elevation_2000 0.961314286 0.046400089
-14 2011 population_count_2000 4.598372661 0.045458842
-15 2011  traveltime_2000_2000 0.642181726 0.036376493
-16 2013   treecover_area_2000 0.182868441 0.007261883
-17 2013            slope_2000 0.339686935 0.009005489
-18 2013        elevation_2000 0.696253193 0.012024685
-19 2013 population_count_2000 7.303115938 0.003488836
-20 2013  traveltime_2000_2000 0.180030009 0.014226284
-21 2016   treecover_area_2000 0.484054599 0.016574203
-22 2016            slope_2000 0.374207096 0.061860367
-23 2016        elevation_2000 0.808474737 0.041344989
-24 2016 population_count_2000 4.855652575 0.059193003
-25 2016  traveltime_2000_2000 0.292810772 0.012341404
-26 2018   treecover_area_2000 0.635195154 0.002504545
-27 2018            slope_2000 0.129738741 0.022037469
-28 2018        elevation_2000 0.321033027 0.033367475
-29 2018 population_count_2000 0.863685894 0.012940353
-30 2018  traveltime_2000_2000 0.313218739 0.029039344
-31 2021   treecover_area_2000 0.689554865 0.001959916
-32 2021            slope_2000 0.094088937 0.072066076
-33 2021        elevation_2000 0.236574842 0.060865254
-34 2021 population_count_2000 3.093670216 0.021200039
-35 2021  traveltime_2000_2000 0.417588117 0.076447743</code></pre>
+<pre><code>   Year              Variable SMD_before   SMD_after
+1  1997   treecover_area_2000 0.27628475 0.004440425
+2  1997            slope_2000 0.23219706 0.026472066
+3  1997        elevation_2000 0.12955280 0.014715875
+4  1997 population_count_2000 2.15838623 0.011172982
+5  1997  traveltime_2000_2000 0.02575329 0.004644291
+6  2008   treecover_area_2000 0.59993767 0.002399618
+7  2008            slope_2000 0.09502454 0.056259462
+8  2008        elevation_2000 0.35181855 0.078297188
+9  2008 population_count_2000 1.82214433 0.022851075
+10 2008  traveltime_2000_2000 0.32408417 0.030417311
+11 2011   treecover_area_2000 0.28143859 0.020431843
+12 2011            slope_2000 0.62187729 0.027171109
+13 2011        elevation_2000 0.88031537 0.020072733
+14 2011 population_count_2000 4.77905067 0.118779563
+15 2011  traveltime_2000_2000 0.58597546 0.132440470
+16 2013   treecover_area_2000 0.18286844 0.007261883
+17 2013            slope_2000 0.33968693 0.009005489
+18 2013        elevation_2000 0.69625319 0.012024685
+19 2013 population_count_2000 7.30311594 0.003488836
+20 2013  traveltime_2000_2000 0.18003001 0.014226284
+21 2016   treecover_area_2000 0.53881727 0.016155624
+22 2016            slope_2000 0.26869498 0.053405692
+23 2016        elevation_2000 0.74343459 0.008976013
+24 2016 population_count_2000 4.98021415 0.064750554
+25 2016  traveltime_2000_2000 0.29163502 0.019972272
+26 2018   treecover_area_2000 0.72909128 0.028514642
+27 2018            slope_2000 0.01748160 0.071021937
+28 2018        elevation_2000 0.27740686 0.018818129
+29 2018 population_count_2000 0.92649782 0.021200726
+30 2018  traveltime_2000_2000 0.35004791 0.050217602
+31 2021   treecover_area_2000 0.75552286 0.013947230
+32 2021            slope_2000 0.16264815 0.030563863
+33 2021        elevation_2000 0.23365079 0.053453186
+34 2021 population_count_2000 3.17201404 0.012538569
+35 2021  traveltime_2000_2000 0.38764893 0.056426217</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1540,23 +1984,23 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb65-35"><a href="#cb65-35" aria-hidden="true" tabindex="-1"></a>tab_1997</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="cceodlqnoj" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#cceodlqnoj table {
+<div id="txcbsbtwdb" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#txcbsbtwdb table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#cceodlqnoj thead, #cceodlqnoj tbody, #cceodlqnoj tfoot, #cceodlqnoj tr, #cceodlqnoj td, #cceodlqnoj th {
+#txcbsbtwdb thead, #txcbsbtwdb tbody, #txcbsbtwdb tfoot, #txcbsbtwdb tr, #txcbsbtwdb td, #txcbsbtwdb th {
   border-style: none;
 }
 
-#cceodlqnoj p {
+#txcbsbtwdb p {
   margin: 0;
   padding: 0;
 }
 
-#cceodlqnoj .gt_table {
+#txcbsbtwdb .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -1582,12 +2026,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_caption {
+#txcbsbtwdb .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#cceodlqnoj .gt_title {
+#txcbsbtwdb .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -1599,7 +2043,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#cceodlqnoj .gt_subtitle {
+#txcbsbtwdb .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -1611,7 +2055,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#cceodlqnoj .gt_heading {
+#txcbsbtwdb .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -1623,13 +2067,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_bottom_border {
+#txcbsbtwdb .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_col_headings {
+#txcbsbtwdb .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1644,7 +2088,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_col_heading {
+#txcbsbtwdb .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1664,7 +2108,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#cceodlqnoj .gt_column_spanner_outer {
+#txcbsbtwdb .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1676,15 +2120,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#cceodlqnoj .gt_column_spanner_outer:first-child {
+#txcbsbtwdb .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#cceodlqnoj .gt_column_spanner_outer:last-child {
+#txcbsbtwdb .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#cceodlqnoj .gt_column_spanner {
+#txcbsbtwdb .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -1696,11 +2140,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#cceodlqnoj .gt_spanner_row {
+#txcbsbtwdb .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#cceodlqnoj .gt_group_heading {
+#txcbsbtwdb .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1726,7 +2170,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#cceodlqnoj .gt_empty_group_heading {
+#txcbsbtwdb .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -1741,15 +2185,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#cceodlqnoj .gt_from_md > :first-child {
+#txcbsbtwdb .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#cceodlqnoj .gt_from_md > :last-child {
+#txcbsbtwdb .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#cceodlqnoj .gt_row {
+#txcbsbtwdb .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1768,7 +2212,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#cceodlqnoj .gt_stub {
+#txcbsbtwdb .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1781,7 +2225,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#cceodlqnoj .gt_stub_row_group {
+#txcbsbtwdb .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1795,15 +2239,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#cceodlqnoj .gt_row_group_first td {
+#txcbsbtwdb .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#cceodlqnoj .gt_row_group_first th {
+#txcbsbtwdb .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#cceodlqnoj .gt_summary_row {
+#txcbsbtwdb .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1813,16 +2257,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#cceodlqnoj .gt_first_summary_row {
+#txcbsbtwdb .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_first_summary_row.thick {
+#txcbsbtwdb .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#cceodlqnoj .gt_last_summary_row {
+#txcbsbtwdb .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1832,7 +2276,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_grand_summary_row {
+#txcbsbtwdb .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1842,7 +2286,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#cceodlqnoj .gt_first_grand_summary_row {
+#txcbsbtwdb .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1852,7 +2296,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_last_grand_summary_row_top {
+#txcbsbtwdb .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1862,11 +2306,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_striped {
+#txcbsbtwdb .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#cceodlqnoj .gt_table_body {
+#txcbsbtwdb .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1875,7 +2319,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_footnotes {
+#txcbsbtwdb .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1889,7 +2333,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_footnote {
+#txcbsbtwdb .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -1898,7 +2342,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#cceodlqnoj .gt_sourcenotes {
+#txcbsbtwdb .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1912,7 +2356,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cceodlqnoj .gt_sourcenote {
+#txcbsbtwdb .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -1920,72 +2364,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#cceodlqnoj .gt_left {
+#txcbsbtwdb .gt_left {
   text-align: left;
 }
 
-#cceodlqnoj .gt_center {
+#txcbsbtwdb .gt_center {
   text-align: center;
 }
 
-#cceodlqnoj .gt_right {
+#txcbsbtwdb .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#cceodlqnoj .gt_font_normal {
+#txcbsbtwdb .gt_font_normal {
   font-weight: normal;
 }
 
-#cceodlqnoj .gt_font_bold {
+#txcbsbtwdb .gt_font_bold {
   font-weight: bold;
 }
 
-#cceodlqnoj .gt_font_italic {
+#txcbsbtwdb .gt_font_italic {
   font-style: italic;
 }
 
-#cceodlqnoj .gt_super {
+#txcbsbtwdb .gt_super {
   font-size: 65%;
 }
 
-#cceodlqnoj .gt_footnote_marks {
+#txcbsbtwdb .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#cceodlqnoj .gt_asterisk {
+#txcbsbtwdb .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#cceodlqnoj .gt_indent_1 {
+#txcbsbtwdb .gt_indent_1 {
   text-indent: 5px;
 }
 
-#cceodlqnoj .gt_indent_2 {
+#txcbsbtwdb .gt_indent_2 {
   text-indent: 10px;
 }
 
-#cceodlqnoj .gt_indent_3 {
+#txcbsbtwdb .gt_indent_3 {
   text-indent: 15px;
 }
 
-#cceodlqnoj .gt_indent_4 {
+#txcbsbtwdb .gt_indent_4 {
   text-indent: 20px;
 }
 
-#cceodlqnoj .gt_indent_5 {
+#txcbsbtwdb .gt_indent_5 {
   text-indent: 25px;
 }
 
-#cceodlqnoj .katex-display {
+#txcbsbtwdb .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#cceodlqnoj div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#txcbsbtwdb div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2009,32 +2453,32 @@ Done 2021 (0.0 min)</code></pre>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.184</td>
-<td class="gt_row gt_right" headers="SMD_after">0.016</td>
+<td class="gt_row gt_right" headers="SMD_before">0.276</td>
+<td class="gt_row gt_right" headers="SMD_after">0.004</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.154</td>
-<td class="gt_row gt_right" headers="SMD_after">0.009</td>
+<td class="gt_row gt_right" headers="SMD_before">0.232</td>
+<td class="gt_row gt_right" headers="SMD_after">0.026</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.157</td>
-<td class="gt_row gt_right" headers="SMD_after">0.022</td>
+<td class="gt_row gt_right" headers="SMD_before">0.130</td>
+<td class="gt_row gt_right" headers="SMD_after">0.015</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">2.050</td>
-<td class="gt_row gt_right" headers="SMD_after">0.022</td>
+<td class="gt_row gt_right" headers="SMD_before">2.158</td>
+<td class="gt_row gt_right" headers="SMD_after">0.011</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.016</td>
-<td class="gt_row gt_right" headers="SMD_after">0.039</td>
+<td class="gt_row gt_right" headers="SMD_before">0.026</td>
+<td class="gt_row gt_right" headers="SMD_after">0.005</td>
 </tr>
 </tbody>
 </table>
@@ -2046,23 +2490,23 @@ Done 2021 (0.0 min)</code></pre>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a>tab_2008</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="fqsnhuaugw" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#fqsnhuaugw table {
+<div id="zprxvrhcoa" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#zprxvrhcoa table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#fqsnhuaugw thead, #fqsnhuaugw tbody, #fqsnhuaugw tfoot, #fqsnhuaugw tr, #fqsnhuaugw td, #fqsnhuaugw th {
+#zprxvrhcoa thead, #zprxvrhcoa tbody, #zprxvrhcoa tfoot, #zprxvrhcoa tr, #zprxvrhcoa td, #zprxvrhcoa th {
   border-style: none;
 }
 
-#fqsnhuaugw p {
+#zprxvrhcoa p {
   margin: 0;
   padding: 0;
 }
 
-#fqsnhuaugw .gt_table {
+#zprxvrhcoa .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2088,12 +2532,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_caption {
+#zprxvrhcoa .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#fqsnhuaugw .gt_title {
+#zprxvrhcoa .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2105,7 +2549,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#fqsnhuaugw .gt_subtitle {
+#zprxvrhcoa .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2117,7 +2561,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#fqsnhuaugw .gt_heading {
+#zprxvrhcoa .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2129,13 +2573,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_bottom_border {
+#zprxvrhcoa .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_col_headings {
+#zprxvrhcoa .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2150,7 +2594,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_col_heading {
+#zprxvrhcoa .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2170,7 +2614,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#fqsnhuaugw .gt_column_spanner_outer {
+#zprxvrhcoa .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2182,15 +2626,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#fqsnhuaugw .gt_column_spanner_outer:first-child {
+#zprxvrhcoa .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#fqsnhuaugw .gt_column_spanner_outer:last-child {
+#zprxvrhcoa .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#fqsnhuaugw .gt_column_spanner {
+#zprxvrhcoa .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2202,11 +2646,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#fqsnhuaugw .gt_spanner_row {
+#zprxvrhcoa .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#fqsnhuaugw .gt_group_heading {
+#zprxvrhcoa .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2232,7 +2676,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#fqsnhuaugw .gt_empty_group_heading {
+#zprxvrhcoa .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2247,15 +2691,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#fqsnhuaugw .gt_from_md > :first-child {
+#zprxvrhcoa .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#fqsnhuaugw .gt_from_md > :last-child {
+#zprxvrhcoa .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#fqsnhuaugw .gt_row {
+#zprxvrhcoa .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2274,7 +2718,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#fqsnhuaugw .gt_stub {
+#zprxvrhcoa .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2287,7 +2731,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fqsnhuaugw .gt_stub_row_group {
+#zprxvrhcoa .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2301,15 +2745,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#fqsnhuaugw .gt_row_group_first td {
+#zprxvrhcoa .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#fqsnhuaugw .gt_row_group_first th {
+#zprxvrhcoa .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#fqsnhuaugw .gt_summary_row {
+#zprxvrhcoa .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2319,16 +2763,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fqsnhuaugw .gt_first_summary_row {
+#zprxvrhcoa .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_first_summary_row.thick {
+#zprxvrhcoa .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#fqsnhuaugw .gt_last_summary_row {
+#zprxvrhcoa .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2338,7 +2782,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_grand_summary_row {
+#zprxvrhcoa .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2348,7 +2792,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fqsnhuaugw .gt_first_grand_summary_row {
+#zprxvrhcoa .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2358,7 +2802,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_last_grand_summary_row_top {
+#zprxvrhcoa .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2368,11 +2812,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_striped {
+#zprxvrhcoa .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#fqsnhuaugw .gt_table_body {
+#zprxvrhcoa .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2381,7 +2825,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_footnotes {
+#zprxvrhcoa .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2395,7 +2839,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_footnote {
+#zprxvrhcoa .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2404,7 +2848,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fqsnhuaugw .gt_sourcenotes {
+#zprxvrhcoa .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2418,7 +2862,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fqsnhuaugw .gt_sourcenote {
+#zprxvrhcoa .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2426,72 +2870,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fqsnhuaugw .gt_left {
+#zprxvrhcoa .gt_left {
   text-align: left;
 }
 
-#fqsnhuaugw .gt_center {
+#zprxvrhcoa .gt_center {
   text-align: center;
 }
 
-#fqsnhuaugw .gt_right {
+#zprxvrhcoa .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#fqsnhuaugw .gt_font_normal {
+#zprxvrhcoa .gt_font_normal {
   font-weight: normal;
 }
 
-#fqsnhuaugw .gt_font_bold {
+#zprxvrhcoa .gt_font_bold {
   font-weight: bold;
 }
 
-#fqsnhuaugw .gt_font_italic {
+#zprxvrhcoa .gt_font_italic {
   font-style: italic;
 }
 
-#fqsnhuaugw .gt_super {
+#zprxvrhcoa .gt_super {
   font-size: 65%;
 }
 
-#fqsnhuaugw .gt_footnote_marks {
+#zprxvrhcoa .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#fqsnhuaugw .gt_asterisk {
+#zprxvrhcoa .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#fqsnhuaugw .gt_indent_1 {
+#zprxvrhcoa .gt_indent_1 {
   text-indent: 5px;
 }
 
-#fqsnhuaugw .gt_indent_2 {
+#zprxvrhcoa .gt_indent_2 {
   text-indent: 10px;
 }
 
-#fqsnhuaugw .gt_indent_3 {
+#zprxvrhcoa .gt_indent_3 {
   text-indent: 15px;
 }
 
-#fqsnhuaugw .gt_indent_4 {
+#zprxvrhcoa .gt_indent_4 {
   text-indent: 20px;
 }
 
-#fqsnhuaugw .gt_indent_5 {
+#zprxvrhcoa .gt_indent_5 {
   text-indent: 25px;
 }
 
-#fqsnhuaugw .katex-display {
+#zprxvrhcoa .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#fqsnhuaugw div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#zprxvrhcoa div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2515,32 +2959,32 @@ Done 2021 (0.0 min)</code></pre>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.513</td>
-<td class="gt_row gt_right" headers="SMD_after">0.004</td>
+<td class="gt_row gt_right" headers="SMD_before">0.600</td>
+<td class="gt_row gt_right" headers="SMD_after">0.002</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.009</td>
-<td class="gt_row gt_right" headers="SMD_after">0.044</td>
+<td class="gt_row gt_right" headers="SMD_before">0.095</td>
+<td class="gt_row gt_right" headers="SMD_after">0.056</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.413</td>
-<td class="gt_row gt_right" headers="SMD_after">0.031</td>
+<td class="gt_row gt_right" headers="SMD_before">0.352</td>
+<td class="gt_row gt_right" headers="SMD_after">0.078</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">1.735</td>
-<td class="gt_row gt_right" headers="SMD_after">0.029</td>
+<td class="gt_row gt_right" headers="SMD_before">1.822</td>
+<td class="gt_row gt_right" headers="SMD_after">0.023</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.274</td>
-<td class="gt_row gt_right" headers="SMD_after">0.049</td>
+<td class="gt_row gt_right" headers="SMD_before">0.324</td>
+<td class="gt_row gt_right" headers="SMD_after">0.030</td>
 </tr>
 </tbody>
 </table>
@@ -2552,23 +2996,23 @@ Done 2021 (0.0 min)</code></pre>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>tab_2021</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="kwfyndiqzm" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#kwfyndiqzm table {
+<div id="ecxnxuplkt" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#ecxnxuplkt table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#kwfyndiqzm thead, #kwfyndiqzm tbody, #kwfyndiqzm tfoot, #kwfyndiqzm tr, #kwfyndiqzm td, #kwfyndiqzm th {
+#ecxnxuplkt thead, #ecxnxuplkt tbody, #ecxnxuplkt tfoot, #ecxnxuplkt tr, #ecxnxuplkt td, #ecxnxuplkt th {
   border-style: none;
 }
 
-#kwfyndiqzm p {
+#ecxnxuplkt p {
   margin: 0;
   padding: 0;
 }
 
-#kwfyndiqzm .gt_table {
+#ecxnxuplkt .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2594,12 +3038,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_caption {
+#ecxnxuplkt .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#kwfyndiqzm .gt_title {
+#ecxnxuplkt .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2611,7 +3055,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#kwfyndiqzm .gt_subtitle {
+#ecxnxuplkt .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2623,7 +3067,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#kwfyndiqzm .gt_heading {
+#ecxnxuplkt .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2635,13 +3079,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_bottom_border {
+#ecxnxuplkt .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_col_headings {
+#ecxnxuplkt .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2656,7 +3100,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_col_heading {
+#ecxnxuplkt .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2676,7 +3120,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#kwfyndiqzm .gt_column_spanner_outer {
+#ecxnxuplkt .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2688,15 +3132,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#kwfyndiqzm .gt_column_spanner_outer:first-child {
+#ecxnxuplkt .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#kwfyndiqzm .gt_column_spanner_outer:last-child {
+#ecxnxuplkt .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#kwfyndiqzm .gt_column_spanner {
+#ecxnxuplkt .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2708,11 +3152,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#kwfyndiqzm .gt_spanner_row {
+#ecxnxuplkt .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#kwfyndiqzm .gt_group_heading {
+#ecxnxuplkt .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2738,7 +3182,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#kwfyndiqzm .gt_empty_group_heading {
+#ecxnxuplkt .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2753,15 +3197,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#kwfyndiqzm .gt_from_md > :first-child {
+#ecxnxuplkt .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#kwfyndiqzm .gt_from_md > :last-child {
+#ecxnxuplkt .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#kwfyndiqzm .gt_row {
+#ecxnxuplkt .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2780,7 +3224,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#kwfyndiqzm .gt_stub {
+#ecxnxuplkt .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2793,7 +3237,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#kwfyndiqzm .gt_stub_row_group {
+#ecxnxuplkt .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2807,15 +3251,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#kwfyndiqzm .gt_row_group_first td {
+#ecxnxuplkt .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#kwfyndiqzm .gt_row_group_first th {
+#ecxnxuplkt .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#kwfyndiqzm .gt_summary_row {
+#ecxnxuplkt .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2825,16 +3269,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#kwfyndiqzm .gt_first_summary_row {
+#ecxnxuplkt .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_first_summary_row.thick {
+#ecxnxuplkt .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#kwfyndiqzm .gt_last_summary_row {
+#ecxnxuplkt .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2844,7 +3288,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_grand_summary_row {
+#ecxnxuplkt .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2854,7 +3298,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#kwfyndiqzm .gt_first_grand_summary_row {
+#ecxnxuplkt .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2864,7 +3308,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_last_grand_summary_row_top {
+#ecxnxuplkt .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2874,11 +3318,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_striped {
+#ecxnxuplkt .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#kwfyndiqzm .gt_table_body {
+#ecxnxuplkt .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2887,7 +3331,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_footnotes {
+#ecxnxuplkt .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2901,7 +3345,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_footnote {
+#ecxnxuplkt .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2910,7 +3354,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#kwfyndiqzm .gt_sourcenotes {
+#ecxnxuplkt .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2924,7 +3368,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#kwfyndiqzm .gt_sourcenote {
+#ecxnxuplkt .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2932,72 +3376,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#kwfyndiqzm .gt_left {
+#ecxnxuplkt .gt_left {
   text-align: left;
 }
 
-#kwfyndiqzm .gt_center {
+#ecxnxuplkt .gt_center {
   text-align: center;
 }
 
-#kwfyndiqzm .gt_right {
+#ecxnxuplkt .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#kwfyndiqzm .gt_font_normal {
+#ecxnxuplkt .gt_font_normal {
   font-weight: normal;
 }
 
-#kwfyndiqzm .gt_font_bold {
+#ecxnxuplkt .gt_font_bold {
   font-weight: bold;
 }
 
-#kwfyndiqzm .gt_font_italic {
+#ecxnxuplkt .gt_font_italic {
   font-style: italic;
 }
 
-#kwfyndiqzm .gt_super {
+#ecxnxuplkt .gt_super {
   font-size: 65%;
 }
 
-#kwfyndiqzm .gt_footnote_marks {
+#ecxnxuplkt .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#kwfyndiqzm .gt_asterisk {
+#ecxnxuplkt .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#kwfyndiqzm .gt_indent_1 {
+#ecxnxuplkt .gt_indent_1 {
   text-indent: 5px;
 }
 
-#kwfyndiqzm .gt_indent_2 {
+#ecxnxuplkt .gt_indent_2 {
   text-indent: 10px;
 }
 
-#kwfyndiqzm .gt_indent_3 {
+#ecxnxuplkt .gt_indent_3 {
   text-indent: 15px;
 }
 
-#kwfyndiqzm .gt_indent_4 {
+#ecxnxuplkt .gt_indent_4 {
   text-indent: 20px;
 }
 
-#kwfyndiqzm .gt_indent_5 {
+#ecxnxuplkt .gt_indent_5 {
   text-indent: 25px;
 }
 
-#kwfyndiqzm .katex-display {
+#ecxnxuplkt .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#kwfyndiqzm div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#ecxnxuplkt div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3021,32 +3465,32 @@ Done 2021 (0.0 min)</code></pre>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.690</td>
-<td class="gt_row gt_right" headers="SMD_after">0.002</td>
+<td class="gt_row gt_right" headers="SMD_before">0.756</td>
+<td class="gt_row gt_right" headers="SMD_after">0.014</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.094</td>
-<td class="gt_row gt_right" headers="SMD_after">0.072</td>
+<td class="gt_row gt_right" headers="SMD_before">0.163</td>
+<td class="gt_row gt_right" headers="SMD_after">0.031</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.237</td>
-<td class="gt_row gt_right" headers="SMD_after">0.061</td>
+<td class="gt_row gt_right" headers="SMD_before">0.234</td>
+<td class="gt_row gt_right" headers="SMD_after">0.053</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">3.094</td>
-<td class="gt_row gt_right" headers="SMD_after">0.021</td>
+<td class="gt_row gt_right" headers="SMD_before">3.172</td>
+<td class="gt_row gt_right" headers="SMD_after">0.013</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.418</td>
-<td class="gt_row gt_right" headers="SMD_after">0.076</td>
+<td class="gt_row gt_right" headers="SMD_before">0.388</td>
+<td class="gt_row gt_right" headers="SMD_after">0.056</td>
 </tr>
 </tbody>
 </table>
@@ -3070,23 +3514,23 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb68-13"><a href="#cb68-13" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="iufzutamdp" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#iufzutamdp table {
+<div id="zptapluqnh" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#zptapluqnh table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#iufzutamdp thead, #iufzutamdp tbody, #iufzutamdp tfoot, #iufzutamdp tr, #iufzutamdp td, #iufzutamdp th {
+#zptapluqnh thead, #zptapluqnh tbody, #zptapluqnh tfoot, #zptapluqnh tr, #zptapluqnh td, #zptapluqnh th {
   border-style: none;
 }
 
-#iufzutamdp p {
+#zptapluqnh p {
   margin: 0;
   padding: 0;
 }
 
-#iufzutamdp .gt_table {
+#zptapluqnh .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3112,12 +3556,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_caption {
+#zptapluqnh .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#iufzutamdp .gt_title {
+#zptapluqnh .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3129,7 +3573,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#iufzutamdp .gt_subtitle {
+#zptapluqnh .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3141,7 +3585,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#iufzutamdp .gt_heading {
+#zptapluqnh .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3153,13 +3597,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_bottom_border {
+#zptapluqnh .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_col_headings {
+#zptapluqnh .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3174,7 +3618,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_col_heading {
+#zptapluqnh .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3194,7 +3638,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#iufzutamdp .gt_column_spanner_outer {
+#zptapluqnh .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3206,15 +3650,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#iufzutamdp .gt_column_spanner_outer:first-child {
+#zptapluqnh .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#iufzutamdp .gt_column_spanner_outer:last-child {
+#zptapluqnh .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#iufzutamdp .gt_column_spanner {
+#zptapluqnh .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3226,11 +3670,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#iufzutamdp .gt_spanner_row {
+#zptapluqnh .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#iufzutamdp .gt_group_heading {
+#zptapluqnh .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3256,7 +3700,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#iufzutamdp .gt_empty_group_heading {
+#zptapluqnh .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -3271,15 +3715,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#iufzutamdp .gt_from_md > :first-child {
+#zptapluqnh .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#iufzutamdp .gt_from_md > :last-child {
+#zptapluqnh .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#iufzutamdp .gt_row {
+#zptapluqnh .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3298,7 +3742,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#iufzutamdp .gt_stub {
+#zptapluqnh .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3311,7 +3755,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#iufzutamdp .gt_stub_row_group {
+#zptapluqnh .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3325,15 +3769,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#iufzutamdp .gt_row_group_first td {
+#zptapluqnh .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#iufzutamdp .gt_row_group_first th {
+#zptapluqnh .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#iufzutamdp .gt_summary_row {
+#zptapluqnh .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3343,16 +3787,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#iufzutamdp .gt_first_summary_row {
+#zptapluqnh .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_first_summary_row.thick {
+#zptapluqnh .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#iufzutamdp .gt_last_summary_row {
+#zptapluqnh .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3362,7 +3806,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_grand_summary_row {
+#zptapluqnh .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3372,7 +3816,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#iufzutamdp .gt_first_grand_summary_row {
+#zptapluqnh .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3382,7 +3826,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_last_grand_summary_row_top {
+#zptapluqnh .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3392,11 +3836,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_striped {
+#zptapluqnh .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#iufzutamdp .gt_table_body {
+#zptapluqnh .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3405,7 +3849,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_footnotes {
+#zptapluqnh .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3419,7 +3863,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_footnote {
+#zptapluqnh .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -3428,7 +3872,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#iufzutamdp .gt_sourcenotes {
+#zptapluqnh .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3442,7 +3886,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#iufzutamdp .gt_sourcenote {
+#zptapluqnh .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -3450,72 +3894,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#iufzutamdp .gt_left {
+#zptapluqnh .gt_left {
   text-align: left;
 }
 
-#iufzutamdp .gt_center {
+#zptapluqnh .gt_center {
   text-align: center;
 }
 
-#iufzutamdp .gt_right {
+#zptapluqnh .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#iufzutamdp .gt_font_normal {
+#zptapluqnh .gt_font_normal {
   font-weight: normal;
 }
 
-#iufzutamdp .gt_font_bold {
+#zptapluqnh .gt_font_bold {
   font-weight: bold;
 }
 
-#iufzutamdp .gt_font_italic {
+#zptapluqnh .gt_font_italic {
   font-style: italic;
 }
 
-#iufzutamdp .gt_super {
+#zptapluqnh .gt_super {
   font-size: 65%;
 }
 
-#iufzutamdp .gt_footnote_marks {
+#zptapluqnh .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#iufzutamdp .gt_asterisk {
+#zptapluqnh .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#iufzutamdp .gt_indent_1 {
+#zptapluqnh .gt_indent_1 {
   text-indent: 5px;
 }
 
-#iufzutamdp .gt_indent_2 {
+#zptapluqnh .gt_indent_2 {
   text-indent: 10px;
 }
 
-#iufzutamdp .gt_indent_3 {
+#zptapluqnh .gt_indent_3 {
   text-indent: 15px;
 }
 
-#iufzutamdp .gt_indent_4 {
+#zptapluqnh .gt_indent_4 {
   text-indent: 20px;
 }
 
-#iufzutamdp .gt_indent_5 {
+#zptapluqnh .gt_indent_5 {
   text-indent: 25px;
 }
 
-#iufzutamdp .katex-display {
+#zptapluqnh .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#iufzutamdp div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#zptapluqnh div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3539,212 +3983,212 @@ Done 2021 (0.0 min)</code></pre>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.184354894</td>
-<td class="gt_row gt_right" headers="SMD_after">0.016189292</td>
+<td class="gt_row gt_right" headers="SMD_before">0.27628475</td>
+<td class="gt_row gt_right" headers="SMD_after">0.004440425</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.153723485</td>
-<td class="gt_row gt_right" headers="SMD_after">0.008852063</td>
+<td class="gt_row gt_right" headers="SMD_before">0.23219706</td>
+<td class="gt_row gt_right" headers="SMD_after">0.026472066</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.156868844</td>
-<td class="gt_row gt_right" headers="SMD_after">0.022318655</td>
+<td class="gt_row gt_right" headers="SMD_before">0.12955280</td>
+<td class="gt_row gt_right" headers="SMD_after">0.014715875</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">2.050104419</td>
-<td class="gt_row gt_right" headers="SMD_after">0.021654864</td>
+<td class="gt_row gt_right" headers="SMD_before">2.15838623</td>
+<td class="gt_row gt_right" headers="SMD_after">0.011172982</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">1997</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.015990782</td>
-<td class="gt_row gt_right" headers="SMD_after">0.039096895</td>
+<td class="gt_row gt_right" headers="SMD_before">0.02575329</td>
+<td class="gt_row gt_right" headers="SMD_after">0.004644291</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.513142754</td>
-<td class="gt_row gt_right" headers="SMD_after">0.003665203</td>
+<td class="gt_row gt_right" headers="SMD_before">0.59993767</td>
+<td class="gt_row gt_right" headers="SMD_after">0.002399618</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.009392344</td>
-<td class="gt_row gt_right" headers="SMD_after">0.044288684</td>
+<td class="gt_row gt_right" headers="SMD_before">0.09502454</td>
+<td class="gt_row gt_right" headers="SMD_after">0.056259462</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.412740807</td>
-<td class="gt_row gt_right" headers="SMD_after">0.031413118</td>
+<td class="gt_row gt_right" headers="SMD_before">0.35181855</td>
+<td class="gt_row gt_right" headers="SMD_after">0.078297188</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">1.734772406</td>
-<td class="gt_row gt_right" headers="SMD_after">0.029357606</td>
+<td class="gt_row gt_right" headers="SMD_before">1.82214433</td>
+<td class="gt_row gt_right" headers="SMD_after">0.022851075</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2008</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.274184770</td>
-<td class="gt_row gt_right" headers="SMD_after">0.048774038</td>
+<td class="gt_row gt_right" headers="SMD_before">0.32408417</td>
+<td class="gt_row gt_right" headers="SMD_after">0.030417311</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2011</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.620010397</td>
-<td class="gt_row gt_right" headers="SMD_after">0.024096950</td>
+<td class="gt_row gt_right" headers="SMD_before">0.28143859</td>
+<td class="gt_row gt_right" headers="SMD_after">0.020431843</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2011</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.987477758</td>
-<td class="gt_row gt_right" headers="SMD_after">0.028485859</td>
+<td class="gt_row gt_right" headers="SMD_before">0.62187729</td>
+<td class="gt_row gt_right" headers="SMD_after">0.027171109</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2011</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.961314286</td>
-<td class="gt_row gt_right" headers="SMD_after">0.046400089</td>
+<td class="gt_row gt_right" headers="SMD_before">0.88031537</td>
+<td class="gt_row gt_right" headers="SMD_after">0.020072733</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2011</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">4.598372661</td>
-<td class="gt_row gt_right" headers="SMD_after">0.045458842</td>
+<td class="gt_row gt_right" headers="SMD_before">4.77905067</td>
+<td class="gt_row gt_right" headers="SMD_after">0.118779563</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2011</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.642181726</td>
-<td class="gt_row gt_right" headers="SMD_after">0.036376493</td>
+<td class="gt_row gt_right" headers="SMD_before">0.58597546</td>
+<td class="gt_row gt_right" headers="SMD_after">0.132440470</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2013</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.182868441</td>
+<td class="gt_row gt_right" headers="SMD_before">0.18286844</td>
 <td class="gt_row gt_right" headers="SMD_after">0.007261883</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2013</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.339686935</td>
+<td class="gt_row gt_right" headers="SMD_before">0.33968693</td>
 <td class="gt_row gt_right" headers="SMD_after">0.009005489</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2013</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.696253193</td>
+<td class="gt_row gt_right" headers="SMD_before">0.69625319</td>
 <td class="gt_row gt_right" headers="SMD_after">0.012024685</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2013</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">7.303115938</td>
+<td class="gt_row gt_right" headers="SMD_before">7.30311594</td>
 <td class="gt_row gt_right" headers="SMD_after">0.003488836</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2013</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.180030009</td>
+<td class="gt_row gt_right" headers="SMD_before">0.18003001</td>
 <td class="gt_row gt_right" headers="SMD_after">0.014226284</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2016</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.484054599</td>
-<td class="gt_row gt_right" headers="SMD_after">0.016574203</td>
+<td class="gt_row gt_right" headers="SMD_before">0.53881727</td>
+<td class="gt_row gt_right" headers="SMD_after">0.016155624</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2016</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.374207096</td>
-<td class="gt_row gt_right" headers="SMD_after">0.061860367</td>
+<td class="gt_row gt_right" headers="SMD_before">0.26869498</td>
+<td class="gt_row gt_right" headers="SMD_after">0.053405692</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2016</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.808474737</td>
-<td class="gt_row gt_right" headers="SMD_after">0.041344989</td>
+<td class="gt_row gt_right" headers="SMD_before">0.74343459</td>
+<td class="gt_row gt_right" headers="SMD_after">0.008976013</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2016</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">4.855652575</td>
-<td class="gt_row gt_right" headers="SMD_after">0.059193003</td>
+<td class="gt_row gt_right" headers="SMD_before">4.98021415</td>
+<td class="gt_row gt_right" headers="SMD_after">0.064750554</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2016</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.292810772</td>
-<td class="gt_row gt_right" headers="SMD_after">0.012341404</td>
+<td class="gt_row gt_right" headers="SMD_before">0.29163502</td>
+<td class="gt_row gt_right" headers="SMD_after">0.019972272</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2018</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.635195154</td>
-<td class="gt_row gt_right" headers="SMD_after">0.002504545</td>
+<td class="gt_row gt_right" headers="SMD_before">0.72909128</td>
+<td class="gt_row gt_right" headers="SMD_after">0.028514642</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2018</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.129738741</td>
-<td class="gt_row gt_right" headers="SMD_after">0.022037469</td>
+<td class="gt_row gt_right" headers="SMD_before">0.01748160</td>
+<td class="gt_row gt_right" headers="SMD_after">0.071021937</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2018</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.321033027</td>
-<td class="gt_row gt_right" headers="SMD_after">0.033367475</td>
+<td class="gt_row gt_right" headers="SMD_before">0.27740686</td>
+<td class="gt_row gt_right" headers="SMD_after">0.018818129</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2018</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.863685894</td>
-<td class="gt_row gt_right" headers="SMD_after">0.012940353</td>
+<td class="gt_row gt_right" headers="SMD_before">0.92649782</td>
+<td class="gt_row gt_right" headers="SMD_after">0.021200726</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2018</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.313218739</td>
-<td class="gt_row gt_right" headers="SMD_after">0.029039344</td>
+<td class="gt_row gt_right" headers="SMD_before">0.35004791</td>
+<td class="gt_row gt_right" headers="SMD_after">0.050217602</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">treecover_area_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.689554865</td>
-<td class="gt_row gt_right" headers="SMD_after">0.001959916</td>
+<td class="gt_row gt_right" headers="SMD_before">0.75552286</td>
+<td class="gt_row gt_right" headers="SMD_after">0.013947230</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">slope_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.094088937</td>
-<td class="gt_row gt_right" headers="SMD_after">0.072066076</td>
+<td class="gt_row gt_right" headers="SMD_before">0.16264815</td>
+<td class="gt_row gt_right" headers="SMD_after">0.030563863</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">elevation_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.236574842</td>
-<td class="gt_row gt_right" headers="SMD_after">0.060865254</td>
+<td class="gt_row gt_right" headers="SMD_before">0.23365079</td>
+<td class="gt_row gt_right" headers="SMD_after">0.053453186</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">population_count_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">3.093670216</td>
-<td class="gt_row gt_right" headers="SMD_after">0.021200039</td>
+<td class="gt_row gt_right" headers="SMD_before">3.17201404</td>
+<td class="gt_row gt_right" headers="SMD_after">0.012538569</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_right" headers="Year">2021</td>
 <td class="gt_row gt_left" headers="Variable">traveltime_2000_2000</td>
-<td class="gt_row gt_right" headers="SMD_before">0.417588117</td>
-<td class="gt_row gt_right" headers="SMD_after">0.076447743</td>
+<td class="gt_row gt_right" headers="SMD_before">0.38764893</td>
+<td class="gt_row gt_right" headers="SMD_after">0.056426217</td>
 </tr>
 </tbody>
 </table>
@@ -3828,23 +4272,23 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb70-64"><a href="#cb70-64" aria-hidden="true" tabindex="-1"></a>tab_smd</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="xvscxgbjcy" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#xvscxgbjcy table {
+<div id="gdaphoiurv" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#gdaphoiurv table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#xvscxgbjcy thead, #xvscxgbjcy tbody, #xvscxgbjcy tfoot, #xvscxgbjcy tr, #xvscxgbjcy td, #xvscxgbjcy th {
+#gdaphoiurv thead, #gdaphoiurv tbody, #gdaphoiurv tfoot, #gdaphoiurv tr, #gdaphoiurv td, #gdaphoiurv th {
   border-style: none;
 }
 
-#xvscxgbjcy p {
+#gdaphoiurv p {
   margin: 0;
   padding: 0;
 }
 
-#xvscxgbjcy .gt_table {
+#gdaphoiurv .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3870,12 +4314,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_caption {
+#gdaphoiurv .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#xvscxgbjcy .gt_title {
+#gdaphoiurv .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3887,7 +4331,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#xvscxgbjcy .gt_subtitle {
+#gdaphoiurv .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3899,7 +4343,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#xvscxgbjcy .gt_heading {
+#gdaphoiurv .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3911,13 +4355,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_bottom_border {
+#gdaphoiurv .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_col_headings {
+#gdaphoiurv .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3932,7 +4376,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_col_heading {
+#gdaphoiurv .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3952,7 +4396,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#xvscxgbjcy .gt_column_spanner_outer {
+#gdaphoiurv .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3964,15 +4408,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#xvscxgbjcy .gt_column_spanner_outer:first-child {
+#gdaphoiurv .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#xvscxgbjcy .gt_column_spanner_outer:last-child {
+#gdaphoiurv .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#xvscxgbjcy .gt_column_spanner {
+#gdaphoiurv .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3984,11 +4428,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#xvscxgbjcy .gt_spanner_row {
+#gdaphoiurv .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#xvscxgbjcy .gt_group_heading {
+#gdaphoiurv .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4014,7 +4458,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#xvscxgbjcy .gt_empty_group_heading {
+#gdaphoiurv .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -4029,15 +4473,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#xvscxgbjcy .gt_from_md > :first-child {
+#gdaphoiurv .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#xvscxgbjcy .gt_from_md > :last-child {
+#gdaphoiurv .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#xvscxgbjcy .gt_row {
+#gdaphoiurv .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4056,7 +4500,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#xvscxgbjcy .gt_stub {
+#gdaphoiurv .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4069,7 +4513,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#xvscxgbjcy .gt_stub_row_group {
+#gdaphoiurv .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4083,15 +4527,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#xvscxgbjcy .gt_row_group_first td {
+#gdaphoiurv .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#xvscxgbjcy .gt_row_group_first th {
+#gdaphoiurv .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#xvscxgbjcy .gt_summary_row {
+#gdaphoiurv .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4101,16 +4545,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#xvscxgbjcy .gt_first_summary_row {
+#gdaphoiurv .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_first_summary_row.thick {
+#gdaphoiurv .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#xvscxgbjcy .gt_last_summary_row {
+#gdaphoiurv .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4120,7 +4564,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_grand_summary_row {
+#gdaphoiurv .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4130,7 +4574,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#xvscxgbjcy .gt_first_grand_summary_row {
+#gdaphoiurv .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4140,7 +4584,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_last_grand_summary_row_top {
+#gdaphoiurv .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4150,11 +4594,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_striped {
+#gdaphoiurv .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#xvscxgbjcy .gt_table_body {
+#gdaphoiurv .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -4163,7 +4607,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_footnotes {
+#gdaphoiurv .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4177,7 +4621,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_footnote {
+#gdaphoiurv .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -4186,7 +4630,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#xvscxgbjcy .gt_sourcenotes {
+#gdaphoiurv .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4200,7 +4644,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#xvscxgbjcy .gt_sourcenote {
+#gdaphoiurv .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -4208,72 +4652,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#xvscxgbjcy .gt_left {
+#gdaphoiurv .gt_left {
   text-align: left;
 }
 
-#xvscxgbjcy .gt_center {
+#gdaphoiurv .gt_center {
   text-align: center;
 }
 
-#xvscxgbjcy .gt_right {
+#gdaphoiurv .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#xvscxgbjcy .gt_font_normal {
+#gdaphoiurv .gt_font_normal {
   font-weight: normal;
 }
 
-#xvscxgbjcy .gt_font_bold {
+#gdaphoiurv .gt_font_bold {
   font-weight: bold;
 }
 
-#xvscxgbjcy .gt_font_italic {
+#gdaphoiurv .gt_font_italic {
   font-style: italic;
 }
 
-#xvscxgbjcy .gt_super {
+#gdaphoiurv .gt_super {
   font-size: 65%;
 }
 
-#xvscxgbjcy .gt_footnote_marks {
+#gdaphoiurv .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#xvscxgbjcy .gt_asterisk {
+#gdaphoiurv .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#xvscxgbjcy .gt_indent_1 {
+#gdaphoiurv .gt_indent_1 {
   text-indent: 5px;
 }
 
-#xvscxgbjcy .gt_indent_2 {
+#gdaphoiurv .gt_indent_2 {
   text-indent: 10px;
 }
 
-#xvscxgbjcy .gt_indent_3 {
+#gdaphoiurv .gt_indent_3 {
   text-indent: 15px;
 }
 
-#xvscxgbjcy .gt_indent_4 {
+#gdaphoiurv .gt_indent_4 {
   text-indent: 20px;
 }
 
-#xvscxgbjcy .gt_indent_5 {
+#gdaphoiurv .gt_indent_5 {
   text-indent: 25px;
 }
 
-#xvscxgbjcy .katex-display {
+#gdaphoiurv .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#xvscxgbjcy div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#gdaphoiurv div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -4309,38 +4753,38 @@ Done 2021 (0.0 min)</code></pre>
 <tbody class="gt_table_body">
 <tr class="odd">
 <td class="gt_row gt_left" headers="Variable">Elevation (m)</td>
-<td class="gt_row gt_center" headers="2008_SMD_before">0.413</td>
-<td class="gt_row gt_center" headers="2008_SMD_after">0.031</td>
-<td class="gt_row gt_center" headers="2021_SMD_before">0.237</td>
-<td class="gt_row gt_center" headers="2021_SMD_after">0.061</td>
+<td class="gt_row gt_center" headers="2008_SMD_before">0.352</td>
+<td class="gt_row gt_center" headers="2008_SMD_after">0.078</td>
+<td class="gt_row gt_center" headers="2021_SMD_before">0.234</td>
+<td class="gt_row gt_center" headers="2021_SMD_after">0.053</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_left" headers="Variable">Population density in 2000 (km²)</td>
-<td class="gt_row gt_center" headers="2008_SMD_before">1.735</td>
-<td class="gt_row gt_center" headers="2008_SMD_after">0.029</td>
-<td class="gt_row gt_center" headers="2021_SMD_before">3.094</td>
-<td class="gt_row gt_center" headers="2021_SMD_after">0.021</td>
+<td class="gt_row gt_center" headers="2008_SMD_before">1.822</td>
+<td class="gt_row gt_center" headers="2008_SMD_after">0.023</td>
+<td class="gt_row gt_center" headers="2021_SMD_before">3.172</td>
+<td class="gt_row gt_center" headers="2021_SMD_after">0.013</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_left" headers="Variable">Slope (%)</td>
-<td class="gt_row gt_center" headers="2008_SMD_before">0.009</td>
-<td class="gt_row gt_center" headers="2008_SMD_after">0.044</td>
-<td class="gt_row gt_center" headers="2021_SMD_before">0.094</td>
-<td class="gt_row gt_center" headers="2021_SMD_after">0.072</td>
+<td class="gt_row gt_center" headers="2008_SMD_before">0.095</td>
+<td class="gt_row gt_center" headers="2008_SMD_after">0.056</td>
+<td class="gt_row gt_center" headers="2021_SMD_before">0.163</td>
+<td class="gt_row gt_center" headers="2021_SMD_after">0.031</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_left" headers="Variable">Accessibility in 2000 (min)</td>
-<td class="gt_row gt_center" headers="2008_SMD_before">0.274</td>
-<td class="gt_row gt_center" headers="2008_SMD_after">0.049</td>
-<td class="gt_row gt_center" headers="2021_SMD_before">0.418</td>
-<td class="gt_row gt_center" headers="2021_SMD_after">0.076</td>
+<td class="gt_row gt_center" headers="2008_SMD_before">0.324</td>
+<td class="gt_row gt_center" headers="2008_SMD_after">0.030</td>
+<td class="gt_row gt_center" headers="2021_SMD_before">0.388</td>
+<td class="gt_row gt_center" headers="2021_SMD_after">0.056</td>
 </tr>
 <tr class="odd">
 <td class="gt_row gt_left" headers="Variable">Forest cover rates in 2000 (%)</td>
-<td class="gt_row gt_center" headers="2008_SMD_before">0.513</td>
-<td class="gt_row gt_center" headers="2008_SMD_after">0.004</td>
-<td class="gt_row gt_center" headers="2021_SMD_before">0.690</td>
-<td class="gt_row gt_center" headers="2021_SMD_after">0.002</td>
+<td class="gt_row gt_center" headers="2008_SMD_before">0.600</td>
+<td class="gt_row gt_center" headers="2008_SMD_after">0.002</td>
+<td class="gt_row gt_center" headers="2021_SMD_before">0.756</td>
+<td class="gt_row gt_center" headers="2021_SMD_after">0.014</td>
 </tr>
 </tbody>
 </table>

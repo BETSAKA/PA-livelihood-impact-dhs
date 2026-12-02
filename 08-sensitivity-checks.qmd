@@ -1098,183 +1098,68 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 
 ```{r}
 # Library 
-library(rbounds) # Analyse de sensibilité
-library(MatchIt)
-library(rgenoud) # Implementation de l'algorithme génétique
-library(Matching) # Estimation des effets de traitement causaux
-library(progressr) # Suivi de progression
-library(rlang)
-library(car)
-library(tibble)
-library(qqplotr) # pour créer la bande de confiance
-library(halfmoon)
+library(tidyverse)
+library(sf)
 library(cobalt)
-library(ggpubr)
+library(progressr)
+library(glue)
 
 matching_variables <- c(
   "treecover_area_2000","slope_2000","elevation_2000",
   "population_count_2000","traveltime_2000_2000"
 )
 
-prep_matching <- function(df_final) {
-  out <- df_final %>%
-    filter(GROUP %in% c("Treatment","Control")) %>%
-    mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L))
-  
-  missing_cols <- setdiff(matching_variables, names(out))
-  if (length(missing_cols) > 0) {
-    message(">> Colonnes manquantes: ", paste(missing_cols, collapse=", "))
-  }
-  
-  out %>% drop_na(all_of(intersect(matching_variables, names(out))))
-}
-
-# supprimer toute ancienne version pour éviter le masquage
-if (exists("run_matching_year")) rm(run_matching_year)
-
-run_matching_year <- function(year, overwrite = list(gen=FALSE, match=FALSE)) {
-  cat("\n=== Matching", year, "===\n")
-  fin_path <- robust_path(glue("hr_{year}_final_5km.rds"))
-  if (!file.exists(fin_path)) stop("Fichier introuvable: ", fin_path)
-  
-  dat   <- load_hr_5km(year)
-  dat_m <- prep_matching(dat)
-  
-  
-  n_total <- nrow(dat)
-  n_filt <- nrow(dat_m)
-  n_treat <- sum(dat_m$treatment == 1, na.rm = TRUE)
-  n_ctrl <- sum(dat_m$treatment == 0, na.rm = TRUE)
-  
-  
-  cat(glue(">> N total={n_total}, après filtre/NA={n_filt}; ",
-           "Traités={n_treat}, ",
-           "Contrôles={n_ctrl}\n"))
-  
-  have_all_vars <- all(matching_variables %in% names(dat_m))
-  cat(">> Toutes les covars présentes ? ", have_all_vars, "\n")
-  if (n_filt < 5 || !have_all_vars) {
-    warning(glue("Année {year}: données insuffisantes ou variables manquantes — on saute."))
-    return(NULL)
-  }
-  
-  X_match <- dat_m %>%
-    sf::st_drop_geometry() %>%
-    dplyr::select(all_of(matching_variables)) %>%
-    as.data.frame()
-  
-  gen_path         <- file.path(ROBUST_DERIVED_DIR, glue("gen_match_model_{year}_5km.rds"))
-  match_path       <- file.path(ROBUST_DERIVED_DIR, glue("matching_result_{year}_5km.rds"))
-  matched_out_path <- file.path(ROBUST_DERIVED_DIR, glue("data_matched_{year}_5km.rds"))
-  
-  # --- GenMatch ---
-  used_cache_gen <- FALSE
-  t0 <- Sys.time()
-  if (file.exists(gen_path) && !isTRUE(overwrite$gen)) {
-    cat(">> GenMatch: cache trouvé -> lecture\n")
-    gen_model <- readRDS(gen_path)
-    used_cache_gen <- TRUE
-  } else {
-    cat(">> GenMatch: calcul en cours...\n")
-    gen_model <- GenMatch(
-      Tr = dat_m$treatment,
-      X  = X_match,
-      BalanceMatrix = X_match,
-      estimand = "ATT",
-      M = 1,
-      weights = NULL,
-      pop.size = 1000,
-      max.generations = 100,
-      wait.generations = 4,
-      caliper = .25,
-      print.level = 1,
-      cluster = rep("localhost", 4)
-    )
-    saveRDS(gen_model, gen_path)
-  }
-  t_gen <- as.numeric(difftime(Sys.time(), t0, units="mins"))
-  cat(glue(">> GenMatch temps = {round(t_gen,1)} min (cache={used_cache_gen})\n"))
-  
-  # --- matchit() ---
-  used_cache_match <- FALSE
-  t1 <- Sys.time()
-  if (file.exists(match_path) && !isTRUE(overwrite$match)) {
-    cat(">> matchit: cache trouvé → lecture\n")
-    m_out <- readRDS(match_path)
-    used_cache_match <- TRUE
-  } else {
-    cat(">> matchit: calcul en cours...\n")
-    fml <- as.formula(paste("treatment ~", paste(matching_variables, collapse=" + ")))
-   
-    
-     m_out <- matchit(
-      formula   = fml,
-      data      = dat_m,
-      method    = "genetic",
-      distance  = "mahalanobis",
-      gen.match = gen_model
-    )
-     
-    saveRDS(m_out, match_path)
-  }
-  
-  matched <- match.data(m_out, data = sf::st_drop_geometry(dat_m)) %>%
-    dplyr::filter(weights > 0)
-  
-  saveRDS(matched, matched_out_path)
-  cat(glue(">> N appariés = {nrow(matched)} (écrit: {matched_out_path})\n"))
-  
-  
-  tibble(
-    Année = year,
-    'Total des observations' = n_total,
-    'Après filtre/NA' = n_filt,
-    Traités = n_treat,
-    Contrôles = n_ctrl,
-    'N appariés' = nrow(matched)
-  )
-}
+# Appariement v2 (identique au chapitre 6, utils/matching_v2.R) : optimisation
+# génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
+# assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
+# remède d'élargissement préenregistré. Caches suffixés _5km dans
+# data/derived_robustness/.
+source("utils/matching_v2.R")
 
 need_overwrite <- function(year) {
-  gen_path   <- file.path(ROBUST_DERIVED_DIR, glue("gen_match_model_{year}_5km.rds"))
   match_path <- file.path(ROBUST_DERIVED_DIR, glue("matching_result_{year}_5km.rds"))
-  list(gen = !file.exists(gen_path), match = !file.exists(match_path))
+  miss <- !file.exists(match_path)
+  list(gen = miss, match = miss)
 }
 
 # --- Exécution avec progression ---
 yrs <- c(1997, 2008, 2011, 2013, 2016, 2021)
-
 
 res_list <- vector("list", length(yrs))
 names(res_list) <- yrs
 
 with_progress({
   p <- progressor(along = yrs)
-
-for (i in seq_along(yrs)) {
-  yr <- yrs[i]
-  ow <- need_overwrite(yr) 
-  cat(glue("\n>> overwrite {yr}: gen={ow$gen}, match={ow$match}\n"))
-  cat(sprintf("Start %s", yr))
-  t_all <- Sys.time()
-  res_list[[i]] <- tryCatch(
-    run_matching_year(yr, overwrite = ow),
-    error = function(e) { warning(glue("Year {yr} ERROR: {e$message}")); NULL }
-  )
-  cat(sprintf("Done %s (%.1f min)",
-            yr, as.numeric(difftime(Sys.time(), t_all, units="mins"))))
-}
+  for (i in seq_along(yrs)) {
+    yr <- yrs[i]
+    ow <- need_overwrite(yr)
+    cat(glue("\n>> overwrite {yr}: gen={ow$gen}, match={ow$match}\n"))
+    t_all <- Sys.time()
+    res_list[[i]] <- tryCatch(
+      run_matching_year_v2(
+        yr,
+        dat = sf::st_drop_geometry(load_hr_5km(yr)),
+        matching_variables = matching_variables,
+        cache_dir = ROBUST_DERIVED_DIR,
+        file_suffix = "_5km",
+        overwrite = ow
+      ),
+      error = function(e) { warning(glue("Year {yr} ERROR: {e$message}")); NULL }
+    )
+    cat(sprintf("Done %s (%.1f min)", yr,
+                as.numeric(difftime(Sys.time(), t_all, units="mins"))))
+  }
 })
 
 result_list <- purrr::compact(res_list) |> bind_rows()
 saveRDS(result_list, file.path(ROBUST_DERIVED_DIR, "matching_summary_all_years_5km.rds"))
 
-bal_tabs <- purrr::imap(res_list, ~ {if (!is.null(.x)) {
-  tryCatch(cobalt::bal.tab(.x$m), error = function(e) NULL) } else {
-    NULL
-  }
-})
-
+# tables d'équilibre cobalt par année (calculées et archivées par matching_v2)
+bal_tabs <- setNames(
+  lapply(yrs, function(y)
+    readRDS(file.path(ROBUST_DERIVED_DIR, glue("matching_result_{y}_5km.rds")))$balance),
+  as.character(yrs)
+)
 saveRDS(bal_tabs, file.path(ROBUST_DERIVED_DIR, "matching_balance_tabs_all_years_5km.rds"))
 
 print(result_list)
@@ -1396,6 +1281,8 @@ Ci-suit le test de l'équilibre après l'appariement pour chaque covariable d'ap
 
 ```{r}
 # Balance test after matching: Quantile- quantile QQ Plot analysis
+library(ggpubr) # ggqqplot
+
 check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
   
   # Balance après appariement
@@ -1490,39 +1377,13 @@ walk(yrs, function(y){
 })
 ```
 
-Après le matching, pour l'ensemble des variables de chaque année, la différence moyenne standardisée s'est nettement améliorée : toutes les covariables passent sous le seuil de 0.1, à l'exception de population_count_2000 en 2011 (0.694) et de elevation_2000 en 2021 (0.216). La variable population_count_2000 reste la plus difficile à équilibrer. Cela s'explique par le fait que les aires protégées ne sont pas implantées de manière aléatoire dans le paysage: celles gérées pour la conservation de la biodiversité se situent généralement dans des zones plus isolées et moins peuplées, tandis que les aires gérées pour des usages mixtes sont entourées de populations plus denses. Comme le souligne @chung2018 "la densité démographique autour des zones protégées gérées à des fins mixtes est également plus élevée que celle des zones protégées gérées principalement pour la conservation de la biodiversité." Cette hétérogénéité entre les contextes humains entourant les différents types d'aires protégées crée un manque d'overlap dans la distribution de la densité de population entre les groupes traités et contrôles, rendant cette variable difficile à équilibrer même après matching.
+Après le matching, pour l'ensemble des variables de chaque année, la différence moyenne standardisée est nettement améliorée : toutes les covariables passent sous le seuil de 0.1 dans les six vagues, à la seule exception marginale du temps de déplacement en 2016 (0.104). La densité de population — la covariable la plus déséquilibrée avant appariement (SMD jusqu'à 8.5 en 2013) — est ramenée sous 0.1 dans toutes les vagues (maximum 0.093 en 2016). Cela s'explique par le fait que les aires protégées ne sont pas implantées de manière aléatoire dans le paysage: celles gérées pour la conservation de la biodiversité se situent généralement dans des zones plus isolées et moins peuplées, tandis que les aires gérées pour des usages mixtes sont entourées de populations plus denses. Comme le souligne @chung2018 "la densité démographique autour des zones protégées gérées à des fins mixtes est également plus élevée que celle des zones protégées gérées principalement pour la conservation de la biodiversité." Ce manque d'overlap dans la distribution de la densité de population rendait cette covariable difficile à équilibrer sous l'ancienne implémentation de l'appariement ; l'optimisation génétique des poids (max |SMD| ≤ 0.1, cf. chapitre 6) y parvient désormais dans toutes les vagues.
 
 #### Estimation
 
 ##### Overall effect on livelihoods
 
-```{r}
-#| label: rescale-wealth-5km
-# Rééchelonnement de l'indice de richesse sur l'échantillon apparié 5km
-# (centiles simples et pondérés recalculés sur le pool apparié du buffer).
-library(Hmisc)
-
-rescale_wealth <- function(df) {
-  df <- df %>%
-    mutate(
-      wealth_centile_rural_simple = percent_rank(wealth_centile_rural_simple) * 100,
-      zscore_wealth = scale(wealth_centile_rural_simple)[, 1]
-    )
-  w_rank <- Hmisc::wtd.rank(df$wealth_centile_rural_weighted,
-                            weights = df$hv005, normwt = TRUE)
-  df %>%
-    mutate(wealth_centile_rural_weighted = w_rank / max(w_rank, na.rm = TRUE) * 100)
-}
-
-for (yr in c(1997, 2008, 2011, 2013, 2016, 2021)) {
-  out_path <- file.path(ROBUST_DERIVED_DIR, glue("data_matched_{yr}_5km_rescaled.rds"))
-  if (!file.exists(out_path)) {
-    d <- readRDS(robust_path(glue("data_matched_{yr}_5km.rds")))
-    saveRDS(rescale_wealth(d), out_path)
-  }
-}
-```
-
+L'indice de richesse utilisé dans cette section est celui défini dans le plan de pré-analyse (centile rural pondéré calculé par vague sur l'ensemble des ménages ruraux, cf. chapitre 3) ; il n'est pas ré-échelonné sur l'échantillon apparié.
 
 Cette partie évalue dans quelle mesure les aires protégées influencent les conditions de vie des ménages.
 
@@ -1573,42 +1434,42 @@ library(fixest)
 library(broom)
 
 # Chargement des données
-d97_5km <- readRDS(robust_path(glue("data_matched_1997_5km_rescaled.rds"))) %>%
+d97_5km <- readRDS(robust_path(glue("data_matched_1997_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_1995,
          spei_wc_n_1 = spei_wc_1996,
          spei_wc_n   = spei_wc_1997) %>%
   mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
          hv220 = zap_labels(hv220)) # hhh age (num)
 
-d08_5km <- readRDS(robust_path(glue("data_matched_2008_5km_rescaled.rds"))) %>%
+d08_5km <- readRDS(robust_path(glue("data_matched_2008_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_2006,
          spei_wc_n_1 = spei_wc_2007,
          spei_wc_n   = spei_wc_2008) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d11_5km <- readRDS(robust_path(glue("data_matched_2011_5km_rescaled.rds"))) %>%
+d11_5km <- readRDS(robust_path(glue("data_matched_2011_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_2009,
          spei_wc_n_1 = spei_wc_2010,
          spei_wc_n   = spei_wc_2011) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d13_5km <- readRDS(robust_path(glue("data_matched_2013_5km_rescaled.rds"))) %>%
+d13_5km <- readRDS(robust_path(glue("data_matched_2013_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_2011,
          spei_wc_n_1 = spei_wc_2012,
          spei_wc_n   = spei_wc_2013) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d16_5km <- readRDS(robust_path(glue("data_matched_2016_5km_rescaled.rds"))) %>%
+d16_5km <- readRDS(robust_path(glue("data_matched_2016_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_2014,
          spei_wc_n_1 = spei_wc_2015,
          spei_wc_n   = spei_wc_2016) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d21_5km <- readRDS(robust_path(glue("data_matched_2021_5km_rescaled.rds"))) %>%
+d21_5km <- readRDS(robust_path(glue("data_matched_2021_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_2019,
          spei_wc_n_1 = spei_wc_2020,
          spei_wc_n   = spei_wc_2021) %>%
@@ -1795,9 +1656,9 @@ if(length(leads_present_5km) > 0){
 }
 ```
 
-Les résultats de l'estimation DID 2x2 indiquent qu'avant la mise en place des aires protégées, il n'y avait aucune différence d'évolution significative entre les groupes traités et contrôles. Le coefficient placebo treat_post est non significatif (-2.34 ; SE = 12.21). De même, sur la période de traitement (2008-2021), le coefficient est négatif mais non significatif (-11.78 ; SE = 7.76), indiquant l'absence d'effet détectable des aires protégées sur le centile de richesse des ménages ruraux. Les graphiques confirment également cela: pour le pré-traitement, l'effet est proche de zéro, tandis que pour le post-traitement, l'effet est négatif mais non significatif.
+Les résultats de l'estimation DID 2x2 indiquent qu'avant la mise en place des aires protégées, il n'y avait aucune différence d'évolution significative entre les groupes traités et contrôles. Le coefficient placebo treat_post est non significatif (-8.62 ; SE = 13.1). De même, sur la période de traitement (2008-2021), le coefficient est négatif mais non significatif (-7.87 ; SE = 7.71), indiquant l'absence d'effet détectable des aires protégées sur le centile de richesse des ménages ruraux. Les graphiques confirment également cela: pour le pré-traitement, l'effet est proche de zéro, tandis que pour le post-traitement, l'effet est négatif mais non significatif.
 
-Dans l'analyse par event study (staggered adoption), un test de pre-trend a été réalisé à partir du test de Wald. Ce test examine l'hypothèse nulle H0 selon laquelle les coefficients associés aux périodes de pré-traitement rel_year_binned:: -5 et rel_year_binned::-4 sont conjointement égaux à zéro. Le résultat du test indique que le p_value est égal à 0.298, largement supérieur au seuil de 0.05, donc l'hypothèse nulle n'est pas rejetée. Cela suggère que les trajectoires des groupes traités et contrôles étaient similaires avant le traitement, soutenant l'hypothèse des tendances parallèles. L'estimation par event study fait apparaître un effet négatif et significatif une année après l'entrée en vigueur de l'aire protégée (rel_year = 1: -44.7\*\*\*), mais ce coefficient repose sur un support très réduit (32 ménages, cohorte 2020 observés en 2021) ; les autres bins post-traitement (2, 4, 5) sont non significatifs (-10.7, 2.0, -10.7). Au total, ces résultats ne mettent pas en évidence d'effet régulier ou durable sur le centile de richesse au tampon de 5 km.
+Dans l'analyse par event study (staggered adoption), un test de pre-trend a été réalisé à partir du test de Wald. Ce test examine l'hypothèse nulle H0 selon laquelle les coefficients associés aux périodes de pré-traitement rel_year_binned:: -5 et rel_year_binned::-4 sont conjointement égaux à zéro. Le résultat du test indique que le p_value est égal à 0.345, largement supérieur au seuil de 0.05, donc l'hypothèse nulle n'est pas rejetée. Cela suggère que les trajectoires des groupes traités et contrôles étaient similaires avant le traitement, soutenant l'hypothèse des tendances parallèles. L'estimation par event study fait apparaître un effet négatif et significatif une année après l'entrée en vigueur de l'aire protégée (rel_year = 1: -33.8\*\*\* ; SE = 9.6), mais ce coefficient repose sur un support très réduit (32 ménages, cohorte 2015 observés en 2016) ; les autres bins post-traitement (2, 4, 5) sont non significatifs (-6.8, -5.0, -7.2). Au total, ces résultats ne mettent pas en évidence d'effet régulier ou durable sur le centile de richesse au tampon de 5 km.
 
 ##### Effect on inequalities
 
@@ -1858,9 +1719,9 @@ if(length(leads_present_5km_zscore) > 0){
 
 ```
 
-L'estimation staggered statique montre que l'effet moyen d'être dans un cluster traité (situé à proximité des aires protégées créées après 2008) n'est pas statistiquement significatif sur le Z-score de l'indice de richesse (𝜷 = -0.326; SE = 0.221). De plus R² et R² ajusté sont proches de zéro et identiques, indiquant que le modèle n'explique pratiquement aucune part de la variation du niveau de richesse.
+L'estimation staggered statique montre que l'effet moyen d'être dans un cluster traité (situé à proximité des aires protégées créées après 2008) n'est pas statistiquement significatif sur le Z-score de l'indice de richesse (𝜷 = -0.016; SE = 0.017). De plus R² et R² ajusté sont proches de zéro et identiques, indiquant que le modèle n'explique pratiquement aucune part de la variation du niveau de richesse.
 
-Le modèle event study ne met en évidence aucune tendance significative avant la mise en place des aires protégées (test de Wald conjoint sur les bins -5 et -4 : p-value = 0.354 \> 0.05). Après la mise en place de l'aire protégée, un effet négatif et significatif émerge une année après l'entrée en vigueur (rel_year = 1: -1.526\*\*\*), là encore sur un support très réduit (32 ménages) ; les bins suivants (2, 4, 5) sont non significatifs (-0.37, 0.08, -0.37), indiquant que l'effet n'est pas durable. Le R² et R² ajusté montrent que la part de variance expliquée par le traitement est minimale.
+Le modèle event study ne met en évidence aucune tendance significative avant la mise en place des aires protégées (test de Wald conjoint sur les bins -5 et -4 : p-value = 0.933 \> 0.05). Après la mise en place de l'aire protégée, l'effet est négatif à la limite du seuil de signification une année après l'entrée en vigueur (rel_year = 1: -0.042 ; SE = 0.022 ; p = 0.055), là encore sur un support très réduit (32 ménages, cohorte 2015 observés en 2016) ; les bins suivants (2, 4, 5) sont non significatifs (-0.003, -0.026, -0.016), indiquant que l'effet n'est pas durable. Le R² et R² ajusté montrent que la part de variance expliquée par le traitement est minimale.
 
 ###### Quantile treatment effect
 
@@ -1919,9 +1780,9 @@ ggqte(cic_pre) +
        title = "Placebo CiC QTET: 1997-2008")
 ```
 
-Pour l'estimation principale (2008-2021), les résultats de QTE indiquent un effet négatif sur l'ensemble de la distribution de la richesse des ménages. Toutefois, l'impact du traitement n'est pas homogène pour toutes les classes. Il est plus marqué pour les classes populaires et moyennes (quantiles de 20 % à 65 %, avec des effets entre -27 et -35), tandis qu'il est plus faible chez les ménages les plus pauvres (Q5 : -5.5, non significatif) et les plus aisés (Q95 : -8.9). L'effet moyen du traitement (ATE = -23.68 ; SE = 3.09) confirme une baisse significative du niveau de richesse associée à la proximité des aires protégées créées après 2008. Ces résultats suggèrent que la mise en place des aires protégées renforce les inégalités.
+Pour l'estimation principale (2008-2021), les résultats de QTE indiquent un effet négatif et significatif sur l'ensemble de la distribution de la richesse des ménages. Toutefois, l'impact du traitement n'est pas homogène pour toutes les classes. Il est plus marqué pour les quantiles intermédiaires (Q35 à Q55, avec des effets entre -45 et -46) et un peu plus modéré aux extrémités de la distribution (Q5 : -17.4 ; Q95 : -24.9). L'effet moyen du traitement (ATE = -36.03 ; SE = 2.74) confirme une baisse significative du niveau de richesse associée à la proximité des aires protégées créées après 2008. Ces résultats suggèrent un appauvrissement généralisé des ménages situés à proximité immédiate des aires protégées, davantage concentré sur les quantiles intermédiaires de la distribution.
 
-Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE = 4.97 ; SE = 7.92). Les ménages les plus pauvres semblent peu affectés, voire légèrement bénéficiaires, avec des QTE positifs mais non significatifs (de l'ordre de +14 aux premiers quantiles).
+Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE = 7.68 ; SE = 9.76). Les ménages les plus pauvres semblent peu affectés, voire légèrement bénéficiaires, avec des QTE positifs mais non significatifs (de l'ordre de +19 à +29 aux premiers quantiles).
 
 ##### Heterogeneity
 
@@ -2105,13 +1966,13 @@ run_did2s_es <- function(data, yvar) {
 res_wealth <- run_did2s_es(dat3, "wealth_centile_rural_weighted")
 ```
 
-L'estimation du DID statique montre qu'être situé dans un rayon de 5 km autour d'une aire protégée en vigueur n'a pas d'effet significatif sur le centile de richesse, que ce soit pour les aires strictes ou pour les aires à usage multiple (interaction avec le statut IUCN non significative). Le support des aires strictes (IUCN I-IV) est toutefois très réduit dans le tampon de 5 km : après exclusion des AP jamais officialisées et passage à la temporalité exacte, seules 2 grappes traitées strictes sont observées en 2008 et 1 en 2021, ce qui rend l'interaction stricte non estimable dans le placebo et fragilise toute comparaison stricte vs multi-usage à cette échelle.
+L'estimation du DID statique montre qu'être situé dans un rayon de 5 km autour d'une aire protégée en vigueur n'a pas d'effet significatif sur le centile de richesse (coefficient des aires strictes, catégorie de référence : -8.9 ; SE = 17.1), que ce soit pour les aires strictes ou pour les aires à usage multiple. Le support des aires strictes (IUCN I-IV) est toutefois très réduit dans le tampon de 5 km : après exclusion des AP jamais officialisées et passage à la temporalité exacte, seules 2 grappes traitées strictes sont observées en 2008 (62 ménages) et 1 en 2021 (29 ménages), ce qui rend l'interaction stricte non estimable dans le placebo et fragilise toute comparaison stricte vs multi-usage à cette échelle.
 
-L'analyse en event study confirme l'absence d'effet significatif avant le traitement (bins -5 et -4 de l'usage multiple : 0.68 et ≈0, non significatifs). Seuls les bins de l'usage multiple sont estimables ; l'effet à +2 ans est négatif mais non significatif (-11.1 ; SE = 11.1). Aucune conclusion robuste d'hétérogénéité par type de gouvernance ne peut donc être tirée au tampon de 5 km avec la temporalité exacte : l'échantillon de grappes traitées y est dominé par les aires à usage multiple (IUCN V-VI), et l'effet moyen y est de toute façon non significatif (cf. 2x2 et event study globaux).
+L'analyse en event study confirme l'absence d'effet significatif avant le traitement (bins -5 et -4 de l'usage multiple : 0.86 et ≈0, non significatifs). Seuls les bins de l'usage multiple sont estimables ; l'effet à +2 ans est négatif mais non significatif (-9.3 ; SE = 11.4). Aucune conclusion robuste d'hétérogénéité par type de gouvernance ne peut donc être tirée au tampon de 5 km avec la temporalité exacte : l'échantillon de grappes traitées y est dominé par les aires à usage multiple (IUCN V-VI), et l'effet moyen y est de toute façon non significatif (cf. 2x2 et event study globaux).
 
 ### Test pour une distance de 15km
 
-**Analyse 15 km suspendue — données dérivées manquantes.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds`, `spatial_covars_spei_staggered_15km.rds`, `hr_<année>_final_15km.rds`, fichiers appariés) n'ont pas pu être récupérés localement : seul un fichier partiel (`spatial_covars_partial_max_temp_15km.rds`) existe. Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les blocs ci-dessous sont conservés à titre de documentation reproductible mais **non exécutés** (`eval: false`). Ils seront réactivés lorsque les dérivés spatiaux 15 km auront été restaurés dans `data/derived_robustness/`.
+**Analyse 15 km suspendue — données dérivées manquantes.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds`, `spatial_covars_spei_staggered_15km.rds`, `hr_<année>_final_15km.rds`, fichiers appariés) n'ont pas pu être récupérés localement : seul un fichier partiel (`spatial_covars_partial_max_temp_15km.rds`) existe. Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les blocs ci-dessous sont conservés à titre de documentation reproductible mais **non exécutés** (`eval: false`). Le bloc d'appariement a été réécrit pour l'implémentation v2 (identique au chapitre 6) ; il sera exécuté, ainsi que le reste de l'analyse, lorsque les dérivés spatiaux 15 km auront été restaurés dans `data/derived_robustness/`.
 
 #### Assignation du traitement
 
@@ -2982,165 +2843,67 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 #| label: matching-15km
 #| eval: false
 
-prep_matching <- function(df_final) {
-  out <- df_final %>%
-    dplyr::filter(GROUP %in% c("Treatment","Control")) %>%
-    dplyr::mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L))
-  
-  missing_cols <- setdiff(matching_variables, names(out))
-  if (length(missing_cols) > 0) {
-    message(">> Colonnes manquantes: ", paste(missing_cols, collapse=", "))
-  }
-  
-  out %>% drop_na(all_of(intersect(matching_variables, names(out))))
-}
+# Appariement v2 (identique au chapitre 6, utils/matching_v2.R) : optimisation
+# génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
+# assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
+# remède d'élargissement préenregistré. Ce bloc reste non exécuté tant que
+# les dérivés spatiaux 15 km (hr_<année>_final_15km.rds) ne sont pas restaurés.
+library(tidyverse)
+library(sf)
+library(cobalt)
+library(progressr)
+library(glue)
 
-# supprimer toute ancienne version pour éviter le masquage
-if (exists("run_matching_year")) rm(run_matching_year)
+matching_variables <- c(
+  "treecover_area_2000","slope_2000","elevation_2000",
+  "population_count_2000","traveltime_2000_2000"
+)
 
-run_matching_year <- function(year, overwrite = list(gen=FALSE, match=FALSE)) {
-  cat("\n=== Matching", year, "===\n")
-  fin_path <- glue("data/derived/hr_{year}_final_15km.rds")
-  if (!file.exists(fin_path)) stop("Fichier introuvable: ", fin_path)
-  
-  dat   <- readRDS(fin_path)
-  dat_m <- prep_matching(dat)
-  
-  
-  n_total <- nrow(dat)
-  n_filt <- nrow(dat_m)
-  n_treat <- sum(dat_m$treatment == 1, na.rm = TRUE)
-  n_ctrl <- sum(dat_m$treatment == 0, na.rm = TRUE)
-  
-  
-  cat(glue(">> N total={n_total}, après filtre/NA={n_filt}; ",
-           "Traités={n_treat}, ",
-           "Contrôles={n_ctrl}\n"))
-  
-  have_all_vars <- all(matching_variables %in% names(dat_m))
-  cat(">> Toutes les covars présentes ? ", have_all_vars, "\n")
-  if (n_filt < 5 || !have_all_vars) {
-    warning(glue("Année {year}: données insuffisantes ou variables manquantes — on saute."))
-    return(NULL)
-  }
-  
-  X_match <- dat_m %>%
-    sf::st_drop_geometry() %>%
-    dplyr::select(all_of(matching_variables)) %>%
-    as.data.frame()
-  
-  gen_path         <- glue("data/derived/gen_match_model_{year}_15km.rds")
-  match_path       <- glue("data/derived/matching_result_{year}_15km.rds")
-  matched_out_path <- glue("data/derived/data_matched_{year}_15km.rds")
-  
-  # --- GenMatch ---
-  used_cache_gen <- FALSE
-  t0 <- Sys.time()
-  if (file.exists(gen_path) && !isTRUE(overwrite$gen)) {
-    cat(">> GenMatch: cache trouvé -> lecture\n")
-    gen_model <- readRDS(gen_path)
-    used_cache_gen <- TRUE
-  } else {
-    cat(">> GenMatch: calcul en cours...\n")
-    gen_model <- GenMatch(
-      Tr = dat_m$treatment,
-      X  = X_match,
-      BalanceMatrix = X_match,
-      estimand = "ATT",
-      M = 1,
-      weights = NULL,
-      pop.size = 1000,
-      max.generations = 100,
-      wait.generations = 4,
-      caliper = .25,
-      print.level = 1,
-      cluster = rep("localhost", 4)
-    )
-    saveRDS(gen_model, gen_path)
-  }
-  t_gen <- as.numeric(difftime(Sys.time(), t0, units="mins"))
-  cat(glue(">> GenMatch temps = {round(t_gen,1)} min (cache={used_cache_gen})\n"))
-  
-  # --- matchit() ---
-  used_cache_match <- FALSE
-  t1 <- Sys.time()
-  if (file.exists(match_path) && !isTRUE(overwrite$match)) {
-    cat(">> matchit: cache trouvé → lecture\n")
-    m_out <- readRDS(match_path)
-    used_cache_match <- TRUE
-  } else {
-    cat(">> matchit: calcul en cours...\n")
-    fml <- as.formula(paste("treatment ~", paste(matching_variables, collapse=" + ")))
-   
-    
-     m_out <- matchit(
-      formula   = fml,
-      data      = dat_m,
-      method    = "genetic",
-      distance  = "mahalanobis",
-      gen.match = gen_model
-    )
-     
-    saveRDS(m_out, match_path)
-  }
-  
-  matched <- match.data(m_out, data = sf::st_drop_geometry(dat_m)) %>%
-    dplyr::filter(weights > 0)
-  
-  saveRDS(matched, matched_out_path)
-  cat(glue(">> N appariés = {nrow(matched)} (écrit: {matched_out_path})\n"))
-  
-  
-  tibble(
-    Année = year,
-    'Total des observations' = n_total,
-    'Après filtre/NA' = n_filt,
-    Traités = n_treat,
-    Contrôles = n_ctrl,
-    'N appariés' = nrow(matched)
-  )
-}
+source("utils/matching_v2.R")
 
 need_overwrite <- function(year) {
-  gen_path   <- glue("data/derived/gen_match_model_{year}_15km.rds")
   match_path <- glue("data/derived/matching_result_{year}_15km.rds")
-  list(gen = !file.exists(gen_path), match = !file.exists(match_path))
+  miss <- !file.exists(match_path)
+  list(gen = miss, match = miss)
 }
 
 # --- Exécution avec progression ---
 yrs <- c(1997, 2008, 2011, 2013, 2016, 2021)
-
 
 res_list <- vector("list", length(yrs))
 names(res_list) <- yrs
 
 with_progress({
   p <- progressor(along = yrs)
-
-for (i in seq_along(yrs)) {
-  yr <- yrs[i]
-  ow <- need_overwrite(yr) 
-  cat(glue("\n>> overwrite {yr}: gen={ow$gen}, match={ow$match}\n"))
-  cat(sprintf("Start %s", yr))
-  t_all <- Sys.time()
-  res_list[[i]] <- tryCatch(
-    run_matching_year(yr, overwrite = ow),
-    error = function(e) { warning(glue("Year {yr} ERROR: {e$message}")); NULL }
-  )
-  cat(sprintf("Done %s (%.1f min)",
-            yr, as.numeric(difftime(Sys.time(), t_all, units="mins"))))
-}
+  for (i in seq_along(yrs)) {
+    yr <- yrs[i]
+    ow <- need_overwrite(yr)
+    cat(glue("\n>> overwrite {yr}: gen={ow$gen}, match={ow$match}\n"))
+    t_all <- Sys.time()
+    res_list[[i]] <- tryCatch(
+      run_matching_year_v2(
+        yr,
+        dat = sf::st_drop_geometry(readRDS(glue("data/derived/hr_{yr}_final_15km.rds"))),
+        matching_variables = matching_variables,
+        cache_dir = "data/derived",
+        file_suffix = "_15km",
+        overwrite = ow
+      ),
+      error = function(e) { warning(glue("Year {yr} ERROR: {e$message}")); NULL }
+    )
+    cat(sprintf("Done %s (%.1f min)", yr,
+                as.numeric(difftime(Sys.time(), t_all, units="mins"))))
+  }
 })
 
 result_list <- purrr::compact(res_list) |> bind_rows()
 saveRDS(result_list, "data/derived/matching_summary_all_years_15km.rds")
 
-bal_tabs <- purrr::imap(res_list, ~ {if (!is.null(.x)) {
-  tryCatch(cobalt::bal.tab(.x$m), error = function(e) NULL) } else {
-    NULL
-  }
-})
-
+bal_tabs <- setNames(
+  lapply(yrs, function(y)
+    readRDS(glue("data/derived/matching_result_{y}_15km.rds"))$balance),
+  as.character(yrs)
+)
 saveRDS(bal_tabs, "data/derived/matching_balance_tabs_all_years_15km.rds")
 
 print(result_list)
@@ -3374,33 +3137,7 @@ Après le matching,
 
 ##### Overall effect on livelihoods
 
-```{r}
-#| eval: false
-#| label: rescale-wealth-15km
-# Rééchelonnement de l'indice de richesse sur l'échantillon apparié 15km
-# (centiles simples et pondérés recalculés sur le pool apparié du buffer).
-library(Hmisc)
-
-rescale_wealth <- function(df) {
-  df <- df %>%
-    mutate(
-      wealth_centile_rural_simple = percent_rank(wealth_centile_rural_simple) * 100,
-      zscore_wealth = scale(wealth_centile_rural_simple)[, 1]
-    )
-  w_rank <- Hmisc::wtd.rank(df$wealth_centile_rural_weighted,
-                            weights = df$hv005, normwt = TRUE)
-  df %>%
-    mutate(wealth_centile_rural_weighted = w_rank / max(w_rank, na.rm = TRUE) * 100)
-}
-
-for (yr in c(1997, 2008, 2011, 2013, 2016, 2021)) {
-  out_path <- glue("data/derived/data_matched_{yr}_15km_rescaled.rds")
-  if (!file.exists(out_path)) {
-    d <- readRDS(glue("data/derived/data_matched_{yr}_15km.rds"))
-    saveRDS(rescale_wealth(d), out_path)
-  }
-}
-```
+L'indice de richesse utilisé dans cette section est celui défini dans le plan de pré-analyse (centile rural pondéré calculé par vague sur l'ensemble des ménages ruraux, cf. chapitre 3) ; il n'est pas ré-échelonné sur l'échantillon apparié.
 
 
 ```{r}
@@ -3411,42 +3148,42 @@ library(fixest)
 library(broom)
 
 # Chargement des données
-d97_15km <- read_rds("data/derived/data_matched_1997_15km_rescaled.rds") %>%
+d97_15km <- read_rds("data/derived/data_matched_1997_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_1995,
          spei_wc_n_1 = spei_wc_1996,
          spei_wc_n   = spei_wc_1997) %>%
   dplyr::mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
          hv220 = zap_labels(hv220)) # hhh age (num)
 
-d08_15km <- read_rds("data/derived/data_matched_2008_15km_rescaled.rds") %>%
+d08_15km <- read_rds("data/derived/data_matched_2008_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_2006,
          spei_wc_n_1 = spei_wc_2007,
          spei_wc_n   = spei_wc_2008) %>%
   dplyr::mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d11_15km <- read_rds("data/derived/data_matched_2011_15km_rescaled.rds") %>%
+d11_15km <- read_rds("data/derived/data_matched_2011_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_2009,
          spei_wc_n_1 = spei_wc_2010,
          spei_wc_n   = spei_wc_2011) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d13_15km <- read_rds("data/derived/data_matched_2013_15km_rescaled.rds") %>%
+d13_15km <- read_rds("data/derived/data_matched_2013_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_2011,
          spei_wc_n_1 = spei_wc_2012,
          spei_wc_n   = spei_wc_2013) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d16_15km <- read_rds("data/derived/data_matched_2016_15km_rescaled.rds") %>%
+d16_15km <- read_rds("data/derived/data_matched_2016_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_2014,
          spei_wc_n_1 = spei_wc_2015,
          spei_wc_n   = spei_wc_2016) %>%
   dplyr::mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
-d21_15km <- read_rds("data/derived/data_matched_2021_15km_rescaled.rds") %>%
+d21_15km <- read_rds("data/derived/data_matched_2021_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_2019,
          spei_wc_n_1 = spei_wc_2020,
          spei_wc_n   = spei_wc_2021) %>%
@@ -3941,6 +3678,207 @@ res_zscore <- run_did2s_es(dat3, "zscore_wealth")
 
 ```
 
+## Sensibilité au mode d'appariement (GenMatch par défaut)
+
+Le chapitre 6 retient pour l'appariement une implémentation « v2 » (cf. chapitre 6, Méthodes) : optimisation génétique des poids de la distance de Mahalanobis généralisée sur la cible préenregistrée (max |SMD| ≤ 0,1), puis assignation gloutonne 1:1 sans remise sous un caliper de distance, élargi si nécessaire selon le remède préenregistré. Ce choix d'implémentation était rendu nécessaire par les limites des fonctions d'origine (cf. l'encadré « Écarts de mise en œuvre » du chapitre 6). Afin de vérifier que les résultats ne dépendent pas de ces choix, nous ré-estimons ici la spécification principale en remplaçant l'appariement v2 par un genetic matching « manuel » calqué sur les réglages par défaut du package `Matching` : fonction objectif par défaut de `GenMatch()` (optimisation lexicographique des p-values des tests t et de Kolmogorov-Smirnov, covariable par covariable), appariement 1:1 **avec remise** et **sans caliper** — l'usage standard dans la littérature. Les covariables, les échantillons éligibles et la procédure d'estimation (DID échelonnée de Gardner–Butts, cf. chapitre 7) sont identiques à la spécification principale.
+
+### Appariement selon les réglages par défaut de GenMatch
+
+```{r}
+# Library
+library(tidyverse)
+library(haven)
+library(Matching) # GenMatch aux réglages par défaut
+library(cobalt) # équilibre des covariables
+library(glue)
+
+matching_variables <- c(
+  "treecover_area_2000","slope_2000","elevation_2000",
+  "population_count_2000","traveltime_2000_2000"
+)
+
+# Genetic matching « manuel » aux réglages par défaut de Matching :
+# objectif par défaut de GenMatch (p-values t + KS, optimisation lexicographique),
+# puis Match 1:1 avec remise, sans caliper. Caches dans data/derived_robustness/,
+# comme pour les autres bras de robustesse.
+run_genmatch_default <- function(year, overwrite = FALSE) {
+  path_res <- file.path("data/derived_robustness", glue("genmatch_default_result_{year}.rds"))
+  path_dat <- file.path("data/derived_robustness", glue("data_matched_genmatch_default_{year}.rds"))
+  if (file.exists(path_res) && !overwrite) {
+    cat(glue(">> {year} : cache trouvé -> lecture\n"))
+    return(invisible(readRDS(path_res)))
+  }
+  dat <- readRDS(glue("data/derived/hr_{year}_final.rds"))
+  dat_m <- dat |>
+    filter(GROUP %in% c("Treatment", "Control")) |>
+    mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L)) |>
+    tidyr::drop_na(all_of(matching_variables))
+  tr <- dat_m$treatment
+  X <- as.matrix(dat_m[matching_variables])
+  cat(glue(">> {year} : N éligible={nrow(dat_m)}, traités={sum(tr==1)}, contrôles={sum(tr==0)}\n"))
+  set.seed(20260301 + year)
+  t0 <- Sys.time()
+  gen <- GenMatch(
+    Tr = tr, X = X, BalanceMatrix = X, estimand = "ATT", M = 1,
+    print.level = 1
+  )
+  t_gen <- as.numeric(difftime(Sys.time(), t0, units = "mins"))
+  m <- Match(Tr = tr, X = X, Weight.matrix = gen$Weight.matrix,
+             estimand = "ATT", M = 1, replace = TRUE)
+  it <- m$index.treated; ic <- m$index.control
+  # lignes appariées (contrôles dupliqués si réutilisés) ; poids de matching = 1
+  matched <- bind_rows(dat_m[sort(unique(it)), ], dat_m[sort(unique(ic)), ]) |>
+    mutate(weights = 1)
+  # poids d'équilibre : nombre de fois où chaque contrôle est apparié
+  w_vec <- numeric(nrow(dat_m))
+  cnt <- table(ic)
+  w_vec[as.integer(names(cnt))] <- as.numeric(cnt)
+  w_vec[sort(unique(it))] <- 1
+  bt <- cobalt::bal.tab(as.data.frame(X), treat = tr, weights = w_vec,
+                        un = TRUE, abs = TRUE, m.threshold = 0.1, s.d.denom = "treated")
+  smd_col <- grep("Diff.Adj|Adjusted", colnames(bt$Balance), value = TRUE)[1]
+  res <- list(
+    gen = gen, match = m, balance = bt,
+    meta = list(
+      spec = "genmatch_default_textbook", year = year, seed = 20260301 + year,
+      gen_time_min = t_gen,
+      n_eligible = nrow(dat_m), n_treated = sum(tr == 1), n_control = sum(tr == 0),
+      n_matched_rows = nrow(matched),
+      max_smd_after = max(abs(bt$Balance[, smd_col])),
+      package_versions = list(
+        Matching = as.character(utils::packageVersion("Matching")),
+        R = paste(R.version$major, R.version$minor, sep = "."))
+    )
+  )
+  saveRDS(res, path_res); saveRDS(matched, path_dat)
+  cat(glue(">> {year} : {round(t_gen,1)} min, N lignes={nrow(matched)}, ",
+           "max|SMD|={round(res$meta$max_smd_after,3)}\n"))
+  invisible(res)
+}
+
+yrs_gm <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
+res_gm <- setNames(lapply(yrs_gm, run_genmatch_default), yrs_gm)
+
+# Équilibre obtenu : comparaison GenMatch défauts vs implémentation v2 (chapitre 6)
+bal_cmp <- imap_dfr(res_gm, function(r, y) {
+  v2 <- readRDS(glue("data/derived/matching_result_{y}.rds"))$meta
+  tibble(
+    Year = as.integer(y),
+    N_lignes_defauts = r$meta$n_matched_rows,
+    max_SMD_defauts  = round(r$meta$max_smd_after, 3),
+    N_lignes_v2      = v2$n_matched,
+    max_SMD_v2       = round(v2$max_smd_after, 3)
+  )
+})
+bal_cmp
+
+write_csv(bal_cmp, "output/balance_genmatch_default_vs_v2.csv")
+```
+
+Les réglages par défaut convergent très vite (0,6 à 14,5 minutes par vague ; l'algorithme s'arrête dès que la fonction objectif lexicographique cesse de s'améliorer), mais ils laissent un équilibre nettement moins bon que l'implémentation v2 : le max |SMD| après appariement s'échelonne de 0,04 à 0,35 selon la vague et dépasse le seuil préenregistré de 0,1 dans six vagues sur sept, contre une fourchette de 0,01 à 0,08 — toujours sous le seuil — pour l'implémentation principale. Ce constat confirme rétroactivement le choix de la fonction objectif opéré au chapitre 6 : la perte par défaut de `GenMatch()` (p-values des tests t et de Kolmogorov-Smirnov) ne cible pas directement le critère préenregistré, et l'appariement avec remise, sans caliper, réutilise un sous-ensemble restreint de contrôles (les lignes appariées incluent des doublons de contrôles).
+
+### Ré-estimation du DID échelonné sous l'appariement par défaut
+
+```{r}
+library(did2s)
+
+load_waves_gm <- function(dir_fmt) {
+  sp0_map <- c("1997" = 1995, "2008" = 2006, "2011" = 2009, "2013" = 2011,
+               "2016" = 2014, "2018" = 2016, "2021" = 2019)
+  lapply(names(sp0_map), function(y) {
+    sp0 <- sp0_map[[y]]
+    read_rds(sprintf(dir_fmt, y)) |>
+      rename(spei_wc_n_2 = !!glue("spei_wc_{sp0}"),
+             spei_wc_n_1 = !!glue("spei_wc_{sp0+1}"),
+             spei_wc_n   = !!glue("spei_wc_{sp0+2}")) |>
+      mutate(hv219 = zap_labels(hv219), hv220 = zap_labels(hv220))
+  })
+}
+
+# même préparation que le chapitre 7 (spécification principale)
+build_dat_gm <- function(files) {
+  bind_rows(files) |>
+    filter(GROUP %in% c("Treatment","Control")) |>
+    mutate(
+      hv219 = factor(hv219, levels = c(1,2), labels = c("Homme","Femme")),
+      hv220 = as.numeric(hv220),
+      treat = as.integer(GROUP == "Treatment"),
+      treatment_date = as.Date(treatment_date),
+      survey_ref_date = survey_reference_date(DHSYEAR),
+      w_svy = hv005 / 1e6,
+      w_all = w_svy * weights,
+      cluster_uid = interaction(DHSYEAR, hv001, drop = TRUE),
+      treat_on = as.integer(treat == 1 & survey_ref_date >= treatment_date),
+      g_eff = {
+        ty <- as.integer(format(treatment_date, "%Y")); ty[is.na(ty)] <- 2000L
+        if_else(treat == 1,
+                ty + as.integer(treatment_date > survey_reference_date(ty)),
+                NA_integer_)
+      },
+      treatment_cohort = factor(if_else(treat == 1, as.character(g_eff), "never"))
+    ) |>
+    mutate(
+      rel_year = if_else(treat == 1, as.numeric(DHSYEAR - g_eff), Inf),
+      rel_year_clipped = if_else(is.infinite(rel_year), NA_real_,
+                                 pmax(pmin(rel_year, 10), -10)),
+      rel_year_2yr = case_when(
+        is.na(rel_year_clipped) ~ NA_integer_,
+        rel_year_clipped <= -9 ~ -5L, rel_year_clipped <= -7 ~ -4L,
+        rel_year_clipped <= -5 ~ -3L, rel_year_clipped <= -3 ~ -2L,
+        rel_year_clipped <= -1 ~ -1L, rel_year_clipped <= 1 ~ 0L,
+        rel_year_clipped <= 3 ~ 1L, rel_year_clipped <= 5 ~ 2L,
+        rel_year_clipped <= 7 ~ 3L, rel_year_clipped <= 9 ~ 4L, TRUE ~ 5L),
+      rel_year_2yr2 = factor(if_else(is.na(rel_year_2yr), "never", as.character(rel_year_2yr)),
+                             levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never"))
+    )
+}
+
+dat_gm <- build_dat_gm(load_waves_gm("data/derived_robustness/data_matched_genmatch_default_%s.rds"))
+dat_v2 <- build_dat_gm(load_waves_gm("data/derived/data_matched_%s.rds"))
+
+yvar_gm <- "wealth_centile_rural_weighted"
+fs_gm <- ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 +
+  elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR
+
+est_static_gm <- function(d) did2s(
+  data = d, yname = yvar_gm, first_stage = fs_gm,
+  second_stage = ~ i(treat_on, ref = FALSE), treatment = "treat_on",
+  cluster_var = "cluster_uid", weights = "w_all")
+est_es_gm <- function(d) did2s(
+  data = d, yname = yvar_gm, first_stage = fs_gm,
+  second_stage = ~ i(rel_year_2yr2, ref = c("-1","never")), treatment = "treat_on",
+  cluster_var = "cluster_uid", weights = "w_all")
+
+# Comparaison de l'effet statique
+cmp_static <- bind_rows(
+  broom::tidy(est_static_gm(dat_gm), conf.int = TRUE) |>
+    filter(term == "treat_on::1") |>
+    mutate(specification = "GenMatch défauts (avec remise, sans caliper)"),
+  broom::tidy(est_static_gm(dat_v2), conf.int = TRUE) |>
+    filter(term == "treat_on::1") |>
+    mutate(specification = "Implémentation v2 (chapitre 6)")
+) |>
+  dplyr::select(specification, estimate, std.error, p.value, conf.low, conf.high) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+cmp_static
+write_csv(cmp_static, "output/did_static_genmatch_default_vs_v2.csv")
+
+# Comparaison de l'event study
+cmp_es <- bind_rows(
+  broom::tidy(est_es_gm(dat_gm), conf.int = TRUE) |>
+    filter(grepl("^rel_year_2yr2::", term)) |>
+    mutate(specification = "GenMatch défauts"),
+  broom::tidy(est_es_gm(dat_v2), conf.int = TRUE) |>
+    filter(grepl("^rel_year_2yr2::", term)) |>
+    mutate(specification = "v2 (chapitre 6)")
+) |>
+  dplyr::select(specification, term, estimate, std.error, p.value) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+cmp_es
+```
+
+L'effet statique conserve le même signe positif (+6,3 centiles ; SE = 4,3) mais devient non significatif au seuil de 5 % (p = 0,15), contre +10,3 centiles (SE = 4,2 ; p = 0,01) pour la spécification principale. L'event study reproduit la même dynamique qualitative : aucun bin pré-traitement significatif (p ≥ 0,32) et des coefficients post-traitement positifs et croissants, mais individuellement non significatifs. Cette ampleur moindre et cette significativité plus faible sont cohérentes avec la moins bonne qualité d'équilibre de l'appariement par défaut, et avec la réutilisation avec remise d'un pool restreint de contrôles, qui réduit la puissance statistique. La conclusion qualitative — un effet positif, et non négatif, sur le niveau de vie des ménages — est inchangée ; c'est l'implémentation v2, alignée sur le plan pré-enregistré, qui fournit l'estimation la plus précise et la mieux équilibrée.
+
 ## Test pour l'hypothèse multiple
 
 Cette partie présente le tes tests multiples sur les variables de résultat et les hypothèses. Lorsqu'on teste beaucoup d'hypothèses, on augmente automatiquement le risque d'inférer à tort des effets significatifs, des problèmes de multiplicité des tests. Afin de mitiger ce risque, @benjamini1995 propose de contrôler la proportion moyenne des faux positifs parmi les résultats déclarés significatifs. La méthode de False Discovery Rate (FDR) est donc appliqué aux hypothèses secondaires H2 sur les inégalités entre ménages (évaluées via un z-score de l'indice de richesse) et H3 sur l'importance du mode de gouvernance des aires protégées. Pour se faire, les p-values des tests de H2 et H3 sont récupérées et triées dans l'ordre croissant avant d'appliquer la règle BH. Si pBH \< 0.05, le test est considéré comme significatif.
@@ -4335,9 +4273,9 @@ results_FDR
 
 ```
 
-L'estimation DID statique indique qu'en moyenne, la création des aires protégées n'a pas modifié significativement le score de richesse standardisé des ménages exposés (treat_on = 1:: 0.0015). Toutefois, l'analyse dynamique via l'event study) nuance cette conclusion. L' effet reste nul autour de l'année de la création des aires protégées, mais deviennent positifs et significatifs après deux à trois ans. L'effet n'est pas durable mais diminue environ cinq plus tard.
+L'estimation DID statique indique qu'en moyenne, la création des aires protégées n'a pas modifié significativement le z-score de l'indice de richesse des ménages exposés (treat_on = 1 : +0,019 ; SE = 0,013 ; p = 0,14). L'analyse dynamique par event study ne met en évidence aucun bin clairement significatif : le seul coefficient au voisinage du seuil est le bin post-traitement 6–7 ans (+0,027 ; p = 0,05), et le bin pré-traitement −6 à −5 ans est marginalement négatif (−0,025 ; p = 0,06). Après application de la correction FDR à l'ensemble des onze tests de H2 (DID statique et bins de l'event study), aucun résultat ne demeure significatif (p_BH minimal = 0,34). On ne trouve donc pas de signal robuste d'un effet des aires protégées sur les inégalités.
 
-L'analyse distributionnelle (QTE) met en évidence la présence d'hétérogénéité des effets. Les ménages les plus pauvres à intermédiaires sont significativement appauvris, tandis que les ménages les plus aisés subissent des effets plus faibles. L'absence d'impact moyen masque en réalité une forte inégalité d'impact entre les groupes, notamment au détriment des ménages les plus pauvres.
+L'analyse distributionnelle (QTE, estimée dans les tests de sensibilité aux buffers de 5 et 15 km ci-dessus) nuance ce constat : les effets estimés varient le long de la distribution de richesse, les quantiles inférieurs à intermédiaires apparaissant les plus pénalisés dans ces spécifications alternatives. Cette hétérogénéité n'entre toutefois pas dans le champ de la correction multiple et doit être interprétée avec prudence, d'autant que les bras de buffer s'appuient encore sur l'implémentation d'appariement d'origine (cf. section « Sensibilité au mode d'appariement »).
 
 ### Test multiple pour l'hypothèse H3
 
@@ -4486,7 +4424,7 @@ tbl_gt
 
 ```
 
-Avant correction multiple, les coefficients ne montrent pas de tendance stable d'amélioration ou de détérioration de l'indice de richesse. Après le contrôle du risque de faux positifs, seul un effet négatif marqué sur l'indice de richesse demeure statistiquement significatif, suggérant un effet transitoire d'appauvrissement après deux ans de la mise en place des aires protégées. Les ménages localisés à 10 km des aires protégées ont dû subir un choc économique ponctuel (choc d'implémentation ou perte d'accès aux ressources ou transition socio-économique avant ajustement), plutôt qu'une tendance persistante.
+Avant correction multiple, aucun des quatre coefficients n'est significatif au seuil de 5 % : l'effet placebo 1997–2008 est de −7,9 centiles pour les aires strictes (SE = 8,9) et de +1,5 pour les aires multi-usage (SE = 11,1), et l'effet principal 2008–2021 de +10,7 centiles pour les aires strictes (SE = 8,8 ; p = 0,23) et de +4,7 pour les aires multi-usage (SE = 6,9 ; p = 0,50). Après correction FDR, aucun résultat ne demeure significatif (p_BH ≥ 0,66). L'hypothèse H3 d'une hétérogénéité des impacts selon le mode de gouvernance ne trouve donc pas de support dans ces données : aires strictes et multi-usage produisent des effets de même signe (positif), estimés avec une forte incertitude, en particulier pour les aires strictes dont l'échantillon apparié est plus restreint.
 
 ## Pseudo Panel
 

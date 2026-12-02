@@ -115,11 +115,14 @@ matching_v2_versions <- function() {
 #' @param seed integer RNG seed for the genetic search
 #' @param pop.size, max.generations, wait.generations genoud tuning
 #' @param caliper_factor caliper in SD units of the weighted distance
+#' @param cache_dir directory for the cached products (default: main design)
+#' @param file_suffix suffix appended to cache file names, e.g. "_5km" for
+#'   the buffer robustness arms
 #' @param overwrite list(gen=, match=): recompute the weight optimization
 #'   and/or the final assignment
 #' @return NULL if the year cannot be matched; otherwise a summary tibble
-#'   (side effects: writes gen_weights_<year>.rds, matching_result_<year>.rds
-#'   and data_matched_<year>.rds)
+#'   (side effects: writes gen_weights_<year><suffix>.rds,
+#'   matching_result_<year><suffix>.rds and data_matched_<year><suffix>.rds)
 run_matching_year_v2 <- function(
   year,
   dat,
@@ -129,6 +132,8 @@ run_matching_year_v2 <- function(
   max.generations = 50,
   wait.generations = 5,
   caliper_factor = 0.25,
+  cache_dir = "data/derived",
+  file_suffix = "",
   overwrite = list(gen = FALSE, match = FALSE)
 ) {
   cat("\n=== Matching v2", year, "===\n")
@@ -150,9 +155,18 @@ run_matching_year_v2 <- function(
     return(NULL)
   }
 
-  gen_path <- glue::glue("data/derived/gen_weights_{year}.rds")
-  match_path <- glue::glue("data/derived/matching_result_{year}.rds")
-  matched_out_path <- glue::glue("data/derived/data_matched_{year}.rds")
+  gen_path <- file.path(
+    cache_dir,
+    glue::glue("gen_weights_{year}{file_suffix}.rds")
+  )
+  match_path <- file.path(
+    cache_dir,
+    glue::glue("matching_result_{year}{file_suffix}.rds")
+  )
+  matched_out_path <- file.path(
+    cache_dir,
+    glue::glue("data_matched_{year}{file_suffix}.rds")
+  )
 
   tr_idx <- which(dat_m$treatment == 1L)
   ct_idx <- which(dat_m$treatment == 0L)
@@ -203,7 +217,10 @@ run_matching_year_v2 <- function(
     repeat {
       a <- matching_v2_assign(X, w_star, tr_idx, ct_idx, factor)
       smd_after <- matching_v2_smd(
-        X, tr_idx, seq_along(tr_idx), ct_idx[a$ctrl_col]
+        X,
+        tr_idx,
+        seq_along(tr_idx),
+        ct_idx[a$ctrl_col]
       )
       cat(glue::glue(
         ">> caliper (facteur {round(factor,3)}) = ",
