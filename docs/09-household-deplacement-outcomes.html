@@ -669,40 +669,43 @@ window.Quarto = {
 <span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>  </span>
 <span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Indicateur de migration récente (migration depuis 5 ans ou moins)</span></span>
-<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>  migrant_recent <span class="ot">&lt;-</span> <span class="fu">case_when</span>(</span>
-<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">==</span> <span class="dv">96</span> <span class="sc">~</span> <span class="cn">NA_integer_</span>,     <span class="co"># Visiteur</span></span>
-<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">==</span> <span class="dv">95</span> <span class="sc">~</span> <span class="cn">NA_integer_</span>,     <span class="co"># non-migrant</span></span>
-<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">&gt;=</span> <span class="dv">0</span> <span class="sc">&amp;</span> duree <span class="sc">&lt;=</span> <span class="dv">5</span> <span class="sc">~</span> <span class="dv">1</span>L,  <span class="co"># migrant récent</span></span>
-<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">&gt;</span> <span class="dv">5</span> <span class="sc">&amp;</span> duree <span class="sc">&lt;</span> <span class="dv">95</span> <span class="sc">~</span> <span class="dv">0</span>L,    <span class="co"># migrant ancien</span></span>
-<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_integer_</span></span>
-<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
-<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>    <span class="at">statut_residence =</span> statut_residence, </span>
-<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>    <span class="at">migrant =</span> migrant, </span>
-<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>    <span class="at">migrant_recent =</span> migrant_recent</span>
-<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a><span class="co"># Identification du type de migration </span></span>
-<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a>derive_type_migration <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
-<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a>    migrant,</span>
-<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>    residence_precedente) {</span>
-<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a>  <span class="fu">case_when</span>(</span>
-<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> residence_precedente <span class="sc">==</span> <span class="st">"urbain"</span>   <span class="sc">~</span> <span class="st">"urbain_vers_rural"</span>,</span>
-<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> residence_precedente <span class="sc">==</span> <span class="st">"rural"</span>    <span class="sc">~</span> <span class="st">"rural_vers_rural"</span>,</span>
-<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> residence_precedente <span class="sc">==</span> <span class="st">"etranger"</span> <span class="sc">~</span> <span class="st">"etranger_vers_rural"</span>,</span>
-<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"non_migrant"</span>,</span>
-<span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_character_</span></span>
-<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Les non-migrants sont codés 0 (pas de migration récente) et non NA :</span></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>  <span class="co"># un NA ici provoquerait une suppression casewise dans svymean/svyby</span></span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>  <span class="co"># (na.rm = TRUE) et biaiserait les moyennes conjointes.</span></span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>  migrant_recent <span class="ot">&lt;-</span> <span class="fu">case_when</span>(</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">==</span> <span class="dv">96</span> <span class="sc">~</span> <span class="cn">NA_integer_</span>,     <span class="co"># Visiteur</span></span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">==</span> <span class="dv">95</span> <span class="sc">~</span> <span class="dv">0</span>L,              <span class="co"># non-migrant</span></span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">&gt;=</span> <span class="dv">0</span> <span class="sc">&amp;</span> duree <span class="sc">&lt;=</span> <span class="dv">5</span> <span class="sc">~</span> <span class="dv">1</span>L,  <span class="co"># migrant récent</span></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>    duree <span class="sc">&gt;</span> <span class="dv">5</span> <span class="sc">&amp;</span> duree <span class="sc">&lt;</span> <span class="dv">95</span> <span class="sc">~</span> <span class="dv">0</span>L,    <span class="co"># migrant ancien</span></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_integer_</span></span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">statut_residence =</span> statut_residence, </span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>    <span class="at">migrant =</span> migrant, </span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a>    <span class="at">migrant_recent =</span> migrant_recent</span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a><span class="co"># Identification du type de migration </span></span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a>derive_type_migration <span class="ot">&lt;-</span> <span class="cf">function</span>(</span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a>    migrant,</span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a>    residence_precedente) {</span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>  <span class="fu">case_when</span>(</span>
+<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> residence_precedente <span class="sc">==</span> <span class="st">"urbain"</span>   <span class="sc">~</span> <span class="st">"urbain_vers_rural"</span>,</span>
+<span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> residence_precedente <span class="sc">==</span> <span class="st">"rural"</span>    <span class="sc">~</span> <span class="st">"rural_vers_rural"</span>,</span>
+<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> residence_precedente <span class="sc">==</span> <span class="st">"etranger"</span> <span class="sc">~</span> <span class="st">"etranger_vers_rural"</span>,</span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a>    migrant <span class="sc">==</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"non_migrant"</span>,</span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_character_</span></span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
 <section id="harmonization-of-the-education-variable-v106-vs-wb6amwb6a" class="level3" data-number="11.6.2">
 <h3 data-number="11.6.2" class="anchored" data-anchor-id="harmonization-of-the-education-variable-v106-vs-wb6amwb6a"><span class="header-section-number">11.6.2</span> Harmonization of the education variable (v106 vs WB6A/MWB6A)</h3>
-<p>The variables related to education in the three data sources are not categorized in the same way. In the DHS/MIS Data, variable v106 uses only 4 categories (0 = No education, 1 = Primary, 2 = Secondary, 3 = Higher), whereas in the MICS data, variable WB6A for women and MWB6A for men use more categories (0 = Preschool, 1 = Primary, 2 = Seconday 1, 3 = Secondary 2, 4 = Higher, 8 = Don’t know, 9 = No response). We will therefore harmonize these variables into 5 categories (None, Preschool, Primary, Secondary, Higher).</p>
+<p>The variables related to education in the three data sources are not categorized in the same way. In the DHS/MIS Data, variable v106 uses only 4 categories (0 = No education, 1 = Primary, 2 = Secondary, 3 = Higher), whereas in the MICS data, variable WB6A for women and MWB6A for men use more categories (0 = Preschool, 1 = Primary, 2 = Seconday 1, 3 = Secondary 2, 4 = Higher, 8 = Don’t know, 9 = No response). In addition, the MICS skip pattern leaves WB6A/MWB6A empty for respondents who never attended school (WB5/MWB5 = 2); these respondents are explicitly coded as “No education” to remain comparable with the DHS v106 = 0 category. We will therefore harmonize these variables into 5 categories (None, Preschool, Primary, Secondary, Higher).</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1024,7 +1027,7 @@ window.Quarto = {
 <span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>    path,</span>
 <span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">col_select =</span> <span class="fu">c</span>(</span>
 <span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>      <span class="st">"HH1"</span>, <span class="st">"HH2"</span>, <span class="st">"HH6"</span>, <span class="st">"HH7"</span>, <span class="st">"stratum"</span>, <span class="st">"wmweight"</span>,</span>
-<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>      <span class="st">"WB4"</span>, <span class="st">"WB6A"</span>, <span class="st">"WB15"</span>, <span class="st">"WB16A"</span>, <span class="st">"WB17"</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a>      <span class="st">"WB4"</span>, <span class="st">"WB5"</span>, <span class="st">"WB6A"</span>, <span class="st">"WB15"</span>, <span class="st">"WB16A"</span>, <span class="st">"WB17"</span></span>
 <span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>  </span>
@@ -1055,7 +1058,7 @@ window.Quarto = {
 <span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a>        <span class="cn">NA_real_</span></span>
 <span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a>      )</span>
 <span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a>  df <span class="ot">&lt;-</span> <span class="fu">bind_cols</span>(</span>
 <span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a>    df,</span>
 <span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a>    <span class="fu">derive_migrant</span>(df<span class="sc">$</span>duree_residence)</span>
@@ -1068,37 +1071,39 @@ window.Quarto = {
 <span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a>        residence_precedente</span>
 <span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a>      ),</span>
 <span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a>      </span>
-<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a>      <span class="at">education =</span> <span class="fu">var_education</span>(</span>
-<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a>        <span class="fu">recode_education_mics</span>(WB6A)</span>
-<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a>  df <span class="sc">|&gt;</span></span>
-<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a>    <span class="fu">transmute</span>(</span>
-<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a>      <span class="at">v001 =</span> HH1,</span>
-<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a>      <span class="at">v002 =</span> <span class="fu">as.numeric</span>(HH2),</span>
-<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">v005 =</span> wmweight,</span>
-<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a>      <span class="at">v021 =</span> HH1,</span>
-<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a>      <span class="at">v023 =</span> <span class="fu">as.numeric</span>(<span class="fu">zap_labels</span>(stratum)),</span>
-<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a>      DHSYEAR,</span>
-<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>      sexe,</span>
-<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a>      duree_residence,</span>
-<span id="cb11-84"><a href="#cb11-84" aria-hidden="true" tabindex="-1"></a>      statut_residence,</span>
-<span id="cb11-85"><a href="#cb11-85" aria-hidden="true" tabindex="-1"></a>      migrant,</span>
-<span id="cb11-86"><a href="#cb11-86" aria-hidden="true" tabindex="-1"></a>      migrant_recent,</span>
-<span id="cb11-87"><a href="#cb11-87" aria-hidden="true" tabindex="-1"></a>      residence_precedente,</span>
-<span id="cb11-88"><a href="#cb11-88" aria-hidden="true" tabindex="-1"></a>      region_precedente,</span>
-<span id="cb11-89"><a href="#cb11-89" aria-hidden="true" tabindex="-1"></a>      type_migration,</span>
-<span id="cb11-90"><a href="#cb11-90" aria-hidden="true" tabindex="-1"></a>      annee_arrivee,</span>
-<span id="cb11-91"><a href="#cb11-91" aria-hidden="true" tabindex="-1"></a>      education,</span>
-<span id="cb11-92"><a href="#cb11-92" aria-hidden="true" tabindex="-1"></a>      taille_localite,</span>
-<span id="cb11-93"><a href="#cb11-93" aria-hidden="true" tabindex="-1"></a>      <span class="at">v025 =</span> HH6,</span>
-<span id="cb11-94"><a href="#cb11-94" aria-hidden="true" tabindex="-1"></a>      <span class="at">v012 =</span> WB4,</span>
-<span id="cb11-95"><a href="#cb11-95" aria-hidden="true" tabindex="-1"></a>      <span class="at">v024 =</span> HH7</span>
-<span id="cb11-96"><a href="#cb11-96" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb11-97"><a href="#cb11-97" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb11-98"><a href="#cb11-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-99"><a href="#cb11-99" aria-hidden="true" tabindex="-1"></a>wm_2018 <span class="ot">&lt;-</span> <span class="fu">load_migration_mics_femme</span>(<span class="st">"data/raw/mics/2018/SPSS datasets/wm.sav"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a>      <span class="co"># WB5 == 2 (jamais scolarisé) : WB6A est NA (skip pattern MICS) ;</span></span>
+<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a>      <span class="co"># on code explicitement "Aucune" pour rester comparable au v106 = 0 du DHS</span></span>
+<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a>      <span class="at">education =</span> <span class="fu">var_education</span>(</span>
+<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a>        <span class="fu">if_else</span>(<span class="sc">!</span><span class="fu">is.na</span>(WB5) <span class="sc">&amp;</span> WB5 <span class="sc">==</span> <span class="dv">2</span>, <span class="dv">0</span>L, <span class="fu">recode_education_mics</span>(WB6A))</span>
+<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a>  df <span class="sc">|&gt;</span></span>
+<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a>    <span class="fu">transmute</span>(</span>
+<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">v001 =</span> HH1,</span>
+<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a>      <span class="at">v002 =</span> <span class="fu">as.numeric</span>(HH2),</span>
+<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a>      <span class="at">v005 =</span> wmweight,</span>
+<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a>      <span class="at">v021 =</span> HH1,</span>
+<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>      <span class="at">v023 =</span> <span class="fu">as.numeric</span>(<span class="fu">zap_labels</span>(stratum)),</span>
+<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a>      DHSYEAR,</span>
+<span id="cb11-84"><a href="#cb11-84" aria-hidden="true" tabindex="-1"></a>      sexe,</span>
+<span id="cb11-85"><a href="#cb11-85" aria-hidden="true" tabindex="-1"></a>      duree_residence,</span>
+<span id="cb11-86"><a href="#cb11-86" aria-hidden="true" tabindex="-1"></a>      statut_residence,</span>
+<span id="cb11-87"><a href="#cb11-87" aria-hidden="true" tabindex="-1"></a>      migrant,</span>
+<span id="cb11-88"><a href="#cb11-88" aria-hidden="true" tabindex="-1"></a>      migrant_recent,</span>
+<span id="cb11-89"><a href="#cb11-89" aria-hidden="true" tabindex="-1"></a>      residence_precedente,</span>
+<span id="cb11-90"><a href="#cb11-90" aria-hidden="true" tabindex="-1"></a>      region_precedente,</span>
+<span id="cb11-91"><a href="#cb11-91" aria-hidden="true" tabindex="-1"></a>      type_migration,</span>
+<span id="cb11-92"><a href="#cb11-92" aria-hidden="true" tabindex="-1"></a>      annee_arrivee,</span>
+<span id="cb11-93"><a href="#cb11-93" aria-hidden="true" tabindex="-1"></a>      education,</span>
+<span id="cb11-94"><a href="#cb11-94" aria-hidden="true" tabindex="-1"></a>      taille_localite,</span>
+<span id="cb11-95"><a href="#cb11-95" aria-hidden="true" tabindex="-1"></a>      <span class="at">v025 =</span> HH6,</span>
+<span id="cb11-96"><a href="#cb11-96" aria-hidden="true" tabindex="-1"></a>      <span class="at">v012 =</span> WB4,</span>
+<span id="cb11-97"><a href="#cb11-97" aria-hidden="true" tabindex="-1"></a>      <span class="at">v024 =</span> HH7</span>
+<span id="cb11-98"><a href="#cb11-98" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb11-99"><a href="#cb11-99" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb11-100"><a href="#cb11-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-101"><a href="#cb11-101" aria-hidden="true" tabindex="-1"></a>wm_2018 <span class="ot">&lt;-</span> <span class="fu">load_migration_mics_femme</span>(<span class="st">"data/raw/mics/2018/SPSS datasets/wm.sav"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -1129,7 +1134,7 @@ window.Quarto = {
 <span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>    path,</span>
 <span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">col_select =</span> <span class="fu">c</span>(</span>
 <span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>      <span class="st">"HH1"</span>, <span class="st">"HH2"</span>, <span class="st">"HH6"</span>, <span class="st">"HH7"</span>, <span class="st">"stratum"</span>, <span class="st">"mnweight"</span>,</span>
-<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>      <span class="st">"MWB4"</span>, <span class="st">"MWB6A"</span>, <span class="st">"MWB15"</span>, <span class="st">"MWB16A"</span>, <span class="st">"MWB17"</span></span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>      <span class="st">"MWB4"</span>, <span class="st">"MWB5"</span>, <span class="st">"MWB6A"</span>, <span class="st">"MWB15"</span>, <span class="st">"MWB16A"</span>, <span class="st">"MWB17"</span></span>
 <span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>  </span>
@@ -1173,38 +1178,40 @@ window.Quarto = {
 <span id="cb12-64"><a href="#cb12-64" aria-hidden="true" tabindex="-1"></a>        residence_precedente</span>
 <span id="cb12-65"><a href="#cb12-65" aria-hidden="true" tabindex="-1"></a>      ),</span>
 <span id="cb12-66"><a href="#cb12-66" aria-hidden="true" tabindex="-1"></a>      </span>
-<span id="cb12-67"><a href="#cb12-67" aria-hidden="true" tabindex="-1"></a>      <span class="at">education =</span> <span class="fu">var_education</span>(</span>
-<span id="cb12-68"><a href="#cb12-68" aria-hidden="true" tabindex="-1"></a>        <span class="fu">recode_education_mics</span>(MWB6A)</span>
-<span id="cb12-69"><a href="#cb12-69" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb12-70"><a href="#cb12-70" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb12-71"><a href="#cb12-71" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb12-72"><a href="#cb12-72" aria-hidden="true" tabindex="-1"></a>  df <span class="sc">|&gt;</span></span>
-<span id="cb12-73"><a href="#cb12-73" aria-hidden="true" tabindex="-1"></a>    <span class="fu">transmute</span>(</span>
-<span id="cb12-74"><a href="#cb12-74" aria-hidden="true" tabindex="-1"></a>      <span class="at">v001 =</span> HH1,</span>
-<span id="cb12-75"><a href="#cb12-75" aria-hidden="true" tabindex="-1"></a>      <span class="at">v002 =</span> <span class="fu">as.numeric</span>(HH2),</span>
-<span id="cb12-76"><a href="#cb12-76" aria-hidden="true" tabindex="-1"></a>      <span class="at">v005 =</span> mnweight,</span>
-<span id="cb12-77"><a href="#cb12-77" aria-hidden="true" tabindex="-1"></a>      <span class="at">v021 =</span> HH1,</span>
-<span id="cb12-78"><a href="#cb12-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">v023 =</span> <span class="fu">as.numeric</span>(<span class="fu">zap_labels</span>(stratum)),</span>
-<span id="cb12-79"><a href="#cb12-79" aria-hidden="true" tabindex="-1"></a>      DHSYEAR,</span>
-<span id="cb12-80"><a href="#cb12-80" aria-hidden="true" tabindex="-1"></a>      sexe,</span>
-<span id="cb12-81"><a href="#cb12-81" aria-hidden="true" tabindex="-1"></a>      duree_residence,</span>
-<span id="cb12-82"><a href="#cb12-82" aria-hidden="true" tabindex="-1"></a>      statut_residence,</span>
-<span id="cb12-83"><a href="#cb12-83" aria-hidden="true" tabindex="-1"></a>      migrant,</span>
-<span id="cb12-84"><a href="#cb12-84" aria-hidden="true" tabindex="-1"></a>      migrant_recent,</span>
-<span id="cb12-85"><a href="#cb12-85" aria-hidden="true" tabindex="-1"></a>      residence_precedente,</span>
-<span id="cb12-86"><a href="#cb12-86" aria-hidden="true" tabindex="-1"></a>      region_precedente,</span>
-<span id="cb12-87"><a href="#cb12-87" aria-hidden="true" tabindex="-1"></a>      type_migration,</span>
-<span id="cb12-88"><a href="#cb12-88" aria-hidden="true" tabindex="-1"></a>      annee_arrivee,</span>
-<span id="cb12-89"><a href="#cb12-89" aria-hidden="true" tabindex="-1"></a>      education,</span>
-<span id="cb12-90"><a href="#cb12-90" aria-hidden="true" tabindex="-1"></a>      taille_localite,</span>
-<span id="cb12-91"><a href="#cb12-91" aria-hidden="true" tabindex="-1"></a>      <span class="at">v025 =</span> HH6,</span>
-<span id="cb12-92"><a href="#cb12-92" aria-hidden="true" tabindex="-1"></a>      <span class="at">v012 =</span> MWB4,</span>
-<span id="cb12-93"><a href="#cb12-93" aria-hidden="true" tabindex="-1"></a>      <span class="at">v024 =</span> HH7</span>
-<span id="cb12-94"><a href="#cb12-94" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb12-95"><a href="#cb12-95" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb12-96"><a href="#cb12-96" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-97"><a href="#cb12-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-98"><a href="#cb12-98" aria-hidden="true" tabindex="-1"></a>mn_2018 <span class="ot">&lt;-</span> <span class="fu">load_migration_mics_homme</span>(<span class="st">"data/raw/mics/2018/SPSS datasets/mn.sav"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb12-67"><a href="#cb12-67" aria-hidden="true" tabindex="-1"></a>      <span class="co"># MWB5 == 2 (jamais scolarisé) : MWB6A est NA (skip pattern MICS) ;</span></span>
+<span id="cb12-68"><a href="#cb12-68" aria-hidden="true" tabindex="-1"></a>      <span class="co"># on code explicitement "Aucune" pour rester comparable au v106 = 0 du DHS</span></span>
+<span id="cb12-69"><a href="#cb12-69" aria-hidden="true" tabindex="-1"></a>      <span class="at">education =</span> <span class="fu">var_education</span>(</span>
+<span id="cb12-70"><a href="#cb12-70" aria-hidden="true" tabindex="-1"></a>        <span class="fu">if_else</span>(<span class="sc">!</span><span class="fu">is.na</span>(MWB5) <span class="sc">&amp;</span> MWB5 <span class="sc">==</span> <span class="dv">2</span>, <span class="dv">0</span>L, <span class="fu">recode_education_mics</span>(MWB6A))</span>
+<span id="cb12-71"><a href="#cb12-71" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb12-72"><a href="#cb12-72" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb12-73"><a href="#cb12-73" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb12-74"><a href="#cb12-74" aria-hidden="true" tabindex="-1"></a>  df <span class="sc">|&gt;</span></span>
+<span id="cb12-75"><a href="#cb12-75" aria-hidden="true" tabindex="-1"></a>    <span class="fu">transmute</span>(</span>
+<span id="cb12-76"><a href="#cb12-76" aria-hidden="true" tabindex="-1"></a>      <span class="at">v001 =</span> HH1,</span>
+<span id="cb12-77"><a href="#cb12-77" aria-hidden="true" tabindex="-1"></a>      <span class="at">v002 =</span> <span class="fu">as.numeric</span>(HH2),</span>
+<span id="cb12-78"><a href="#cb12-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">v005 =</span> mnweight,</span>
+<span id="cb12-79"><a href="#cb12-79" aria-hidden="true" tabindex="-1"></a>      <span class="at">v021 =</span> HH1,</span>
+<span id="cb12-80"><a href="#cb12-80" aria-hidden="true" tabindex="-1"></a>      <span class="at">v023 =</span> <span class="fu">as.numeric</span>(<span class="fu">zap_labels</span>(stratum)),</span>
+<span id="cb12-81"><a href="#cb12-81" aria-hidden="true" tabindex="-1"></a>      DHSYEAR,</span>
+<span id="cb12-82"><a href="#cb12-82" aria-hidden="true" tabindex="-1"></a>      sexe,</span>
+<span id="cb12-83"><a href="#cb12-83" aria-hidden="true" tabindex="-1"></a>      duree_residence,</span>
+<span id="cb12-84"><a href="#cb12-84" aria-hidden="true" tabindex="-1"></a>      statut_residence,</span>
+<span id="cb12-85"><a href="#cb12-85" aria-hidden="true" tabindex="-1"></a>      migrant,</span>
+<span id="cb12-86"><a href="#cb12-86" aria-hidden="true" tabindex="-1"></a>      migrant_recent,</span>
+<span id="cb12-87"><a href="#cb12-87" aria-hidden="true" tabindex="-1"></a>      residence_precedente,</span>
+<span id="cb12-88"><a href="#cb12-88" aria-hidden="true" tabindex="-1"></a>      region_precedente,</span>
+<span id="cb12-89"><a href="#cb12-89" aria-hidden="true" tabindex="-1"></a>      type_migration,</span>
+<span id="cb12-90"><a href="#cb12-90" aria-hidden="true" tabindex="-1"></a>      annee_arrivee,</span>
+<span id="cb12-91"><a href="#cb12-91" aria-hidden="true" tabindex="-1"></a>      education,</span>
+<span id="cb12-92"><a href="#cb12-92" aria-hidden="true" tabindex="-1"></a>      taille_localite,</span>
+<span id="cb12-93"><a href="#cb12-93" aria-hidden="true" tabindex="-1"></a>      <span class="at">v025 =</span> HH6,</span>
+<span id="cb12-94"><a href="#cb12-94" aria-hidden="true" tabindex="-1"></a>      <span class="at">v012 =</span> MWB4,</span>
+<span id="cb12-95"><a href="#cb12-95" aria-hidden="true" tabindex="-1"></a>      <span class="at">v024 =</span> HH7</span>
+<span id="cb12-96"><a href="#cb12-96" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb12-97"><a href="#cb12-97" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb12-98"><a href="#cb12-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-99"><a href="#cb12-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-100"><a href="#cb12-100" aria-hidden="true" tabindex="-1"></a>mn_2018 <span class="ot">&lt;-</span> <span class="fu">load_migration_mics_homme</span>(<span class="st">"data/raw/mics/2018/SPSS datasets/mn.sav"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -1243,7 +1250,7 @@ window.Quarto = {
   &lt;chr&gt;              &lt;int&gt;          &lt;int&gt; &lt;int&gt;
 1 duree_connue           1              0  6993
 2 duree_connue           1              1  6061
-3 toujours ici           0             NA 30950
+3 toujours ici           0              0 30950
 4 visiteur              NA             NA   248
 5 &lt;NA&gt;                  NA             NA    72</code></pre>
 </div>
@@ -1464,12 +1471,11 @@ window.Quarto = {
 <span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 3 × 3
+<pre><code># A tibble: 2 × 3
   migrant_recent     n   pct
            &lt;int&gt; &lt;int&gt; &lt;dbl&gt;
-1              0  1526  15.1
-2              1  1426  14.2
-3             NA  7123  70.7</code></pre>
+1              0  8649  85.8
+2              1  1426  14.2</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1488,10 +1494,10 @@ window.Quarto = {
 <pre><code># A tibble: 4 × 4
   DHSYEAR     n migrant_recent_n migrant_recent_pct
     &lt;int&gt; &lt;int&gt;            &lt;int&gt;              &lt;dbl&gt;
-1    1997   535              134               53.6
-2    2008  3034              369               47.9
-3    2018  2653              429               47.4
-4    2021  3853              494               48.2</code></pre>
+1    1997   535              134               25.0
+2    2008  3034              369               12.2
+3    2018  2653              429               16.2
+4    2021  3853              494               12.8</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1518,7 +1524,7 @@ window.Quarto = {
 4    2021       1025      494       48.2</code></pre>
 </div>
 </div>
-<p>Between 2008 et 2021, approximately 50% of migrants associated with protected areas were recent migrants (49.9% in 2008, 49.6% in 2021), with a slight decline in 2018 (43.1%). This stability in the rate of recent migration indicates a steady and continuous migratory flow in areas near protected areas, where the migrant population is renewed at a constant rate: each year, approximately half of the migrants are recent arrivals. It should be noted that this analysis focuses solely on identified migrants (2,669 individuals, or 26.2% of the matched sample), with the remaining observations corresponding to non-migrants. These results reflect active and predictable mobility in the study areas.</p>
+<p>Between 2008 and 2021, approximately 48% of migrants associated with protected areas were recent migrants (47.9% in 2008, 47.4% in 2018, 48.2% in 2021; 53.6% in 1997). This stability in the rate of recent migration indicates a steady and continuous migratory flow in areas near protected areas, where the migrant population is renewed at a constant rate: roughly half of the migrants arrived within the previous five years. It should be noted that this analysis focuses solely on identified migrants (2,952 individuals, or 29.3% of the matched sample), with the remaining observations corresponding to non-migrants. These results reflect active and predictable mobility in the study areas.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1560,7 +1566,7 @@ window.Quarto = {
 8    2021 toujours ici      2828  73.4</code></pre>
 </div>
 </div>
-<p>The majority of migrants linked to protected areas are permanent residents (“always here”): 76.2% in 2008, 75.8% in 2021, and 63.4% in 2018. Conversely, only 23.8% to 36.6% of migrants have a known and measurable length of residence, meaning they migrated at a specific time. This predominance of permanent residents (about 3 out of 4) indicates that most of the migrants surveyed do not remember or do not have precise information about their year of arrival. The exception in 2018, when 36.6% had a known duration of residence, may reflect a different sample or improved data collection. These results suggest that only a minority of migrants can provide precise information on their duration of residence, limiting the temporal analysis of migration.</p>
+<p>The majority of matched respondents are permanent residents who have always lived in their current place of residence (“always here”): 76.2% in 2008, 75.8% in 2021, and 63.4% in 2018 — these are non-migrants by construction. Conversely, 23.8% to 36.6% of matched respondents report a known and measurable length of residence, meaning they moved to their current location at a specific time. The higher share of movers in 2018 (36.6%) may reflect differences in questionnaire design or data collection between the MICS and DHS instruments. These results imply that the migrant indicator is driven by a minority of movers, while most of the matched population has always lived in the surveyed locality.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1614,7 +1620,7 @@ window.Quarto = {
 4    2021   2012.    2015    1974    2021</code></pre>
 </div>
 </div>
-<p>Among migrants with a known length of residence, the median year of arrival naturally increases over time: 2002 in 2008, 2011 in 2018, and 2015 in 2021. This simply reflects the fact that migrants interviewed in more recent surveys arrived later. On average, migrants surveyed in 2008 arrived around 2000, those surveyed in 2018 around 2009, and those surveyed in 2021 around 2012. The majority of arrivals occured between 200 and 2015, with a few very long-term migrants dating back to 1968-1983. These results confirm thata reas near protected areas experienced significant migration beginning in the 2000s, with a continuous influx through 2021.</p>
+<p>Among migrants with a known length of residence, the median year of arrival naturally increases over time: 2002 in 2008, 2011 in 2018, and 2015 in 2021. This simply reflects the fact that migrants interviewed in more recent surveys arrived later. On average, migrants surveyed in 2008 arrived around 2000, those surveyed in 2018 around 2009, and those surveyed in 2021 around 2012. The majority of arrivals occured between 2000 and 2015, with a few very long-term migrants dating back to 1968-1983. These results confirm thata reas near protected areas experienced significant migration beginning in the 2000s, with a continuous influx through 2021.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1675,7 +1681,7 @@ window.Quarto = {
 4 &lt;NA&gt;                261</code></pre>
 </div>
 </div>
-<p>Migration in areas near protected areas is dominated by rural-to-rural migration: 17.5% in 2008, 31.6% in 2018, and 16.9% in 2021. Urban-to-rural migration is a minority but still present: 5.89% in 2008, 5.08% in 2018, and 7.25% in 2021. These results indicate that the majority of migrants come from other rural areas (17-32%), while a small proportion come from urban areas (5-7%). The year 2018 stands out with a higher share of rural-to-rural migration (31.6%) and a lower proportion of non-migrants (63.4%), suggesting a different survey profile. Overall, these data show that protected areas primarily attract migrants from other rural areas, confirming intra-regional rural mobility rather than an urban exodus.</p>
+<p>Migration in areas near protected areas is dominated by rural-to-rural migration: 18.2% in 2008, 27.9% in 2018, and 19.1% in 2021 of all matched respondents. Urban-to-rural migration is a minority but still present: 6.8% in 2008, 6.3% in 2018, and 7.6% in 2021. These results indicate that the majority of migrants come from other rural areas, while a small proportion come from urban areas. The year 2018 stands out with a higher share of rural-to-rural migration (27.9%) and a lower proportion of non-migrants (65.8%), suggesting a different survey profile. Note that the 1997 wave cannot contribute to this breakdown because the DHS-III questionnaire did not administer the question on the type of previous residence (v105 is missing for all movers). Overall, these data show that protected areas primarily attract migrants from other rural areas, confirming intra-regional rural mobility rather than an urban exodus.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1697,8 +1703,8 @@ window.Quarto = {
 <pre><code># A tibble: 2 × 6
   migrant     n age_mean age_median education taille_localite_mean
     &lt;int&gt; &lt;int&gt;    &lt;dbl&gt;      &lt;dbl&gt;     &lt;dbl&gt;                &lt;dbl&gt;
-1       0  7123     28.4         26      2.73                    3
-2       1  2952     30.0         29      2.99                    3</code></pre>
+1       0  7123     28.4         26      2.62                    3
+2       1  2952     30.0         29      2.83                    3</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
@@ -1727,13 +1733,13 @@ mean in group 0 mean in group 1
     Welch Two Sample t-test
 
 data:  as.numeric(education) by migrant
-t = -11.3, df = 5465.6, p-value &lt; 0.00000000000000022
+t = -8.913, df = 5671.6, p-value &lt; 0.00000000000000022
 alternative hypothesis: true difference in means between group 0 and group 1 is not equal to 0
 95 percent confidence interval:
- -0.3034791 -0.2137442
+ -0.2601176 -0.1663232
 sample estimates:
 mean in group 0 mean in group 1 
-       2.731451        2.990063 </code></pre>
+       2.618419        2.831640 </code></pre>
 </div>
 </div>
 <p>Migrants and non-migrants share very similar characteristics. The average age of migrants (30.1 years) is slightly higher than that of non-migrants (29.0 years), with medians of 29 and 27 years, respectively. The educational level of migrants (2.88) is also slightly higher than that of non-migrants (2.58), suggesting that migrants, on average, possess slightly higher educational capital. However, these differences remain modest, indicating that migration to areas near protected areas does not select a very distinct population: migrants and non-migrants share comparable demographic and educational profiles.</p>
@@ -1776,14 +1782,14 @@ mean in group 0 mean in group 1
 <pre><code># A tibble: 8 × 8
   DHSYEAR GROUP     migrant migrant_recent ci_l.migrant ci_l.migrant_recent
     &lt;int&gt; &lt;chr&gt;       &lt;dbl&gt;          &lt;dbl&gt;        &lt;dbl&gt;               &lt;dbl&gt;
-1    1997 Control         1          0.538            1               0.424
-2    1997 Treatment       1          0.506            1               0.384
-3    2008 Control         1          0.511            1               0.446
-4    2008 Treatment       1          0.479            1               0.392
-5    2018 Control         1          0.472            1               0.412
-6    2018 Treatment       1          0.464            1               0.390
-7    2021 Control         1          0.492            1               0.436
-8    2021 Treatment       1          0.466            1               0.403
+1    1997 Control     0.405          0.218        0.305              0.135 
+2    1997 Treatment   0.537          0.272        0.391              0.165 
+3    2008 Control     0.251          0.128        0.210              0.102 
+4    2008 Treatment   0.252          0.120        0.200              0.0874
+5    2018 Control     0.347          0.164        0.309              0.135 
+6    2018 Treatment   0.314          0.146        0.262              0.110 
+7    2021 Control     0.250          0.123        0.215              0.105 
+8    2021 Treatment   0.286          0.134        0.234              0.0976
 # ℹ 2 more variables: ci_u.migrant &lt;dbl&gt;, ci_u.migrant_recent &lt;dbl&gt;</code></pre>
 </div>
 <details class="code-fold">
@@ -1806,7 +1812,7 @@ mean in group 0 mean in group 1
 8    2018 Treatment  1310</code></pre>
 </div>
 </div>
-<p>Recent migration rates are similar between the Control and Treatment groups: approximately 50% in 2008 (52.8% for Control vs 48.6% for Treatment), 40% in 2018 (40.4% for Control and 40.1% for Treatment), and 50% in 2021 (52.3% for Control vs 49.2% for Treatment). This similarity in rates between the groups suggests no visible difference in the impact of protected areas on recent migration, at least at this stage of the analysis.</p>
+<p>Recent migration rates — the share of all matched respondents who settled in their current place of residence within the previous five years — are similar between the Control and Treatment groups: 12.8% for Control vs 12.0% for Treatment in 2008, 16.4% vs 14.6% in 2018, and 12.3% vs 13.4% in 2021. This similarity in rates between the groups suggests no visible difference in the impact of protected areas on recent migration, at least at this stage of the analysis.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1855,7 +1861,7 @@ mean in group 0 mean in group 1
 7    2021 homme               0        1260</code></pre>
 </div>
 </div>
-<p>Rural-to-rural migration predominates, but with a notable variation in 2018: it accounts for 53.3% in the Control Group versus 72.9% in the treatment group. In 2008 and 2021, the differences are minimal (17-18% for rural-to-rural, 5-8% for urban-to-rural). The year 2018 stands out with a very different profile: 53.29% of non-migrants in the Control group versus 72.9% in the Treatment group, suggesting a different survey profile.</p>
+<p>Non-migrants make up roughly two-thirds to three-quarters of the matched respondents in every year and group (weighted: 66.0% of the Control group vs 65.6% of the Treatment group in 2018). Among movers, rural-to-rural migration predominates: it accounts for 18.2% of all respondents in 2008, 27.9% in 2018, and 19.1% in 2021, while urban-to-rural migration remains a minority (6-8%). Note that the 1997 wave contributes no migration-type information: the DHS-III questionnaire did not administer the question on the type of previous residence (v105 is missing for all movers), so 1997 movers appear as missing in the type breakdown.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -1914,23 +1920,23 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
 </figcaption>
 <div aria-describedby="tbl-balance-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
-<div id="snvpvdffrt" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#snvpvdffrt table {
+<div id="bsrvgqpuke" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#bsrvgqpuke table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#snvpvdffrt thead, #snvpvdffrt tbody, #snvpvdffrt tfoot, #snvpvdffrt tr, #snvpvdffrt td, #snvpvdffrt th {
+#bsrvgqpuke thead, #bsrvgqpuke tbody, #bsrvgqpuke tfoot, #bsrvgqpuke tr, #bsrvgqpuke td, #bsrvgqpuke th {
   border-style: none;
 }
 
-#snvpvdffrt p {
+#bsrvgqpuke p {
   margin: 0;
   padding: 0;
 }
 
-#snvpvdffrt .gt_table {
+#bsrvgqpuke .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -1956,12 +1962,12 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-left-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_caption {
+#bsrvgqpuke .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#snvpvdffrt .gt_title {
+#bsrvgqpuke .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -1973,7 +1979,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-bottom-width: 0;
 }
 
-#snvpvdffrt .gt_subtitle {
+#bsrvgqpuke .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -1985,7 +1991,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-top-width: 0;
 }
 
-#snvpvdffrt .gt_heading {
+#bsrvgqpuke .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -1997,13 +2003,13 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-right-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_bottom_border {
+#bsrvgqpuke .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_col_headings {
+#bsrvgqpuke .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2018,7 +2024,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-right-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_col_heading {
+#bsrvgqpuke .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2038,7 +2044,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   overflow-x: hidden;
 }
 
-#snvpvdffrt .gt_column_spanner_outer {
+#bsrvgqpuke .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2050,15 +2056,15 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   padding-right: 4px;
 }
 
-#snvpvdffrt .gt_column_spanner_outer:first-child {
+#bsrvgqpuke .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#snvpvdffrt .gt_column_spanner_outer:last-child {
+#bsrvgqpuke .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#snvpvdffrt .gt_column_spanner {
+#bsrvgqpuke .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2070,11 +2076,11 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   width: 100%;
 }
 
-#snvpvdffrt .gt_spanner_row {
+#bsrvgqpuke .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#snvpvdffrt .gt_group_heading {
+#bsrvgqpuke .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2100,7 +2106,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   text-align: left;
 }
 
-#snvpvdffrt .gt_empty_group_heading {
+#bsrvgqpuke .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2115,15 +2121,15 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   vertical-align: middle;
 }
 
-#snvpvdffrt .gt_from_md > :first-child {
+#bsrvgqpuke .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#snvpvdffrt .gt_from_md > :last-child {
+#bsrvgqpuke .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#snvpvdffrt .gt_row {
+#bsrvgqpuke .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2142,7 +2148,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   overflow-x: hidden;
 }
 
-#snvpvdffrt .gt_stub {
+#bsrvgqpuke .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2155,7 +2161,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   padding-right: 5px;
 }
 
-#snvpvdffrt .gt_stub_row_group {
+#bsrvgqpuke .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2169,15 +2175,15 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   vertical-align: top;
 }
 
-#snvpvdffrt .gt_row_group_first td {
+#bsrvgqpuke .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#snvpvdffrt .gt_row_group_first th {
+#bsrvgqpuke .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#snvpvdffrt .gt_summary_row {
+#bsrvgqpuke .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2187,16 +2193,16 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   padding-right: 5px;
 }
 
-#snvpvdffrt .gt_first_summary_row {
+#bsrvgqpuke .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_first_summary_row.thick {
+#bsrvgqpuke .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#snvpvdffrt .gt_last_summary_row {
+#bsrvgqpuke .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2206,7 +2212,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-bottom-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_grand_summary_row {
+#bsrvgqpuke .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2216,7 +2222,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   padding-right: 5px;
 }
 
-#snvpvdffrt .gt_first_grand_summary_row {
+#bsrvgqpuke .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2226,7 +2232,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-top-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_last_grand_summary_row_top {
+#bsrvgqpuke .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2236,11 +2242,11 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-bottom-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_striped {
+#bsrvgqpuke .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#snvpvdffrt .gt_table_body {
+#bsrvgqpuke .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2249,7 +2255,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-bottom-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_footnotes {
+#bsrvgqpuke .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2263,7 +2269,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-right-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_footnote {
+#bsrvgqpuke .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2272,7 +2278,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   padding-right: 5px;
 }
 
-#snvpvdffrt .gt_sourcenotes {
+#bsrvgqpuke .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2286,7 +2292,7 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   border-right-color: #D3D3D3;
 }
 
-#snvpvdffrt .gt_sourcenote {
+#bsrvgqpuke .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2294,72 +2300,72 @@ Table&nbsp;11.1: Balance of covariates between treatment and control groups
   padding-right: 5px;
 }
 
-#snvpvdffrt .gt_left {
+#bsrvgqpuke .gt_left {
   text-align: left;
 }
 
-#snvpvdffrt .gt_center {
+#bsrvgqpuke .gt_center {
   text-align: center;
 }
 
-#snvpvdffrt .gt_right {
+#bsrvgqpuke .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#snvpvdffrt .gt_font_normal {
+#bsrvgqpuke .gt_font_normal {
   font-weight: normal;
 }
 
-#snvpvdffrt .gt_font_bold {
+#bsrvgqpuke .gt_font_bold {
   font-weight: bold;
 }
 
-#snvpvdffrt .gt_font_italic {
+#bsrvgqpuke .gt_font_italic {
   font-style: italic;
 }
 
-#snvpvdffrt .gt_super {
+#bsrvgqpuke .gt_super {
   font-size: 65%;
 }
 
-#snvpvdffrt .gt_footnote_marks {
+#bsrvgqpuke .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#snvpvdffrt .gt_asterisk {
+#bsrvgqpuke .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#snvpvdffrt .gt_indent_1 {
+#bsrvgqpuke .gt_indent_1 {
   text-indent: 5px;
 }
 
-#snvpvdffrt .gt_indent_2 {
+#bsrvgqpuke .gt_indent_2 {
   text-indent: 10px;
 }
 
-#snvpvdffrt .gt_indent_3 {
+#bsrvgqpuke .gt_indent_3 {
   text-indent: 15px;
 }
 
-#snvpvdffrt .gt_indent_4 {
+#bsrvgqpuke .gt_indent_4 {
   text-indent: 20px;
 }
 
-#snvpvdffrt .gt_indent_5 {
+#bsrvgqpuke .gt_indent_5 {
   text-indent: 25px;
 }
 
-#snvpvdffrt .katex-display {
+#bsrvgqpuke .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#snvpvdffrt div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#bsrvgqpuke div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2443,10 +2449,10 @@ Treatment (N=4935)
 <tr class="odd">
 <td class="gt_row gt_left" headers=" ">Education</td>
 <td class="gt_row gt_left" headers="  ">No education</td>
-<td class="gt_row gt_right" headers="Mean">1058</td>
-<td class="gt_row gt_right" headers="Std. Dev.">20.6</td>
-<td class="gt_row gt_right" headers="Mean ">1005</td>
-<td class="gt_row gt_right" headers="Std. Dev. ">20.4</td>
+<td class="gt_row gt_right" headers="Mean">1375</td>
+<td class="gt_row gt_right" headers="Std. Dev.">26.8</td>
+<td class="gt_row gt_right" headers="Mean ">1388</td>
+<td class="gt_row gt_right" headers="Std. Dev. ">28.1</td>
 </tr>
 <tr class="even">
 <td class="gt_row gt_left" headers=" "></td>
@@ -2489,7 +2495,7 @@ Treatment (N=4935)
 </figure>
 </div>
 </div>
-<p>The following balance table compares the sociodemographic characteristics between the treatment and control groups. In the control group, respondents are, on average, women aged 29, with a household head aged 40. Approximately 50.4% have a primary school education. The average length of residence in the area is 73 years. In the treatment group, respondents are, on average, mean aged 29, with a household head also aged 40. The educational distribution is similar to that of the control group. As for the population’s length of residence, it averages 71.1%.</p>
+<p>The following balance table compares the sociodemographic characteristics between the treatment and control groups. In the control group, respondents are, on average, women aged 29, with a household head aged 40; the educational distribution is similar in the treatment group. The duration-of-residence variable mixes true durations with the code 95 (“always lived here”), so its mean is not interpretable in years and should be read as a residence-status summary rather than a duration.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2651,7 +2657,7 @@ Adj. R2                                       0.04007
 Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </div>
 </div>
-<p>The results show that there is no statistically significant effect of the treatment on the probability of migration. The next figure presents the results of the 2x2 DID estimation comparing the treatment groups (households living within 10 km of protected area) and the control groups (household located more than 10 Km away) before (1997-2008) and after (2008-2021) the creation of the protected areas. The placebo test for the pre-intervention period (1997-2008) yields a small ans statistically insignificant coefficient (-0.0265), indicating that no differential trend was detected prior to the intervention. This confirms the parallel trends hypothesis. In contrast, for the intervention period (2008-2021), the estimated effect is positive but statistically insignificant (+5.23). Beyond the treatment effect, several factors are strongly associated with migration: women living in male-headed households are 14% less likely to migrate, while higher education increases the probability of migration by nearly 50%. Water stress in the previous year significantly increases the probability of migration. Although our models explain only 5 to 11% of the variation in female migration, these results highlight the importance of structural determinants (education, household composition), and environmental factors (climatic conditions) in migration decisions, independent of the intervention under study.</p>
+<p>The results show that there is no statistically significant effect of the treatment on the probability of migration. The next figure presents the results of the 2x2 DID estimation comparing the treatment groups (households living within 10 km of protected area) and the control groups (household located more than 10 Km away) before (1997-2008) and after (2008-2021) the creation of the protected areas. The placebo test for the pre-intervention period (1997-2008) yields a negative and statistically insignificant coefficient (−0.144, SE 0.092), so no differential pre-trend is detected. For the intervention period (2008-2021), the estimated effect is small and statistically insignificant (+0.020, SE 0.041, i.e.&nbsp;about +2 percentage points). Beyond the treatment effect, several factors are strongly associated with migration: male respondents are about 14 percentage points less likely to have migrated than women (−0.140, SE 0.014), and respondents with completed higher education are about 43 percentage points more likely to have migrated than those with no education (+0.427, SE 0.089). These results highlight the importance of structural determinants (education, household composition) in migration decisions, independent of the intervention under study.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2806,7 +2812,7 @@ Adj. R2                                      0.03403
 Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </div>
 </div>
-<p>Our DID analysis specifically for women reveals that there is no statistically significant effect of treatment on the probability of migration. The placebo test for the period 1997-2008 yields a small, non significant coefficient (60.0285) and an estimated positive effect for the period 2008-2021 (+0.0759). The results also show that higher education remains the major determinant, increasing the probability of migration by 75% in the placebo group and 50% in the treatment group, while water stress in the previous year and household structure (male-headed households) significantly reduce the probability of migration. However, when the analysis is restricted to women, the statistical power is also reduced.</p>
+<p>Our DID analysis specifically for women reveals that there is no statistically significant effect of treatment on the probability of migration. The placebo test for the period 1997-2008 yields a negative, statistically insignificant coefficient (−0.141, SE 0.092), and the estimated effect for the period 2008-2021 is small and insignificant (+0.025, SE 0.048). Higher education remains the main determinant: relative to respondents with no education, completed higher education is associated with a +0.71 (SE 0.067) higher probability of having migrated in the placebo specification and +0.48 (SE 0.129) in the treatment specification, while male household headship is associated with a lower probability of migration (−0.159, SE 0.022, in the placebo specification). When the analysis is restricted to women, statistical power is further reduced.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -2943,25 +2949,25 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_ijj5ds31gj2rgb9ktd0k = TinyTable.createTableFunctions("tinytable_ijj5ds31gj2rgb9ktd0k");
+      const tableFns_mgaw0tcp5s51lr5neb7q = TinyTable.createTableFunctions("tinytable_mgaw0tcp5s51lr5neb7q");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_fogtsu25fuci0adezsc8',}, 
-          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_vkmlmv5qjsonzdzaqhl9',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_1qr6llnp0uicfw83q0xk',}, 
-          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_0awp9l7jpx65tnfgb7nr',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_8xk31j5rq5vkwwn2r2de',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_yyts5cv3j8dg7npl6m63',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_7dxj6aam1m05rq5eunj9',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_lpo86tbkd25048pwke4d',}, 
+          { positions: [ { i: '9', j: 2 } ], css_id: 'tinytable_css_qbrrc4eq3y4hqzny0ydk',}, 
+          { positions: [ { i: '2', j: 2 } ], css_id: 'tinytable_css_c9i4vx4ukdyvr2duqv7h',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 } ], css_id: 'tinytable_css_he641rseuw4iwcht2cnf',}, 
+          { positions: [ { i: '0', j: 2 } ], css_id: 'tinytable_css_e98pwftaqjakdv1kj98e',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_13amaqhjfbwtpjwk58p0',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_6nzo9jby3nc2rvnkquy2',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_e9c1ie0oaql98epzz3eh',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_j0uhvfeggjdxn73ayd80',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_ijj5ds31gj2rgb9ktd0k.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_mgaw0tcp5s51lr5neb7q.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -2970,17 +2976,17 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_fogtsu25fuci0adezsc8, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_fogtsu25fuci0adezsc8 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_vkmlmv5qjsonzdzaqhl9, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_vkmlmv5qjsonzdzaqhl9 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_1qr6llnp0uicfw83q0xk, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_1qr6llnp0uicfw83q0xk { text-align: center }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_0awp9l7jpx65tnfgb7nr, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_0awp9l7jpx65tnfgb7nr {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_8xk31j5rq5vkwwn2r2de, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_8xk31j5rq5vkwwn2r2de {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_yyts5cv3j8dg7npl6m63, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_yyts5cv3j8dg7npl6m63 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_7dxj6aam1m05rq5eunj9, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_7dxj6aam1m05rq5eunj9 { text-align: left }
-    #tinytable_ijj5ds31gj2rgb9ktd0k td.tinytable_css_lpo86tbkd25048pwke4d, #tinytable_ijj5ds31gj2rgb9ktd0k th.tinytable_css_lpo86tbkd25048pwke4d {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_qbrrc4eq3y4hqzny0ydk, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_qbrrc4eq3y4hqzny0ydk {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_c9i4vx4ukdyvr2duqv7h, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_c9i4vx4ukdyvr2duqv7h {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_he641rseuw4iwcht2cnf, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_he641rseuw4iwcht2cnf { text-align: center }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_e98pwftaqjakdv1kj98e, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_e98pwftaqjakdv1kj98e {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_13amaqhjfbwtpjwk58p0, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_13amaqhjfbwtpjwk58p0 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_6nzo9jby3nc2rvnkquy2, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_6nzo9jby3nc2rvnkquy2 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_e9c1ie0oaql98epzz3eh, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_e9c1ie0oaql98epzz3eh { text-align: left }
+    #tinytable_mgaw0tcp5s51lr5neb7q td.tinytable_css_j0uhvfeggjdxn73ayd80, #tinytable_mgaw0tcp5s51lr5neb7q th.tinytable_css_j0uhvfeggjdxn73ayd80 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_ijj5ds31gj2rgb9ktd0k" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_mgaw0tcp5s51lr5neb7q" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -2992,7 +2998,7 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
         <tbody>
                 <tr>
                   <td data-row="1" data-col="1">treat_on = 1</td>
-                  <td data-row="1" data-col="2">-0.025</td>
+                  <td data-row="1" data-col="2">-0.035</td>
                 </tr>
                 <tr>
                   <td data-row="2" data-col="1"></td>
@@ -3000,7 +3006,7 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
                 </tr>
                 <tr>
                   <td data-row="3" data-col="1">Num.Obs.</td>
-                  <td data-row="3" data-col="2">9375</td>
+                  <td data-row="3" data-col="2">10075</td>
                 </tr>
                 <tr>
                   <td data-row="4" data-col="1">R2</td>
@@ -3012,11 +3018,11 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
                 </tr>
                 <tr>
                   <td data-row="6" data-col="1">AIC</td>
-                  <td data-row="6" data-col="2">11237.7</td>
+                  <td data-row="6" data-col="2">12161.8</td>
                 </tr>
                 <tr>
                   <td data-row="7" data-col="1">BIC</td>
-                  <td data-row="7" data-col="2">11244.8</td>
+                  <td data-row="7" data-col="2">12169.0</td>
                 </tr>
                 <tr>
                   <td data-row="8" data-col="1">RMSE</td>
@@ -3032,7 +3038,7 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 <!-- hack to avoid NA insertion in last line -->
 </div>
 </div>
-<p>The static DID estimation suggests a positive, but statistically insignificant, association between treatment and the probability of migration (+3.5 percentage points, standard error of 2.2). Given the magnitude of the uncertainty, this estimates does not allow us to reject the null hypothesis of no effect, which justifies the use of a dynamic event study analysis.</p>
+<p>The static DID estimation suggests a small, statistically insignificant association between treatment and the probability of migration (−0.035, SE 0.039, i.e.&nbsp;about −3.5 percentage points). Given the magnitude of the uncertainty, this estimate does not allow us to reject the null hypothesis of no effect, which justifies the use of a dynamic event study analysis.</p>
 </section>
 <section id="staggered-did-event-study" class="level3" data-number="11.8.3">
 <h3 data-number="11.8.3" class="anchored" data-anchor-id="staggered-did-event-study"><span class="header-section-number">11.8.3</span> Staggered DiD — event study</h3>
@@ -3056,20 +3062,20 @@ Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
                    did2s migration event study
 Dependent Var.:                        migrant
                                               
-rel_year_2yr2 = -5             0.0170 (0.0356)
-rel_year_2yr2 = -4            -0.0176 (0.0165)
-rel_year_2yr2 = -3            -0.0087 (0.0579)
-rel_year_2yr2 = 0            -0.2576* (0.1042)
-rel_year_2yr2 = 1             -0.0728 (0.0612)
-rel_year_2yr2 = 2             -0.0739 (0.0754)
-rel_year_2yr2 = 3              0.0268 (0.0508)
-rel_year_2yr2 = 4             -0.0528 (0.0549)
-rel_year_2yr2 = 5             -0.0487 (0.0743)
+rel_year_2yr2 = -5             0.0136 (0.0372)
+rel_year_2yr2 = -4            -0.0182 (0.0167)
+rel_year_2yr2 = -3            -0.0092 (0.0579)
+rel_year_2yr2 = 0            -0.2838* (0.1124)
+rel_year_2yr2 = 1             -0.0574 (0.0606)
+rel_year_2yr2 = 2             -0.1060 (0.0783)
+rel_year_2yr2 = 3              0.0220 (0.0511)
+rel_year_2yr2 = 4             -0.0673 (0.0588)
+rel_year_2yr2 = 5             -0.0581 (0.0775)
 __________________           _________________
 S.E.: Clustered                by: cluster_uid
-Observations                             9,375
-R2                                     0.00731
-Adj. R2                                0.00646
+Observations                            10,075
+R2                                     0.00844
+Adj. R2                                0.00765
 ---
 Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </div>
@@ -3340,25 +3346,25 @@ Figure&nbsp;11.5: 2×2 DiD for migration by PA type
 
     <script>
       // Create table-specific functions using external factory
-      const tableFns_aih12ktu8i7rq37snnmz = TinyTable.createTableFunctions("tinytable_aih12ktu8i7rq37snnmz");
+      const tableFns_o2um9xmy4wv5if8us1h0 = TinyTable.createTableFunctions("tinytable_o2um9xmy4wv5if8us1h0");
       // tinytable span after
       window.addEventListener('load', function () {
           var cellsToStyle = [
             // tinytable style arrays after
-          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 } ], css_id: 'tinytable_css_vxxp6rcuu87na0b41o2u',}, 
-          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 } ], css_id: 'tinytable_css_ed032lco23vfgl9301fb',}, 
-          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 } ], css_id: 'tinytable_css_sspeapvx423mde5nhsks',}, 
-          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 } ], css_id: 'tinytable_css_mgkcemra3s0vos3wdbg7',}, 
-          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_em7jd1vgagly8t0bf2zb',}, 
-          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_nywmh7ahwkn17s0e7iom',}, 
-          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_tul29gr1a4oa35dsy4yi',}, 
-          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_746j8en4jno2k33aaqqt',}, 
+          { positions: [ { i: '9', j: 2 }, { i: '9', j: 3 } ], css_id: 'tinytable_css_gpyk7ern06lw5aex3esn',}, 
+          { positions: [ { i: '2', j: 2 }, { i: '2', j: 3 } ], css_id: 'tinytable_css_k6zgiz3tgtnrjy8ebw95',}, 
+          { positions: [ { i: '1', j: 2 }, { i: '3', j: 2 }, { i: '4', j: 2 }, { i: '5', j: 2 }, { i: '6', j: 2 }, { i: '7', j: 2 }, { i: '8', j: 2 }, { i: '1', j: 3 }, { i: '3', j: 3 }, { i: '4', j: 3 }, { i: '5', j: 3 }, { i: '6', j: 3 }, { i: '7', j: 3 }, { i: '8', j: 3 } ], css_id: 'tinytable_css_ehgow9nhf00uko7zf2of',}, 
+          { positions: [ { i: '0', j: 2 }, { i: '0', j: 3 } ], css_id: 'tinytable_css_5bn4lz4k5spsvd2nr0lk',}, 
+          { positions: [ { i: '9', j: 1 } ], css_id: 'tinytable_css_tkaio4437jt8selgy4o5',}, 
+          { positions: [ { i: '2', j: 1 } ], css_id: 'tinytable_css_xirj2j0593yhb8hzojo0',}, 
+          { positions: [ { i: '1', j: 1 }, { i: '3', j: 1 }, { i: '4', j: 1 }, { i: '5', j: 1 }, { i: '6', j: 1 }, { i: '7', j: 1 }, { i: '8', j: 1 } ], css_id: 'tinytable_css_9z4jkvv5dhx181nzdumy',}, 
+          { positions: [ { i: '0', j: 1 } ], css_id: 'tinytable_css_rr90djxokk24yp8lxg5s',}, 
           ];
 
           // Loop over the arrays to style the cells
           cellsToStyle.forEach(function (group) {
               group.positions.forEach(function (cell) {
-                  tableFns_aih12ktu8i7rq37snnmz.styleCell(cell.i, cell.j, group.css_id);
+                  tableFns_o2um9xmy4wv5if8us1h0.styleCell(cell.i, cell.j, group.css_id);
               });
           });
       });
@@ -3367,17 +3373,17 @@ Figure&nbsp;11.5: 2×2 DiD for migration by PA type
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/vincentarelbundock/tinytable@main/inst/tinytable.css">
     <style>
     /* tinytable css entries after */
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_vxxp6rcuu87na0b41o2u, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_vxxp6rcuu87na0b41o2u {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_ed032lco23vfgl9301fb, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_ed032lco23vfgl9301fb {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_sspeapvx423mde5nhsks, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_sspeapvx423mde5nhsks { text-align: center }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_mgkcemra3s0vos3wdbg7, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_mgkcemra3s0vos3wdbg7 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_em7jd1vgagly8t0bf2zb, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_em7jd1vgagly8t0bf2zb {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_nywmh7ahwkn17s0e7iom, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_nywmh7ahwkn17s0e7iom {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_tul29gr1a4oa35dsy4yi, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_tul29gr1a4oa35dsy4yi { text-align: left }
-    #tinytable_aih12ktu8i7rq37snnmz td.tinytable_css_746j8en4jno2k33aaqqt, #tinytable_aih12ktu8i7rq37snnmz th.tinytable_css_746j8en4jno2k33aaqqt {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_gpyk7ern06lw5aex3esn, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_gpyk7ern06lw5aex3esn {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_k6zgiz3tgtnrjy8ebw95, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_k6zgiz3tgtnrjy8ebw95 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_ehgow9nhf00uko7zf2of, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_ehgow9nhf00uko7zf2of { text-align: center }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_5bn4lz4k5spsvd2nr0lk, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_5bn4lz4k5spsvd2nr0lk {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: center }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_tkaio4437jt8selgy4o5, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_tkaio4437jt8selgy4o5 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.1em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_xirj2j0593yhb8hzojo0, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_xirj2j0593yhb8hzojo0 {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 0; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_9z4jkvv5dhx181nzdumy, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_9z4jkvv5dhx181nzdumy { text-align: left }
+    #tinytable_o2um9xmy4wv5if8us1h0 td.tinytable_css_rr90djxokk24yp8lxg5s, #tinytable_o2um9xmy4wv5if8us1h0 th.tinytable_css_rr90djxokk24yp8lxg5s {  position: relative; --border-bottom: 1; --border-left: 0; --border-right: 0; --border-top: 1; --line-color-bottom: var(--tt-line-color); --line-color-left: var(--tt-line-color); --line-color-right: var(--tt-line-color); --line-color-top: var(--tt-line-color); --line-width-bottom: 0.05em; --line-width-left: 0.1em; --line-width-right: 0.1em; --line-width-top: 0.1em; --trim-bottom-left: 0%; --trim-bottom-right: 0%; --trim-left-bottom: 0%; --trim-left-top: 0%; --trim-right-bottom: 0%; --trim-right-top: 0%; --trim-top-left: 0%; --trim-top-right: 0%; ; text-align: left }
     </style>
     <div class="container">
-      <table class="tinytable" id="tinytable_aih12ktu8i7rq37snnmz" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
+      <table class="tinytable" id="tinytable_o2um9xmy4wv5if8us1h0" style="width: auto; margin-left: auto; margin-right: auto;" data-quarto-disable-processing="true">
         
         <thead>
               <tr>
@@ -3390,18 +3396,18 @@ Figure&nbsp;11.5: 2×2 DiD for migration by PA type
         <tbody>
                 <tr>
                   <td data-row="1" data-col="1">treat_on = 1</td>
-                  <td data-row="1" data-col="2">-0.057</td>
-                  <td data-row="1" data-col="3">-0.028</td>
+                  <td data-row="1" data-col="2">-0.061</td>
+                  <td data-row="1" data-col="3">-0.038</td>
                 </tr>
                 <tr>
                   <td data-row="2" data-col="1"></td>
-                  <td data-row="2" data-col="2">(0.087)</td>
+                  <td data-row="2" data-col="2">(0.088)</td>
                   <td data-row="2" data-col="3">(0.040)</td>
                 </tr>
                 <tr>
                   <td data-row="3" data-col="1">Num.Obs.</td>
-                  <td data-row="3" data-col="2">5086</td>
-                  <td data-row="3" data-col="3">9112</td>
+                  <td data-row="3" data-col="2">5407</td>
+                  <td data-row="3" data-col="3">9808</td>
                 </tr>
                 <tr>
                   <td data-row="4" data-col="1">R2</td>
@@ -3415,18 +3421,18 @@ Figure&nbsp;11.5: 2×2 DiD for migration by PA type
                 </tr>
                 <tr>
                   <td data-row="6" data-col="1">AIC</td>
-                  <td data-row="6" data-col="2">6056.4</td>
-                  <td data-row="6" data-col="3">11085.1</td>
+                  <td data-row="6" data-col="2">6500.0</td>
+                  <td data-row="6" data-col="3">12022.1</td>
                 </tr>
                 <tr>
                   <td data-row="7" data-col="1">BIC</td>
-                  <td data-row="7" data-col="2">6063.0</td>
-                  <td data-row="7" data-col="3">11092.2</td>
+                  <td data-row="7" data-col="2">6506.6</td>
+                  <td data-row="7" data-col="3">12029.2</td>
                 </tr>
                 <tr>
                   <td data-row="8" data-col="1">RMSE</td>
                   <td data-row="8" data-col="2">0.44</td>
-                  <td data-row="8" data-col="3">0.44</td>
+                  <td data-row="8" data-col="3">0.45</td>
                 </tr>
                 <tr>
                   <td data-row="9" data-col="1">Std.Errors</td>
@@ -3556,9 +3562,9 @@ Figure&nbsp;11.5: 2×2 DiD for migration by PA type
 <pre><code># A tibble: 3 × 4
   Specification                Estimate     SE     N
   &lt;chr&gt;                           &lt;dbl&gt;  &lt;dbl&gt; &lt;int&gt;
-1 Migration — All PAs (pooled)  -0.0249 0.0388  9375
-2 Migration — Strict            -0.0567 0.0874  5086
-3 Migration — Multi-use         -0.0276 0.0405  9112</code></pre>
+1 Migration — All PAs (pooled)  -0.0346 0.0385 10075
+2 Migration — Strict            -0.0610 0.0881  5407
+3 Migration — Multi-use         -0.0377 0.0402  9808</code></pre>
 </div>
 </div>
 

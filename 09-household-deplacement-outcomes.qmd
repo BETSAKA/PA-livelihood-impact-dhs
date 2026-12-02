@@ -161,9 +161,12 @@ derive_migrant <- function(duree){
   )
   
   # Indicateur de migration récente (migration depuis 5 ans ou moins)
+  # Les non-migrants sont codés 0 (pas de migration récente) et non NA :
+  # un NA ici provoquerait une suppression casewise dans svymean/svyby
+  # (na.rm = TRUE) et biaiserait les moyennes conjointes.
   migrant_recent <- case_when(
     duree == 96 ~ NA_integer_,     # Visiteur
-    duree == 95 ~ NA_integer_,     # non-migrant
+    duree == 95 ~ 0L,              # non-migrant
     duree >= 0 & duree <= 5 ~ 1L,  # migrant récent
     duree > 5 & duree < 95 ~ 0L,    # migrant ancien
     TRUE ~ NA_integer_
@@ -194,7 +197,7 @@ derive_type_migration <- function(
 
 ### Harmonization of the education variable (v106 vs WB6A/MWB6A)
 
-The variables related to education in the three data sources are not categorized in the same way. In the DHS/MIS Data, variable v106 uses only 4 categories (0 = No education, 1 = Primary, 2 = Secondary, 3 = Higher), whereas in the MICS data, variable WB6A for women and MWB6A for men use more categories (0 = Preschool, 1 = Primary, 2 = Seconday 1, 3 = Secondary 2, 4 = Higher, 8 = Don't know, 9 = No response). We will therefore harmonize these variables into 5 categories (None, Preschool, Primary, Secondary, Higher). 
+The variables related to education in the three data sources are not categorized in the same way. In the DHS/MIS Data, variable v106 uses only 4 categories (0 = No education, 1 = Primary, 2 = Secondary, 3 = Higher), whereas in the MICS data, variable WB6A for women and MWB6A for men use more categories (0 = Preschool, 1 = Primary, 2 = Seconday 1, 3 = Secondary 2, 4 = Higher, 8 = Don't know, 9 = No response). In addition, the MICS skip pattern leaves WB6A/MWB6A empty for respondents who never attended school (WB5/MWB5 = 2); these respondents are explicitly coded as "No education" to remain comparable with the DHS v106 = 0 category. We will therefore harmonize these variables into 5 categories (None, Preschool, Primary, Secondary, Higher). 
 
 ```{r}
 # Fonction 
@@ -514,7 +517,7 @@ load_migration_mics_femme <- function(path, year = 2018,
     path,
     col_select = c(
       "HH1", "HH2", "HH6", "HH7", "stratum", "wmweight",
-      "WB4", "WB6A", "WB15", "WB16A", "WB17"
+      "WB4", "WB5", "WB6A", "WB15", "WB16A", "WB17"
     )
   )
   
@@ -545,7 +548,7 @@ load_migration_mics_femme <- function(path, year = 2018,
         NA_real_
       )
     )
-  
+
   df <- bind_cols(
     df,
     derive_migrant(df$duree_residence)
@@ -558,8 +561,10 @@ load_migration_mics_femme <- function(path, year = 2018,
         residence_precedente
       ),
       
+      # WB5 == 2 (jamais scolarisé) : WB6A est NA (skip pattern MICS) ;
+      # on code explicitement "Aucune" pour rester comparable au v106 = 0 du DHS
       education = var_education(
-        recode_education_mics(WB6A)
+        if_else(!is.na(WB5) & WB5 == 2, 0L, recode_education_mics(WB6A))
       )
     )
   
@@ -619,7 +624,7 @@ load_migration_mics_homme <- function(path, year = 2018,
     path,
     col_select = c(
       "HH1", "HH2", "HH6", "HH7", "stratum", "mnweight",
-      "MWB4", "MWB6A", "MWB15", "MWB16A", "MWB17"
+      "MWB4", "MWB5", "MWB6A", "MWB15", "MWB16A", "MWB17"
     )
   )
   
@@ -663,8 +668,10 @@ load_migration_mics_homme <- function(path, year = 2018,
         residence_precedente
       ),
       
+      # MWB5 == 2 (jamais scolarisé) : MWB6A est NA (skip pattern MICS) ;
+      # on code explicitement "Aucune" pour rester comparable au v106 = 0 du DHS
       education = var_education(
-        recode_education_mics(MWB6A)
+        if_else(!is.na(MWB5) & MWB5 == 2, 0L, recode_education_mics(MWB6A))
       )
     )
   
@@ -873,7 +880,7 @@ dat_migrant %>%
   )
 ```
 
-Between 2008 et 2021, approximately 50% of migrants associated with protected areas were recent migrants (49.9% in 2008, 49.6% in 2021), with a slight decline in 2018 (43.1%). This stability in the rate of recent migration indicates a steady and continuous migratory flow in areas near protected areas, where the migrant population is renewed at a constant rate: each year, approximately half of the migrants are recent arrivals. It should be noted that this analysis focuses solely on identified migrants (2,669 individuals, or 26.2% of the matched sample), with the remaining observations corresponding to non-migrants. These results reflect active and predictable mobility in the study areas. 
+Between 2008 and 2021, approximately 48% of migrants associated with protected areas were recent migrants (47.9% in 2008, 47.4% in 2018, 48.2% in 2021; 53.6% in 1997). This stability in the rate of recent migration indicates a steady and continuous migratory flow in areas near protected areas, where the migrant population is renewed at a constant rate: roughly half of the migrants arrived within the previous five years. It should be noted that this analysis focuses solely on identified migrants (2,952 individuals, or 29.3% of the matched sample), with the remaining observations corresponding to non-migrants. These results reflect active and predictable mobility in the study areas. 
 
 
 ```{r}
@@ -893,7 +900,7 @@ dat_migrant %>%
   ungroup()
 ```
 
-The majority of migrants linked to protected areas are permanent residents ("always here"): 76.2% in 2008, 75.8% in 2021, and 63.4% in 2018. Conversely, only 23.8% to 36.6% of migrants have a known and measurable length of residence, meaning they migrated at a specific time. This predominance of permanent residents (about 3 out of 4) indicates that most of the migrants surveyed do not remember or do not have precise information about their year of arrival. The exception in 2018, when 36.6% had a known duration of residence, may reflect a different sample or improved data collection. These results suggest that only a minority of migrants can provide precise information on their duration of residence, limiting the temporal analysis of migration. 
+The majority of matched respondents are permanent residents who have always lived in their current place of residence ("always here"): 76.2% in 2008, 75.8% in 2021, and 63.4% in 2018 — these are non-migrants by construction. Conversely, 23.8% to 36.6% of matched respondents report a known and measurable length of residence, meaning they moved to their current location at a specific time. The higher share of movers in 2018 (36.6%) may reflect differences in questionnaire design or data collection between the MICS and DHS instruments. These results imply that the migrant indicator is driven by a minority of movers, while most of the matched population has always lived in the surveyed locality. 
  
 
 ```{r}
@@ -929,7 +936,7 @@ dat_migrant %>%
   ungroup()
 ```
 
-Among migrants with a known length of residence, the median year of arrival naturally increases over time: 2002 in 2008, 2011 in 2018, and 2015 in 2021. This simply reflects the fact that migrants interviewed in more recent surveys arrived later. On average, migrants surveyed in 2008 arrived around 2000, those surveyed in 2018 around 2009, and those surveyed in 2021 around 2012. The majority of arrivals occured between 200 and 2015, with a few very long-term migrants dating back to 1968-1983. These results confirm thata reas near protected areas experienced significant migration beginning in the 2000s, with a continuous influx through 2021. 
+Among migrants with a known length of residence, the median year of arrival naturally increases over time: 2002 in 2008, 2011 in 2018, and 2015 in 2021. This simply reflects the fact that migrants interviewed in more recent surveys arrived later. On average, migrants surveyed in 2008 arrived around 2000, those surveyed in 2018 around 2009, and those surveyed in 2021 around 2012. The majority of arrivals occured between 2000 and 2015, with a few very long-term migrants dating back to 1968-1983. These results confirm thata reas near protected areas experienced significant migration beginning in the 2000s, with a continuous influx through 2021. 
 
 
 
@@ -953,7 +960,7 @@ dat_migrant %>% count(type_migration)
 
 ```
 
-Migration in areas near protected areas is dominated by rural-to-rural migration: 17.5% in 2008, 31.6% in 2018, and 16.9% in 2021. Urban-to-rural migration is a minority but still present: 5.89% in 2008, 5.08% in 2018, and 7.25% in 2021. These results indicate that the majority of migrants come from other rural areas (17-32%), while a small proportion come from urban areas (5-7%). The year 2018 stands out with a higher share of rural-to-rural migration (31.6%) and a lower proportion of non-migrants (63.4%), suggesting a different survey profile. Overall, these data show that protected areas primarily attract migrants from other rural areas, confirming intra-regional rural mobility rather than an urban exodus. 
+Migration in areas near protected areas is dominated by rural-to-rural migration: 18.2% in 2008, 27.9% in 2018, and 19.1% in 2021 of all matched respondents. Urban-to-rural migration is a minority but still present: 6.8% in 2008, 6.3% in 2018, and 7.6% in 2021. These results indicate that the majority of migrants come from other rural areas, while a small proportion come from urban areas. The year 2018 stands out with a higher share of rural-to-rural migration (27.9%) and a lower proportion of non-migrants (65.8%), suggesting a different survey profile. Note that the 1997 wave cannot contribute to this breakdown because the DHS-III questionnaire did not administer the question on the type of previous residence (v105 is missing for all movers). Overall, these data show that protected areas primarily attract migrants from other rural areas, confirming intra-regional rural mobility rather than an urban exodus. 
 
 
 
@@ -1023,7 +1030,7 @@ dat_migrant_svy |>
   summarise(n = n(), .by = c(DHSYEAR, GROUP))
 ```
 
-Recent migration rates are similar between the Control and Treatment groups: approximately 50% in 2008 (52.8% for Control vs 48.6% for Treatment), 40% in 2018 (40.4% for Control and 40.1% for Treatment), and 50% in 2021 (52.3% for Control vs 49.2% for Treatment). This similarity in rates between the groups suggests no visible difference in the impact of protected areas on recent migration, at least at this stage of the analysis. 
+Recent migration rates — the share of all matched respondents who settled in their current place of residence within the previous five years — are similar between the Control and Treatment groups: 12.8% for Control vs 12.0% for Treatment in 2008, 16.4% vs 14.6% in 2018, and 12.3% vs 13.4% in 2021. This similarity in rates between the groups suggests no visible difference in the impact of protected areas on recent migration, at least at this stage of the analysis. 
 
 
 ```{r}
@@ -1041,7 +1048,7 @@ dat_migrant |> group_by(DHSYEAR, sexe) |>
   summarise(pct_na_type_migration = mean(is.na(type_migration)), n = n())
 ```
 
-Rural-to-rural migration predominates, but with a notable variation in 2018: it accounts for 53.3% in the Control Group versus 72.9% in the treatment group. In 2008 and 2021, the differences are minimal (17-18% for rural-to-rural, 5-8% for urban-to-rural). The year 2018 stands out with a very different profile: 53.29% of non-migrants in the Control group versus 72.9% in the Treatment group, suggesting a different survey profile. 
+Non-migrants make up roughly two-thirds to three-quarters of the matched respondents in every year and group (weighted: 66.0% of the Control group vs 65.6% of the Treatment group in 2018). Among movers, rural-to-rural migration predominates: it accounts for 18.2% of all respondents in 2008, 27.9% in 2018, and 19.1% in 2021, while urban-to-rural migration remains a minority (6-8%). Note that the 1997 wave contributes no migration-type information: the DHS-III questionnaire did not administer the question on the type of previous residence (v105 is missing for all movers), so 1997 movers appear as missing in the type breakdown. 
 
 
 ```{r}
@@ -1088,7 +1095,7 @@ dat_migrant_svy |>
   datasummary_balance(~GROUP, data = _, output = "gt")
 ```
 
-The following balance table compares the sociodemographic characteristics between the treatment and control groups. In the control group, respondents are, on average, women aged 29, with a household head aged 40. Approximately 50.4% have a primary school education. The average length of residence in the area is 73 years. In the treatment group, respondents are, on average, mean aged 29, with a household head also aged 40. The educational distribution is similar to that of the control group. As for the population's length of residence, it averages 71.1%. 
+The following balance table compares the sociodemographic characteristics between the treatment and control groups. In the control group, respondents are, on average, women aged 29, with a household head aged 40; the educational distribution is similar in the treatment group. The duration-of-residence variable mixes true durations with the code 95 ("always lived here"), so its mean is not interpretable in years and should be read as a residence-status summary rather than a duration. 
 
 
 ```{r}
@@ -1185,7 +1192,7 @@ etable(
 )
 ```
 
-The results show that there is no statistically significant effect of the treatment on the probability of migration. The next figure presents the results of the 2x2 DID estimation comparing the treatment groups (households living within 10 km of protected area) and the control groups (household located more than 10 Km away) before (1997-2008) and after (2008-2021) the creation of the protected areas. The placebo test for the pre-intervention period (1997-2008) yields a small ans statistically insignificant coefficient (-0.0265), indicating that no differential trend was detected prior to the intervention. This confirms the parallel trends hypothesis. In contrast, for the intervention period (2008-2021), the estimated effect is positive but statistically insignificant (+5.23). Beyond the treatment effect, several factors are strongly associated with migration: women living in male-headed households are 14% less likely to migrate, while higher education increases the probability of migration by nearly 50%. Water stress in the previous year significantly increases the probability of migration. Although our models explain only 5 to 11% of the variation in female migration, these results highlight the importance of structural determinants (education, household composition), and environmental factors (climatic conditions) in migration decisions, independent of the intervention under study. 
+The results show that there is no statistically significant effect of the treatment on the probability of migration. The next figure presents the results of the 2x2 DID estimation comparing the treatment groups (households living within 10 km of protected area) and the control groups (household located more than 10 Km away) before (1997-2008) and after (2008-2021) the creation of the protected areas. The placebo test for the pre-intervention period (1997-2008) yields a negative and statistically insignificant coefficient (−0.144, SE 0.092), so no differential pre-trend is detected. For the intervention period (2008-2021), the estimated effect is small and statistically insignificant (+0.020, SE 0.041, i.e. about +2 percentage points). Beyond the treatment effect, several factors are strongly associated with migration: male respondents are about 14 percentage points less likely to have migrated than women (−0.140, SE 0.014), and respondents with completed higher education are about 43 percentage points more likely to have migrated than those with no education (+0.427, SE 0.089). These results highlight the importance of structural determinants (education, household composition) in migration decisions, independent of the intervention under study. 
 
 
 
@@ -1282,7 +1289,7 @@ etable(
 )
 ```
 
-Our DID analysis specifically for women reveals that there is no statistically significant effect of treatment on the probability of migration. The placebo test for the period 1997-2008 yields a small, non significant coefficient (60.0285) and an estimated positive effect for the period 2008-2021 (+0.0759). The results also show that higher education remains the major determinant, increasing the probability of migration by 75% in the placebo group and 50% in the treatment group, while water stress in the previous year and household structure (male-headed households) significantly reduce the probability of migration. However, when the analysis is restricted to women, the statistical power is also reduced. 
+Our DID analysis specifically for women reveals that there is no statistically significant effect of treatment on the probability of migration. The placebo test for the period 1997-2008 yields a negative, statistically insignificant coefficient (−0.141, SE 0.092), and the estimated effect for the period 2008-2021 is small and insignificant (+0.025, SE 0.048). Higher education remains the main determinant: relative to respondents with no education, completed higher education is associated with a +0.71 (SE 0.067) higher probability of having migrated in the placebo specification and +0.48 (SE 0.129) in the treatment specification, while male household headship is associated with a lower probability of migration (−0.159, SE 0.022, in the placebo specification). When the analysis is restricted to women, statistical power is further reduced. 
 
 
 ```{r}
@@ -1414,7 +1421,7 @@ modelsummary(list("did2s migration (static, pooled men + women, 4 vagues)" = did
 
 ```
 
-The static DID estimation suggests a positive, but statistically insignificant, association between treatment and the probability of migration (+3.5 percentage points, standard error of 2.2). Given the magnitude of the uncertainty, this estimates does not allow us to reject the null hypothesis of no effect, which justifies the use of a dynamic event study analysis. 
+The static DID estimation suggests a small, statistically insignificant association between treatment and the probability of migration (−0.035, SE 0.039, i.e. about −3.5 percentage points). Given the magnitude of the uncertainty, this estimate does not allow us to reject the null hypothesis of no effect, which justifies the use of a dynamic event study analysis. 
 
 
 
