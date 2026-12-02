@@ -1599,10 +1599,25 @@ ggplot(plot_did2s_5km, aes(k, estimate)) +
 
 # Test joint de pré-tendances (tous les leads k < 0)
 # On construit un motif regex pour k = -5..-1 présents dans le modèle
+# Helper : le test de Wald joint exige une covariance inversible pour les
+# binnnes retenues ; quand une interaction est vide ou non estimable
+# (p. ex. AP strictes au tampon de 5 km), le test n'est pas défini —
+# on le signale au lieu d'interrompre le rendu.
+wald_safe <- function(model, keep) {
+  tryCatch(
+    fixest::wald(model, keep = keep),
+    error = function(e) {
+      cat("Test de pré-tendances (Wald joint) non calculable : matrice de ",
+          "covariance singulière (interactions non estimables, cf. texte).\n")
+      invisible(NULL)
+    }
+  )
+}
 leads_present_5km <- plot_did2s_5km$k[plot_did2s_5km$k < 0]
 if(length(leads_present_5km) > 0){
   keep_regex <- paste0("^rel_year_binned::(", paste(leads_present_5km, collapse="|"), ")$")
-  print(fixest::wald(did2s_es_5km, keep = keep_regex))
+  w <- wald_safe(did2s_es_5km, keep = keep_regex)
+  if (!is.null(w)) print(w)
 }
 ```
 
@@ -1664,7 +1679,8 @@ ggplot(plot_did2s_5km_zscore, aes(k, estimate)) +
 leads_present_5km_zscore <- plot_did2s_5km_zscore$k[plot_did2s_5km_zscore$k < 0]
 if(length(leads_present_5km_zscore) > 0){
   keep_regex <- paste0("^rel_year_binned::(", paste(leads_present_5km_zscore, collapse="|"), ")$")
-  print(fixest::wald(did2s_es_5km_zscore, keep = keep_regex))
+  w <- wald_safe(did2s_es_5km_zscore, keep = keep_regex)
+  if (!is.null(w)) print(w)
 }
 
 ```
@@ -1901,7 +1917,8 @@ run_did2s_es <- function(data, yvar) {
   
   if(nrow(leads) > 0){
     keep_regex <- paste0("^rel_year_binned::(", paste(unique(leads$year), collapse="|"), "):")
-    print(wald(did2s_es_5km, keep = keep_regex))
+    w <- wald_safe(did2s_es_5km, keep = keep_regex)
+    if (!is.null(w)) print(w)
   }
   
   return(list(
@@ -1970,19 +1987,15 @@ tm_shape(contour_mada) +
   tm_borders(col = "black", lwd = 1) +
   
   tm_shape(wdpa_before_2008) +
-  tm_polygons(fill = "blue", 
-              col =  "black", 
-              fill_alpha = 0.5,
-              id = "ORIG_NAME", 
-              popup.vars = c("Année de création" = "STATUS_YR")) +
-  
+  tm_polygons(fill = "blue",
+              col =  "black",
+              fill_alpha = 0.5) +
+
   tm_shape(wdpa_from_2008) +
-  tm_polygons(fill = "darkgreen", 
-              col = "black", 
-              fill_alpha = 0.5,
-              id = "ORIG_NAME", 
-              popup.vars = c("Année de création" = "STATUS_YR")) + 
-  
+  tm_polygons(fill = "darkgreen",
+              col = "black",
+              fill_alpha = 0.5) +
+
 tm_shape(buffer_15km_from_2008) +
 tm_borders(col = "darkgreen", lwd = 2, lty = "dashed", fill.legend = tm_legend_hide()) +
   
@@ -3263,7 +3276,8 @@ ggplot(plot_did2s, aes(k, estimate)) +
 leads_present <- plot_did2s$k[plot_did2s$k < 0]
 if(length(leads_present) > 0){
   keep_regex <- paste0("^rel_year_binned::(", paste(leads_present, collapse="|"), ")$")
-  print(fixest::wald(did2s_es, keep = keep_regex))
+  w <- wald_safe(did2s_es, keep = keep_regex)
+  if (!is.null(w)) print(w)
 }
 ```
 
@@ -3387,7 +3401,8 @@ ggplot(plot_did2s, aes(k, estimate)) +
 leads_present <- plot_did2s$k[plot_did2s$k < 0]
 if(length(leads_present) > 0){
   keep_regex <- paste0("^rel_year_binned::(", paste(leads_present, collapse="|"), ")$")
-  print(fixest::wald(did2s_es, keep = keep_regex))
+  w <- wald_safe(did2s_es, keep = keep_regex)
+  if (!is.null(w)) print(w)
 }
 
 ```
@@ -3563,7 +3578,8 @@ run_did2s_es <- function(data, yvar) {
   
   if(nrow(leads) > 0){
     keep_regex <- paste0("^rel_year_binned::(", paste(unique(leads$year), collapse="|"), "):")
-    print(wald(did2s_es_15km, keep = keep_regex))
+    w <- wald_safe(did2s_es_15km, keep = keep_regex)
+    if (!is.null(w)) print(w)
   }
   
   return(list(
@@ -4383,7 +4399,9 @@ regions_mics <- read_sav("data/raw/mics/2018/SPSS datasets/hh.sav") |>
             province = harmonize_province(tolower(as.character(as_factor(HH7)))))
 
 regions_all <- bind_rows(regions_dhs, regions_mics) |>
-  select(DHSYEAR, hv001, hv002, province)
+  # dplyr:: explicite : library(Matching) charge MASS plus tard dans le
+  # search path, et MASS::select masque dplyr::select pour data.frame
+  dplyr::select(DHSYEAR, hv001, hv002, province)
 stopifnot(!any(is.na(regions_all$province)))
 
 # Distance de chaque grappe à la frontière de l'univers de traitement (AP
@@ -4442,7 +4460,7 @@ gps_dist <- gps_all |>
   mutate(dist_pa_km = units::drop_units(st_distance(gps_all, pa_union)[, 1]) / 1000) |>
   st_drop_geometry() |>
   filter(dist_pa_km <= 1600) |>  # exclut les grappes DHS délocalisées hors de Madagascar
-  select(DHSYEAR, DHSCLUST, dist_pa_km)
+  dplyr::select(DHSYEAR, DHSCLUST, dist_pa_km)
 
 # SPEI de l'année précédant l'enquête (t-1), même correspondance que le reste du chapitre
 pseudo_panel <- hr_consolidated |>
@@ -4512,7 +4530,7 @@ results_pp <- bind_rows(
     term == "spei_mean"               ~ "SPEI (t-1), moyenne",
     term == "drought_share"           ~ "Part en sécheresse (SPEI < 0)"
   )) |>
-  select(modele, term, estimate, std.error, conf.low, conf.high, statistic, p.value)
+  dplyr::select(modele, term, estimate, std.error, conf.low, conf.high, statistic, p.value)
 
 tbl_pp <- results_pp |>
   gt() |>
