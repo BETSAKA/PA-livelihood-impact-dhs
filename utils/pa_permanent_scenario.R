@@ -6,7 +6,7 @@
 # (08-sensitivity-checks.qmd, section « Sensibilité à la datation du
 # traitement »). Elle reproduit verbatim la chaîne de production
 # 04-variable-consolidation.qmd (jointure build_year) ->
-# 06-matching.qmd (appariement par cardinalité) ->
+# 06-matching.qmd (appariement génétique v2, utils/matching_v2.R) ->
 # 07-estimation_staggered.qmd (préparation dat/dat2 et spécifications
 # did2s échelonnées), en l'appliquant à l'export de classification
 # « permanent » de 01-treatment-assignation.qmd.
@@ -29,6 +29,11 @@
 # =====================================================================
 
 pa_perm_waves <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
+
+# Dépendance : implémentation génétique v2 partagée avec 06-matching.qmd
+if (!exists("run_matching_year_v2")) {
+  source("utils/matching_v2.R")
+}
 
 pa_perm_scenario_dir <- function() {
   "documentation/permanent_decree_estimation"
@@ -72,8 +77,8 @@ pa_perm_matching_variables <- c(
   "traveltime_2000_2000"
 )
 
-# Tolérance de profil figée du 06-matching.qmd (production)
-pa_perm_profile_tol <- 0.095
+# La règle d'équilibre (cible préenregistrée max |SMD| <= 0.10, caliper
+# élargi si nécessaire) est définie dans utils/matching_v2.R.
 
 # Contrôles du PAP (identiques à 07)
 pa_perm_controls_pap <- c(
@@ -292,9 +297,12 @@ pa_perm_build_year <- function(
 }
 
 # ------------------------------------------------- 06 : appariement ------
-# Règle figée du 06-matching.qmd : cardinalité ATT, tols = 0.095
-# (standardisé), solveur highs. Garde-fous : 100 % de rétention des
-# traités, toutes les AP traitées représentées, SMD externes <= 0.10.
+# Règle du 06-matching.qmd (production) : appariement génétique v2
+# (utils/matching_v2.R) — optimisation genoud des poids sur la cible
+# préenregistrée max |SMD| <= 0.10, puis assignation gloutonne 1:1 sans
+# remise sous caliper de distance, élargi (remède PAP) si nécessaire.
+# Garde-fous : 100 % de rétention des traités, toutes les AP traitées
+# représentées, SMD <= 0.10.
 pa_perm_run_matching_year <- function(year) {
   dat <- readRDS(file.path(
     pa_perm_data_dir(),
@@ -321,29 +329,26 @@ pa_perm_run_matching_year <- function(year) {
     all(dat_m$treated_now[dat_m$treatment == 1L] %in% c(0L, 1L)),
     !any(dat_m$WDPAID[dat_m$treatment == 1L] %in% prop_ids)
   )
-  X_match <- dat_m |>
-    sf::st_drop_geometry() |>
-    dplyr::select(dplyr::all_of(matching_variables)) |>
-    as.data.frame()
-  fml <- as.formula(paste(
-    "treatment ~",
-    paste(matching_variables, collapse = " + ")
-  ))
-  m_out <- MatchIt::matchit(
-    formula = fml,
-    data = dat_m,
-    method = "cardinality",
-    estimand = "ATT",
-    ratio = NA,
-    tols = pa_perm_profile_tol,
-    std.tols = TRUE,
-    solver = "highs",
-    time = 1800
+  # Chaîne v2 exécutée en isolation : les caches gen_weights / matching_result
+  # / data_matched sont écrits dans le cache local du scénario, jamais
+  # dans data/derived/.
+  run_matching_year_v2(
+    year,
+    dat,
+    matching_variables,
+    cache_dir = pa_perm_data_dir()
   )
-  matched <- MatchIt::match.data(m_out, data = sf::st_drop_geometry(dat_m)) |>
+  res <- readRDS(file.path(
+    pa_perm_data_dir(),
+    sprintf("matching_result_%d.rds", year)
+  ))
+  matched <- readRDS(file.path(
+    pa_perm_data_dir(),
+    sprintf("data_matched_%d.rds", year)
+  )) |>
+    sf::st_drop_geometry() |>
     dplyr::filter(weights > 0)
-  bt <- cobalt::bal.tab(m_out, estimand = "ATT", un = TRUE)
-  smd <- abs(bt$Balance$Diff.Adj)
+  smd <- abs(res$meta$smd_after)
   stopifnot(
     sum(matched$treatment == 1L) == n_treat,
     setequal(
@@ -358,10 +363,10 @@ pa_perm_run_matching_year <- function(year) {
   )
   tibble::tibble(
     wave = year,
-    n_filt = nrow(dat_m),
+    n_filt = res$meta$n_eligible,
     n_treat = n_treat,
     n_ctrl = n_ctrl,
-    n_matched = nrow(matched),
+    n_matched = res$meta$n_matched,
     n_treated_matched = sum(matched$treatment == 1L),
     n_control_matched = sum(matched$treatment == 0L),
     max_smd = round(max(smd), 4)
@@ -450,11 +455,10 @@ pa_perm_run_substitution <- function(force = FALSE) {
     match_perm,
     file.path(pa_perm_output_dir(), "matching_summary_permanent.csv")
   )
-  pkg_versions <- list(
-    R = paste(R.version$major, R.version$minor, sep = "."),
-    MatchIt = as.character(packageVersion("MatchIt")),
-    cobalt = as.character(packageVersion("cobalt")),
-    highs = as.character(packageVersion("highs"))
+  pkg_versions <- c(
+    list(R = paste(R.version$major, R.version$minor, sep = ".")),
+    matching_v2_versions(),
+    list(cobalt = as.character(packageVersion("cobalt")))
   )
   jsonlite::write_json(
     pkg_versions,
@@ -797,7 +801,12 @@ pa_perm_run_models <- function(
 # principal maintenus fixes (diagnostic de décomposition, PAS une
 # estimation causale de la permanence). Retourne les jeux dat2
 # (échantillon commun et sous-ensemble « même AP ») + comptes agrégés.
-pa_perm_common_sample_prep <- function(dat_main, dat_perm, dat2_main, dat2_perm) {
+pa_perm_common_sample_prep <- function(
+  dat_main,
+  dat_perm,
+  dat2_main,
+  dat2_perm
+) {
   key_main <- dat_main |>
     sf::st_drop_geometry() |>
     dplyr::transmute(
