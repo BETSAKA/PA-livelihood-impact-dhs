@@ -568,6 +568,61 @@ balance_long <- imap_dfr(bal_after, function(bt, year) {
     )
 })
 
+# Love plot: a compact, directly interpretable balance diagnostic. Absolute
+# standardized mean differences are shown because balance concerns distance
+# from zero; lines connect the same covariate before and after matching.
+var_labels <- c(
+  "treecover_area_2000" = "Forest cover (2000)",
+  "elevation_2000" = "Elevation",
+  "slope_2000" = "Slope",
+  "population_count_2000" = "Population density (2000)",
+  "traveltime_2000_2000" = "Travel time to a city (2000)"
+)
+
+balance_love_data <- balance_long %>%
+  transmute(
+    Year = factor(Year),
+    Variable = factor(dplyr::recode(Variable, !!!var_labels),
+                      levels = rev(unname(var_labels))),
+    Before = abs(SMD_before),
+    After = abs(SMD_after)
+  ) %>%
+  pivot_longer(c(Before, After), names_to = "Sample", values_to = "abs_smd") %>%
+  mutate(Sample = factor(Sample, levels = c("Before", "After")))
+
+matching_love_plot <- ggplot(
+  balance_love_data,
+  aes(x = abs_smd, y = Variable, colour = Sample, shape = Sample)
+) +
+  geom_line(aes(group = interaction(Year, Variable)), colour = "grey75",
+            linewidth = .45) +
+  geom_point(size = 2.2) +
+  geom_vline(xintercept = .1, linetype = "dashed", colour = "#B2182B") +
+  facet_wrap(~ Year, ncol = 4) +
+  scale_colour_manual(values = c(Before = "#999999", After = "#0072B2")) +
+  scale_shape_manual(values = c(Before = 1, After = 16)) +
+  labs(
+    x = "Absolute standardized mean difference",
+    y = NULL,
+    colour = NULL,
+    shape = NULL,
+    title = "Covariate balance before and after matching",
+    subtitle = "Values to the left of the dashed line meet the pre-specified |SMD| ≤ 0.10 target"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "top",
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold")
+  )
+
+dir.create("paper/figures", recursive = TRUE, showWarnings = FALSE)
+write_rds(matching_love_plot, "paper/figures/matching_love_plot.rds")
+ggsave("paper/figures/matching_love_plot.png", matching_love_plot,
+       width = 11, height = 6.5, dpi = 300, bg = "white")
+matching_love_plot
+
 # A inclure dans le manuscrit-----
 # 2008
 balance_long %>%

@@ -567,28 +567,49 @@ etable(did2s_es_2yr, headers = "did2s event-study (2-yr bins ±10)")
 
 saveRDS(did2s_es_2yr, "paper/tables/did2s_es_2yr.rds")
 
-# Tidy coefficients and plot
-plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_2yr::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_2yr::", "", term))) %>%
-  arrange(k)
+# Tidy coefficients and attach the support of each plotted event-time bin.
+# Point area represents the number of distinct treated survey clusters; the
+# confidence interval continues to show statistical precision. This prevents a
+# visually prominent coefficient based on a handful of sites from looking as
+# representative as a coefficient supported by much of the treated sample.
+event_support <- dat2 %>%
+  st_drop_geometry() %>%
+  filter(GROUP == "Treatment", !is.na(rel_year_2yr)) %>%
+  group_by(k = as.character(rel_year_2yr)) %>%
+  summarise(
+    n_households = n(),
+    n_clusters = n_distinct(cluster_uid),
+    n_pas = n_distinct(WDPAID),
+    .groups = "drop"
+  )
 
 plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
   filter(grepl("^rel_year_2yr2::", term)) %>%          # <- fix
   mutate(k = sub("^rel_year_2yr2::", "", term)) %>%    # keep as string (includes "never")
+  left_join(event_support, by = "k") %>%
   mutate(k = factor(k, levels = c("-5","-4","-3","-2","0","1","2","3","4","5","never"))) %>%
   arrange(k)
 
 h1_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point() +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
+  geom_hline(yintercept = 0, colour = "grey45", linewidth = .4) +
+  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .12,
+                colour = "#315A7D", linewidth = .55) +
+  geom_point(aes(size = n_clusters), shape = 21, fill = "#E69F00",
+             colour = "#315A7D", stroke = .45) +
+  geom_text(aes(y = conf.low, label = paste0("n=", n_households,
+                                             "; ", n_clusters, " sites")),
+            vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
+  scale_size_area(name = "Treated survey clusters", max_size = 7) +
   labs(
     x = "Year-to-treatment (binned by 2 and at ±10 years)",
     y = "Estimated effect on wealth centile",
-    title = "Impact on well-being: Event-study with 2-year bins"
+    title = "Impact on well-being: event study with 2-year bins",
+    subtitle = "Point area shows treated-site support; labels report treated households and survey clusters",
+    caption = "The omitted reference bin is −2 to −1 years. Error bars are 95% confidence intervals."
   ) + 
-  scale_x_discrete(labels = bin_label)
+  scale_x_discrete(labels = bin_label) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "top", panel.grid.minor = element_blank())
 
 write_rds(h1_event_study_plot, "paper/figures/h1_event_study_plot.rds")
 
@@ -783,28 +804,33 @@ etable(did2s_es_2yr, headers = "did2s event-study (2-yr bins ±10)")
 
 saveRDS(did2s_es_2yr, "paper/tables/did2s_es_2yr_zscore.rds")
 
-# Tidy coefficients and plot
-plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_2yr::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_2yr::", "", term))) %>%
-  arrange(k)
-
 plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
   filter(grepl("^rel_year_2yr2::", term)) %>%          # <- fix
   mutate(k = sub("^rel_year_2yr2::", "", term)) %>%    # keep as string (includes "never")
+  left_join(event_support, by = "k") %>%
   mutate(k = factor(k, levels = c("-5","-4","-3","-2","0","1","2","3","4","5","never"))) %>%
   arrange(k)
 
 h2_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point() +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
+  geom_hline(yintercept = 0, colour = "grey45", linewidth = .4) +
+  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .12,
+                colour = "#315A7D", linewidth = .55) +
+  geom_point(aes(size = n_clusters), shape = 21, fill = "#E69F00",
+             colour = "#315A7D", stroke = .45) +
+  geom_text(aes(y = conf.low, label = paste0("n=", n_households,
+                                             "; ", n_clusters, " sites")),
+            vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
+  scale_size_area(name = "Treated survey clusters", max_size = 7) +
   labs(
     x = "Year-to-treatment (binned by 2 and at ±10 years)",
     y = "Estimated effect on z-score of wealth centile",
-    title = "Impact on inequalities: Event-study with 2-year bins"
+    title = "Impact on inequalities: event study with 2-year bins",
+    subtitle = "Point area shows treated-site support; labels report treated households and survey clusters",
+    caption = "The omitted reference bin is −2 to −1 years. Error bars are 95% confidence intervals."
   ) + 
-  scale_x_discrete(labels = bin_label)
+  scale_x_discrete(labels = bin_label) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "top", panel.grid.minor = element_blank())
 
 write_rds(h2_event_study_plot, "paper/figures/h2_event_study_plot.rds")
 

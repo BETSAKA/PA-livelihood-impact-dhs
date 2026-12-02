@@ -1,0 +1,95 @@
+---
+title: "Conservation and development: socioeconomic impacts of terrestrial protected areas in Madagascar"
+author: [Iriana Razafimahenina, Florent Bédécarrats, Ingrid Dallmann, Holimalala Randriamanampisoa]
+date: "2 December 2026"
+format: docx
+bibliography: references.bib
+fig-cap-location: bottom
+---
+
+# Abstract
+
+Protected areas are the most widely used instrument for biodiversity conservation, but their effects on neighbouring populations remain uncertain. This paper examines the expansion of terrestrial protected areas in Madagascar between 2008 and 2021. We combine geolocated household surveys with environmental data, match households near newly protected areas to observationally similar households farther away, and estimate two-period and staggered difference-in-differences models. The principal estimates do not detect an average effect on household wealth or on the pre-specified relative-wealth outcome. Dynamic estimates are also imprecise. Long-horizon estimates concern a changing and sometimes small set of sites: the final bin is supported by 9 survey clusters and 269 treated household observations. The results therefore rule out neither small effects nor effects concentrated in particular places or groups. They indicate that no large, systematic average change is visible at the scale measured by these surveys.
+
+**Keywords:** protected areas; household wealth; matching; difference-in-differences; Madagascar
+
+# Introduction
+
+Protected areas can affect nearby households in opposite ways. Restrictions on farming, hunting, gathering, or access to land may reduce livelihoods. Compensation, employment, tourism, and ecosystem services may create benefits. The balance between these mechanisms is especially uncertain in Madagascar, where rural poverty and dependence on natural resources are high, while the means available for implementing conservation and compensation are limited.
+
+This paper asks three questions. Did protected-area creation reduce average household living standards? Did it change households' relative position in the wealth distribution? Do effects differ between strict and multiple-use protected areas? The contribution is less a claim that protected areas have no social consequences than an attempt to identify what national repeated cross-sections can show. These data can detect broad average changes, but are less suited to highly localized effects or changes in access to particular resources.
+
+# Hypotheses, data, and study population
+
+The pre-analysis plan anticipated a negative average effect on wealth (H1), an increase in socioeconomic inequality (H2), and more favourable and equitable effects where governance is more participatory (H3). The mechanisms remain plausible even when the average estimate is near zero: losses for some households can coexist with gains or successful adaptation for others.
+
+We use repeated household surveys from 1997, 2008, 2011, 2013, 2016, 2018, and 2021. The 2011--2016 rounds are Malaria Indicator Surveys; the 2018 round is a Multiple Indicator Cluster Survey. Their inclusion provides intermediate observations that were unavailable in the original three-wave design. Treated households are rural households in survey clusters within 10 km of a protected area entering treatment during the study period. Rural clusters near older protected areas and urban clusters are excluded. Alternative 5 km and 15 km definitions are sensitivity checks.
+
+The primary outcome is the household's percentile in the rural wealth distribution. The pre-specified secondary outcome is a household-level standardized wealth score. Because this measures relative position rather than inequality as an aggregate property, we interpret it cautiously. Cluster-level dispersion measures are explicitly exploratory complements.
+
+![Treatment and comparison geography used in the analysis.](../docs/01-treatment-assignation_files/figure-html/fig-pa-states-survey-years-map-1.png){#fig-treatment width=95%}
+
+# Empirical strategy
+
+## Matching
+
+Within each wave, treated households are matched one-to-one without replacement to comparison households using forest cover, slope, elevation, population density, and travel time to a city. The implemented genetic search minimizes the maximum absolute standardized mean difference. This is a transparent implementation change from the package call proposed in the plan: the literal package combination did not pass the optimized weights to the final match and applied the caliper differently from the registered description.
+
+Several raw differences are very large, particularly for population density, but all adjusted standardized differences are within the pre-specified 0.10 threshold. This does not establish balance on unobserved characteristics; it shows that matching achieved its stated target on the five observed covariates.
+
+![Covariate balance before and after matching. The dashed line is the pre-specified threshold.](../docs/05-matching_files/figure-html/unnamed-chunk-7-1.png){#fig-love width=100%}
+
+## Difference-in-differences
+
+The main two-period specification compares 2008 with 2021 and uses 1997--2008 as a placebo period. Standard errors are clustered by survey cluster and survey weights are combined with matching weights. Intermediate surveys are then used in a two-stage staggered-adoption estimator. Relative years are grouped into two-year bins because waves are irregularly spaced and many exact event years have little support.
+
+The staggered analysis was conditional in the plan: it was to be used if the three-wave design lacked power. Its use is justified by imprecision and is presented as an extension, not as the sole pre-specified estimator. Event-time figures show the observations and sites behind each estimate. Point area represents the number of treated survey clusters; confidence-interval width represents statistical precision.
+
+# Results
+
+## Household wealth
+
+The 1997--2008 placebo interaction and the 2008--2021 two-period estimate are not statistically distinguishable from zero. The static staggered estimate is positive but imprecise (approximately 4.5 wealth percentiles, standard error 4.23). These estimates do not support the pre-specified hypothesis of a systematic negative average effect, but neither are they evidence of equivalence or of no effect.
+
+Most dynamic confidence intervals are wide. Event-time bins also change the composition of contributing protected areas. The final bin contains 269 treated observations from 9 survey clusters, compared with 1,296 observations from 42 clusters in the 6--7-year bin. Long-horizon coefficients should be read as estimates for a selected subset, not as the trajectory of the full sample.
+
+![Dynamic estimates for household wealth. Point area shows treated clusters; labels show households and clusters.](../docs/07-estimation_staggered_files/figure-html/unnamed-chunk-4-1.png){#fig-event-wealth width=100%}
+
+## Relative wealth and dispersion
+
+The two-period and dynamic estimates do not detect an effect on the standardized household wealth outcome. We avoid calling this variable “within-cluster inequality” without qualification: a signed household z-score is an individual relative-position outcome. The exploratory cluster-level standard deviation and interquartile range are more direct dispersion measures, but they were not pre-specified and have fewer independent units.
+
+![Dynamic estimates for the standardized wealth outcome.](../docs/07-estimation_staggered_files/figure-html/unnamed-chunk-7-1.png){#fig-event-relative width=100%}
+
+## Heterogeneity, child health, and migration
+
+Splitting the sample between strict and multiple-use protected areas produces wide and unstable confidence intervals. IUCN category is, at best, an imperfect proxy for actual participation and implementation; it is not a direct test of participatory governance.
+
+Child anthropometry, under-five mortality, and migration are exploratory outcomes. Their years and samples differ from the wealth analysis. MIS mortality is under-recorded and excluded, while the 1997 recent-birth window is shorter than in later rounds. These analyses are useful for triangulation but should remain supplementary until their multiple-testing family and estimands are defined more fully.
+
+Migration is inferred from duration of residence, not directly observed as an annual flow. “Always lived here” is a substantive category, not missing arrival information and not evidence that a respondent is a migrant. We therefore use the estimand “moved to the current place versus always lived here” and avoid statements that half of migrants arrive each year or that permanent residents are migrants.
+
+# Deviations from the pre-analysis plan
+
+The principal deviations are mostly justified by implementation or data constraints:
+
+1. Intermediate MIS waves and the 2018 MICS were added. The plan anticipated MIS use conditionally; MICS was not specified.
+2. The genetic matching algorithm was implemented directly because the proposed package call did not reproduce the intended procedure. Covariates, one-to-one design, 0.25 starting caliper, and 0.10 balance target were retained.
+3. A Gardner two-stage estimator and two-year event bins were added after the two-period design proved imprecise. Binning changes cohort composition across horizons.
+4. Exact legal and operational dates replace a single common treatment year. This improves classification but makes alternative-date checks necessary.
+5. Child health, mortality, migration, and cluster-level dispersion are exploratory and require an explicit multiple-testing framework.
+6. IUCN strict versus multiple-use status does not measure the “good local community participation” stated in H3.
+
+# Discussion
+
+At the national scale, the analysis does not detect a large average effect of protected-area creation on household asset wealth. Positive and negative mechanisms may offset each other; impacts may be concentrated in particular places or households; or the surveys may be too sparse to detect modest changes. Matching addresses observed geographic selection but cannot remove selection on unobserved governance, enforcement, compensation, or local trajectories.
+
+Event time is not a panel following the same sites and households: each bin combines repeated cross-sections and a changing set of treatment cohorts. Showing site counts is therefore substantive, not cosmetic. The absence of a detected average wealth effect should also not be translated into a recommendation for unrestricted expansion. These outcomes do not directly measure access to land, forest products, cultural sites, conflict, or compensation.
+
+# Conclusion
+
+We find no robust evidence of a systematic average change in household wealth associated with protected-area creation over 2008--2021. Estimates are sufficiently imprecise that small, delayed, or locally heterogeneous effects remain plausible. The most defensible conclusion is limited: national repeated cross-sections do not reveal a large common effect, while the data are not strong enough to settle the distributional and site-specific questions that matter most for policy.
+
+# Acknowledgements and declarations
+
+The study was conducted within the BETSAKA project, co-funded by the Development Impact Lab of KfW, Agence Française de Développement, the French National Research Agency, and IRD. One author works in AFD's evaluation function. The analysis and interpretation remain the authors' responsibility.

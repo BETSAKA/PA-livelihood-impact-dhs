@@ -1491,11 +1491,75 @@ Done 2021 (0.0 min)</code></pre>
 <span id="cb61-11"><a href="#cb61-11" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb61-12"><a href="#cb61-12" aria-hidden="true" tabindex="-1"></a>})</span>
 <span id="cb61-13"><a href="#cb61-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb61-14"><a href="#cb61-14" aria-hidden="true" tabindex="-1"></a><span class="co"># A inclure dans le manuscrit-----</span></span>
-<span id="cb61-15"><a href="#cb61-15" aria-hidden="true" tabindex="-1"></a><span class="co"># 2008</span></span>
-<span id="cb61-16"><a href="#cb61-16" aria-hidden="true" tabindex="-1"></a>balance_long <span class="sc">%&gt;%</span></span>
-<span id="cb61-17"><a href="#cb61-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Year <span class="sc">==</span> <span class="dv">2008</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb61-18"><a href="#cb61-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb61-14"><a href="#cb61-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Love plot: a compact, directly interpretable balance diagnostic. Absolute</span></span>
+<span id="cb61-15"><a href="#cb61-15" aria-hidden="true" tabindex="-1"></a><span class="co"># standardized mean differences are shown because balance concerns distance</span></span>
+<span id="cb61-16"><a href="#cb61-16" aria-hidden="true" tabindex="-1"></a><span class="co"># from zero; lines connect the same covariate before and after matching.</span></span>
+<span id="cb61-17"><a href="#cb61-17" aria-hidden="true" tabindex="-1"></a>var_labels <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb61-18"><a href="#cb61-18" aria-hidden="true" tabindex="-1"></a>  <span class="st">"treecover_area_2000"</span> <span class="ot">=</span> <span class="st">"Forest cover (2000)"</span>,</span>
+<span id="cb61-19"><a href="#cb61-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">"elevation_2000"</span> <span class="ot">=</span> <span class="st">"Elevation"</span>,</span>
+<span id="cb61-20"><a href="#cb61-20" aria-hidden="true" tabindex="-1"></a>  <span class="st">"slope_2000"</span> <span class="ot">=</span> <span class="st">"Slope"</span>,</span>
+<span id="cb61-21"><a href="#cb61-21" aria-hidden="true" tabindex="-1"></a>  <span class="st">"population_count_2000"</span> <span class="ot">=</span> <span class="st">"Population density (2000)"</span>,</span>
+<span id="cb61-22"><a href="#cb61-22" aria-hidden="true" tabindex="-1"></a>  <span class="st">"traveltime_2000_2000"</span> <span class="ot">=</span> <span class="st">"Travel time to a city (2000)"</span></span>
+<span id="cb61-23"><a href="#cb61-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb61-24"><a href="#cb61-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb61-25"><a href="#cb61-25" aria-hidden="true" tabindex="-1"></a>balance_love_data <span class="ot">&lt;-</span> balance_long <span class="sc">%&gt;%</span></span>
+<span id="cb61-26"><a href="#cb61-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
+<span id="cb61-27"><a href="#cb61-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">Year =</span> <span class="fu">factor</span>(Year),</span>
+<span id="cb61-28"><a href="#cb61-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="fu">factor</span>(dplyr<span class="sc">::</span><span class="fu">recode</span>(Variable, <span class="sc">!!!</span>var_labels),</span>
+<span id="cb61-29"><a href="#cb61-29" aria-hidden="true" tabindex="-1"></a>                      <span class="at">levels =</span> <span class="fu">rev</span>(<span class="fu">unname</span>(var_labels))),</span>
+<span id="cb61-30"><a href="#cb61-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">Before =</span> <span class="fu">abs</span>(SMD_before),</span>
+<span id="cb61-31"><a href="#cb61-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">After =</span> <span class="fu">abs</span>(SMD_after)</span>
+<span id="cb61-32"><a href="#cb61-32" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb61-33"><a href="#cb61-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">c</span>(Before, After), <span class="at">names_to =</span> <span class="st">"Sample"</span>, <span class="at">values_to =</span> <span class="st">"abs_smd"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb61-34"><a href="#cb61-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Sample =</span> <span class="fu">factor</span>(Sample, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Before"</span>, <span class="st">"After"</span>)))</span>
+<span id="cb61-35"><a href="#cb61-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb61-36"><a href="#cb61-36" aria-hidden="true" tabindex="-1"></a>matching_love_plot <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(</span>
+<span id="cb61-37"><a href="#cb61-37" aria-hidden="true" tabindex="-1"></a>  balance_love_data,</span>
+<span id="cb61-38"><a href="#cb61-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">aes</span>(<span class="at">x =</span> abs_smd, <span class="at">y =</span> Variable, <span class="at">colour =</span> Sample, <span class="at">shape =</span> Sample)</span>
+<span id="cb61-39"><a href="#cb61-39" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb61-40"><a href="#cb61-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="fu">aes</span>(<span class="at">group =</span> <span class="fu">interaction</span>(Year, Variable)), <span class="at">colour =</span> <span class="st">"grey75"</span>,</span>
+<span id="cb61-41"><a href="#cb61-41" aria-hidden="true" tabindex="-1"></a>            <span class="at">linewidth =</span> .<span class="dv">45</span>) <span class="sc">+</span></span>
+<span id="cb61-42"><a href="#cb61-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="fl">2.2</span>) <span class="sc">+</span></span>
+<span id="cb61-43"><a href="#cb61-43" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">xintercept =</span> .<span class="dv">1</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">colour =</span> <span class="st">"#B2182B"</span>) <span class="sc">+</span></span>
+<span id="cb61-44"><a href="#cb61-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> Year, <span class="at">ncol =</span> <span class="dv">4</span>) <span class="sc">+</span></span>
+<span id="cb61-45"><a href="#cb61-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">Before =</span> <span class="st">"#999999"</span>, <span class="at">After =</span> <span class="st">"#0072B2"</span>)) <span class="sc">+</span></span>
+<span id="cb61-46"><a href="#cb61-46" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_shape_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">Before =</span> <span class="dv">1</span>, <span class="at">After =</span> <span class="dv">16</span>)) <span class="sc">+</span></span>
+<span id="cb61-47"><a href="#cb61-47" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb61-48"><a href="#cb61-48" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Absolute standardized mean difference"</span>,</span>
+<span id="cb61-49"><a href="#cb61-49" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="cn">NULL</span>,</span>
+<span id="cb61-50"><a href="#cb61-50" aria-hidden="true" tabindex="-1"></a>    <span class="at">colour =</span> <span class="cn">NULL</span>,</span>
+<span id="cb61-51"><a href="#cb61-51" aria-hidden="true" tabindex="-1"></a>    <span class="at">shape =</span> <span class="cn">NULL</span>,</span>
+<span id="cb61-52"><a href="#cb61-52" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Covariate balance before and after matching"</span>,</span>
+<span id="cb61-53"><a href="#cb61-53" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Values to the left of the dashed line meet the pre-specified |SMD| ≤ 0.10 target"</span></span>
+<span id="cb61-54"><a href="#cb61-54" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb61-55"><a href="#cb61-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">11</span>) <span class="sc">+</span></span>
+<span id="cb61-56"><a href="#cb61-56" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(</span>
+<span id="cb61-57"><a href="#cb61-57" aria-hidden="true" tabindex="-1"></a>    <span class="at">legend.position =</span> <span class="st">"top"</span>,</span>
+<span id="cb61-58"><a href="#cb61-58" aria-hidden="true" tabindex="-1"></a>    <span class="at">panel.grid.major.y =</span> <span class="fu">element_blank</span>(),</span>
+<span id="cb61-59"><a href="#cb61-59" aria-hidden="true" tabindex="-1"></a>    <span class="at">panel.grid.minor =</span> <span class="fu">element_blank</span>(),</span>
+<span id="cb61-60"><a href="#cb61-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">strip.text =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>)</span>
+<span id="cb61-61"><a href="#cb61-61" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb61-62"><a href="#cb61-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb61-63"><a href="#cb61-63" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"paper/figures"</span>, <span class="at">recursive =</span> <span class="cn">TRUE</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb61-64"><a href="#cb61-64" aria-hidden="true" tabindex="-1"></a><span class="fu">write_rds</span>(matching_love_plot, <span class="st">"paper/figures/matching_love_plot.rds"</span>)</span>
+<span id="cb61-65"><a href="#cb61-65" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"paper/figures/matching_love_plot.png"</span>, matching_love_plot,</span>
+<span id="cb61-66"><a href="#cb61-66" aria-hidden="true" tabindex="-1"></a>       <span class="at">width =</span> <span class="dv">11</span>, <span class="at">height =</span> <span class="fl">6.5</span>, <span class="at">dpi =</span> <span class="dv">300</span>, <span class="at">bg =</span> <span class="st">"white"</span>)</span>
+<span id="cb61-67"><a href="#cb61-67" aria-hidden="true" tabindex="-1"></a>matching_love_plot</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="05-matching_files/figure-html/unnamed-chunk-7-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="co"># A inclure dans le manuscrit-----</span></span>
+<span id="cb62-2"><a href="#cb62-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 2008</span></span>
+<span id="cb62-3"><a href="#cb62-3" aria-hidden="true" tabindex="-1"></a>balance_long <span class="sc">%&gt;%</span></span>
+<span id="cb62-4"><a href="#cb62-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Year <span class="sc">==</span> <span class="dv">2008</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb62-5"><a href="#cb62-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>  Year              Variable  SMD_before   SMD_after
@@ -1507,8 +1571,8 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Pour les annexes</span></span>
-<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(balance_long)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Pour les annexes</span></span>
+<span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(balance_long)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>   Year              Variable  SMD_before   SMD_after
@@ -1550,60 +1614,60 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb65"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Pour tous les années confondues</span></span>
-<span id="cb65-2"><a href="#cb65-2" aria-hidden="true" tabindex="-1"></a>make_balance_table <span class="ot">&lt;-</span> <span class="cf">function</span>(data, year, <span class="at">csv_path =</span> <span class="cn">NULL</span>, <span class="at">folder =</span> <span class="st">"data/derived"</span>) {</span>
-<span id="cb65-3"><a href="#cb65-3" aria-hidden="true" tabindex="-1"></a>  df_year <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Year <span class="sc">==</span> year)</span>
-<span id="cb65-4"><a href="#cb65-4" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb65-5"><a href="#cb65-5" aria-hidden="true" tabindex="-1"></a>  tab <span class="ot">&lt;-</span> df_year <span class="sc">%&gt;%</span></span>
-<span id="cb65-6"><a href="#cb65-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">gt</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb65-7"><a href="#cb65-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tab_header</span>(</span>
-<span id="cb65-8"><a href="#cb65-8" aria-hidden="true" tabindex="-1"></a>      <span class="at">title =</span> <span class="st">"Covariates balance after matching"</span>,</span>
-<span id="cb65-9"><a href="#cb65-9" aria-hidden="true" tabindex="-1"></a>      <span class="at">subtitle =</span> <span class="fu">paste</span>(<span class="st">"Year"</span>, year)</span>
-<span id="cb65-10"><a href="#cb65-10" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span></span>
-<span id="cb65-11"><a href="#cb65-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cols_label</span>(</span>
-<span id="cb65-12"><a href="#cb65-12" aria-hidden="true" tabindex="-1"></a>      <span class="at">Year =</span> <span class="st">"Year"</span>,</span>
-<span id="cb65-13"><a href="#cb65-13" aria-hidden="true" tabindex="-1"></a>      <span class="at">Variable =</span> <span class="st">"Variable"</span>,</span>
-<span id="cb65-14"><a href="#cb65-14" aria-hidden="true" tabindex="-1"></a>      <span class="at">SMD_before =</span> <span class="st">"SMD before"</span>,</span>
-<span id="cb65-15"><a href="#cb65-15" aria-hidden="true" tabindex="-1"></a>      <span class="at">SMD_after  =</span> <span class="st">"SMD after"</span></span>
-<span id="cb65-16"><a href="#cb65-16" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span></span>
-<span id="cb65-17"><a href="#cb65-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fmt_number</span>(</span>
-<span id="cb65-18"><a href="#cb65-18" aria-hidden="true" tabindex="-1"></a>      <span class="at">columns =</span> <span class="fu">c</span>(SMD_before, SMD_after),</span>
-<span id="cb65-19"><a href="#cb65-19" aria-hidden="true" tabindex="-1"></a>      <span class="at">decimals =</span> <span class="dv">3</span></span>
-<span id="cb65-20"><a href="#cb65-20" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb65-21"><a href="#cb65-21" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb65-22"><a href="#cb65-22" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(csv_path)) {</span>
-<span id="cb65-23"><a href="#cb65-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">write.csv</span>(df_year, csv_path, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb65-24"><a href="#cb65-24" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb65-25"><a href="#cb65-25" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb65-26"><a href="#cb65-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">return</span>(tab)</span>
-<span id="cb65-27"><a href="#cb65-27" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb65-28"><a href="#cb65-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb65-29"><a href="#cb65-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Générer les tableaux pour 1997, 2008 et 2021</span></span>
-<span id="cb65-30"><a href="#cb65-30" aria-hidden="true" tabindex="-1"></a>tab_1997 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">1997</span>, <span class="st">"balance_long_1997.csv"</span>)</span>
-<span id="cb65-31"><a href="#cb65-31" aria-hidden="true" tabindex="-1"></a>tab_2008 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2008</span>, <span class="st">"balance_long_2008.csv"</span>)</span>
-<span id="cb65-32"><a href="#cb65-32" aria-hidden="true" tabindex="-1"></a>tab_2021 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2021</span>, <span class="st">"balance_long_2021.csv"</span>)</span>
-<span id="cb65-33"><a href="#cb65-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb65-34"><a href="#cb65-34" aria-hidden="true" tabindex="-1"></a><span class="co"># Afficher les tableaux</span></span>
-<span id="cb65-35"><a href="#cb65-35" aria-hidden="true" tabindex="-1"></a>tab_1997</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Pour tous les années confondues</span></span>
+<span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a>make_balance_table <span class="ot">&lt;-</span> <span class="cf">function</span>(data, year, <span class="at">csv_path =</span> <span class="cn">NULL</span>, <span class="at">folder =</span> <span class="st">"data/derived"</span>) {</span>
+<span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a>  df_year <span class="ot">&lt;-</span> data <span class="sc">%&gt;%</span> <span class="fu">filter</span>(Year <span class="sc">==</span> year)</span>
+<span id="cb66-4"><a href="#cb66-4" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb66-5"><a href="#cb66-5" aria-hidden="true" tabindex="-1"></a>  tab <span class="ot">&lt;-</span> df_year <span class="sc">%&gt;%</span></span>
+<span id="cb66-6"><a href="#cb66-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">gt</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb66-7"><a href="#cb66-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tab_header</span>(</span>
+<span id="cb66-8"><a href="#cb66-8" aria-hidden="true" tabindex="-1"></a>      <span class="at">title =</span> <span class="st">"Covariates balance after matching"</span>,</span>
+<span id="cb66-9"><a href="#cb66-9" aria-hidden="true" tabindex="-1"></a>      <span class="at">subtitle =</span> <span class="fu">paste</span>(<span class="st">"Year"</span>, year)</span>
+<span id="cb66-10"><a href="#cb66-10" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span></span>
+<span id="cb66-11"><a href="#cb66-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cols_label</span>(</span>
+<span id="cb66-12"><a href="#cb66-12" aria-hidden="true" tabindex="-1"></a>      <span class="at">Year =</span> <span class="st">"Year"</span>,</span>
+<span id="cb66-13"><a href="#cb66-13" aria-hidden="true" tabindex="-1"></a>      <span class="at">Variable =</span> <span class="st">"Variable"</span>,</span>
+<span id="cb66-14"><a href="#cb66-14" aria-hidden="true" tabindex="-1"></a>      <span class="at">SMD_before =</span> <span class="st">"SMD before"</span>,</span>
+<span id="cb66-15"><a href="#cb66-15" aria-hidden="true" tabindex="-1"></a>      <span class="at">SMD_after  =</span> <span class="st">"SMD after"</span></span>
+<span id="cb66-16"><a href="#cb66-16" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">%&gt;%</span></span>
+<span id="cb66-17"><a href="#cb66-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fmt_number</span>(</span>
+<span id="cb66-18"><a href="#cb66-18" aria-hidden="true" tabindex="-1"></a>      <span class="at">columns =</span> <span class="fu">c</span>(SMD_before, SMD_after),</span>
+<span id="cb66-19"><a href="#cb66-19" aria-hidden="true" tabindex="-1"></a>      <span class="at">decimals =</span> <span class="dv">3</span></span>
+<span id="cb66-20"><a href="#cb66-20" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb66-21"><a href="#cb66-21" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb66-22"><a href="#cb66-22" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(csv_path)) {</span>
+<span id="cb66-23"><a href="#cb66-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">write.csv</span>(df_year, csv_path, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb66-24"><a href="#cb66-24" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb66-25"><a href="#cb66-25" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb66-26"><a href="#cb66-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">return</span>(tab)</span>
+<span id="cb66-27"><a href="#cb66-27" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb66-28"><a href="#cb66-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb66-29"><a href="#cb66-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Générer les tableaux pour 1997, 2008 et 2021</span></span>
+<span id="cb66-30"><a href="#cb66-30" aria-hidden="true" tabindex="-1"></a>tab_1997 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">1997</span>, <span class="st">"balance_long_1997.csv"</span>)</span>
+<span id="cb66-31"><a href="#cb66-31" aria-hidden="true" tabindex="-1"></a>tab_2008 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2008</span>, <span class="st">"balance_long_2008.csv"</span>)</span>
+<span id="cb66-32"><a href="#cb66-32" aria-hidden="true" tabindex="-1"></a>tab_2021 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2021</span>, <span class="st">"balance_long_2021.csv"</span>)</span>
+<span id="cb66-33"><a href="#cb66-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb66-34"><a href="#cb66-34" aria-hidden="true" tabindex="-1"></a><span class="co"># Afficher les tableaux</span></span>
+<span id="cb66-35"><a href="#cb66-35" aria-hidden="true" tabindex="-1"></a>tab_1997</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="bhgcrigkuv" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#bhgcrigkuv table {
+<div id="umpwaitcda" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#umpwaitcda table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#bhgcrigkuv thead, #bhgcrigkuv tbody, #bhgcrigkuv tfoot, #bhgcrigkuv tr, #bhgcrigkuv td, #bhgcrigkuv th {
+#umpwaitcda thead, #umpwaitcda tbody, #umpwaitcda tfoot, #umpwaitcda tr, #umpwaitcda td, #umpwaitcda th {
   border-style: none;
 }
 
-#bhgcrigkuv p {
+#umpwaitcda p {
   margin: 0;
   padding: 0;
 }
 
-#bhgcrigkuv .gt_table {
+#umpwaitcda .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -1629,12 +1693,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_caption {
+#umpwaitcda .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#bhgcrigkuv .gt_title {
+#umpwaitcda .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -1646,7 +1710,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#bhgcrigkuv .gt_subtitle {
+#umpwaitcda .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -1658,7 +1722,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#bhgcrigkuv .gt_heading {
+#umpwaitcda .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -1670,13 +1734,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_bottom_border {
+#umpwaitcda .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_col_headings {
+#umpwaitcda .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1691,7 +1755,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_col_heading {
+#umpwaitcda .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1711,7 +1775,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#bhgcrigkuv .gt_column_spanner_outer {
+#umpwaitcda .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1723,15 +1787,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#bhgcrigkuv .gt_column_spanner_outer:first-child {
+#umpwaitcda .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#bhgcrigkuv .gt_column_spanner_outer:last-child {
+#umpwaitcda .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#bhgcrigkuv .gt_column_spanner {
+#umpwaitcda .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -1743,11 +1807,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#bhgcrigkuv .gt_spanner_row {
+#umpwaitcda .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#bhgcrigkuv .gt_group_heading {
+#umpwaitcda .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1773,7 +1837,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#bhgcrigkuv .gt_empty_group_heading {
+#umpwaitcda .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -1788,15 +1852,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#bhgcrigkuv .gt_from_md > :first-child {
+#umpwaitcda .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#bhgcrigkuv .gt_from_md > :last-child {
+#umpwaitcda .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#bhgcrigkuv .gt_row {
+#umpwaitcda .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1815,7 +1879,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#bhgcrigkuv .gt_stub {
+#umpwaitcda .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1828,7 +1892,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#bhgcrigkuv .gt_stub_row_group {
+#umpwaitcda .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1842,15 +1906,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#bhgcrigkuv .gt_row_group_first td {
+#umpwaitcda .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#bhgcrigkuv .gt_row_group_first th {
+#umpwaitcda .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#bhgcrigkuv .gt_summary_row {
+#umpwaitcda .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1860,16 +1924,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#bhgcrigkuv .gt_first_summary_row {
+#umpwaitcda .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_first_summary_row.thick {
+#umpwaitcda .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#bhgcrigkuv .gt_last_summary_row {
+#umpwaitcda .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1879,7 +1943,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_grand_summary_row {
+#umpwaitcda .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1889,7 +1953,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#bhgcrigkuv .gt_first_grand_summary_row {
+#umpwaitcda .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1899,7 +1963,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_last_grand_summary_row_top {
+#umpwaitcda .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1909,11 +1973,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_striped {
+#umpwaitcda .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#bhgcrigkuv .gt_table_body {
+#umpwaitcda .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1922,7 +1986,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_footnotes {
+#umpwaitcda .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1936,7 +2000,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_footnote {
+#umpwaitcda .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -1945,7 +2009,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#bhgcrigkuv .gt_sourcenotes {
+#umpwaitcda .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1959,7 +2023,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#bhgcrigkuv .gt_sourcenote {
+#umpwaitcda .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -1967,72 +2031,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#bhgcrigkuv .gt_left {
+#umpwaitcda .gt_left {
   text-align: left;
 }
 
-#bhgcrigkuv .gt_center {
+#umpwaitcda .gt_center {
   text-align: center;
 }
 
-#bhgcrigkuv .gt_right {
+#umpwaitcda .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#bhgcrigkuv .gt_font_normal {
+#umpwaitcda .gt_font_normal {
   font-weight: normal;
 }
 
-#bhgcrigkuv .gt_font_bold {
+#umpwaitcda .gt_font_bold {
   font-weight: bold;
 }
 
-#bhgcrigkuv .gt_font_italic {
+#umpwaitcda .gt_font_italic {
   font-style: italic;
 }
 
-#bhgcrigkuv .gt_super {
+#umpwaitcda .gt_super {
   font-size: 65%;
 }
 
-#bhgcrigkuv .gt_footnote_marks {
+#umpwaitcda .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#bhgcrigkuv .gt_asterisk {
+#umpwaitcda .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#bhgcrigkuv .gt_indent_1 {
+#umpwaitcda .gt_indent_1 {
   text-indent: 5px;
 }
 
-#bhgcrigkuv .gt_indent_2 {
+#umpwaitcda .gt_indent_2 {
   text-indent: 10px;
 }
 
-#bhgcrigkuv .gt_indent_3 {
+#umpwaitcda .gt_indent_3 {
   text-indent: 15px;
 }
 
-#bhgcrigkuv .gt_indent_4 {
+#umpwaitcda .gt_indent_4 {
   text-indent: 20px;
 }
 
-#bhgcrigkuv .gt_indent_5 {
+#umpwaitcda .gt_indent_5 {
   text-indent: 25px;
 }
 
-#bhgcrigkuv .katex-display {
+#umpwaitcda .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#bhgcrigkuv div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#umpwaitcda div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2090,26 +2154,26 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a>tab_2008</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>tab_2008</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="rfewprxvib" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#rfewprxvib table {
+<div id="tdwcfwzwsx" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#tdwcfwzwsx table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#rfewprxvib thead, #rfewprxvib tbody, #rfewprxvib tfoot, #rfewprxvib tr, #rfewprxvib td, #rfewprxvib th {
+#tdwcfwzwsx thead, #tdwcfwzwsx tbody, #tdwcfwzwsx tfoot, #tdwcfwzwsx tr, #tdwcfwzwsx td, #tdwcfwzwsx th {
   border-style: none;
 }
 
-#rfewprxvib p {
+#tdwcfwzwsx p {
   margin: 0;
   padding: 0;
 }
 
-#rfewprxvib .gt_table {
+#tdwcfwzwsx .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2135,12 +2199,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_caption {
+#tdwcfwzwsx .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#rfewprxvib .gt_title {
+#tdwcfwzwsx .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2152,7 +2216,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#rfewprxvib .gt_subtitle {
+#tdwcfwzwsx .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2164,7 +2228,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#rfewprxvib .gt_heading {
+#tdwcfwzwsx .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2176,13 +2240,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_bottom_border {
+#tdwcfwzwsx .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_col_headings {
+#tdwcfwzwsx .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2197,7 +2261,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_col_heading {
+#tdwcfwzwsx .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2217,7 +2281,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#rfewprxvib .gt_column_spanner_outer {
+#tdwcfwzwsx .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2229,15 +2293,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#rfewprxvib .gt_column_spanner_outer:first-child {
+#tdwcfwzwsx .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#rfewprxvib .gt_column_spanner_outer:last-child {
+#tdwcfwzwsx .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#rfewprxvib .gt_column_spanner {
+#tdwcfwzwsx .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2249,11 +2313,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#rfewprxvib .gt_spanner_row {
+#tdwcfwzwsx .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#rfewprxvib .gt_group_heading {
+#tdwcfwzwsx .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2279,7 +2343,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#rfewprxvib .gt_empty_group_heading {
+#tdwcfwzwsx .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2294,15 +2358,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#rfewprxvib .gt_from_md > :first-child {
+#tdwcfwzwsx .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#rfewprxvib .gt_from_md > :last-child {
+#tdwcfwzwsx .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#rfewprxvib .gt_row {
+#tdwcfwzwsx .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2321,7 +2385,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#rfewprxvib .gt_stub {
+#tdwcfwzwsx .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2334,7 +2398,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#rfewprxvib .gt_stub_row_group {
+#tdwcfwzwsx .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2348,15 +2412,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#rfewprxvib .gt_row_group_first td {
+#tdwcfwzwsx .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#rfewprxvib .gt_row_group_first th {
+#tdwcfwzwsx .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#rfewprxvib .gt_summary_row {
+#tdwcfwzwsx .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2366,16 +2430,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#rfewprxvib .gt_first_summary_row {
+#tdwcfwzwsx .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_first_summary_row.thick {
+#tdwcfwzwsx .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#rfewprxvib .gt_last_summary_row {
+#tdwcfwzwsx .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2385,7 +2449,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_grand_summary_row {
+#tdwcfwzwsx .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2395,7 +2459,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#rfewprxvib .gt_first_grand_summary_row {
+#tdwcfwzwsx .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2405,7 +2469,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_last_grand_summary_row_top {
+#tdwcfwzwsx .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2415,11 +2479,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_striped {
+#tdwcfwzwsx .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#rfewprxvib .gt_table_body {
+#tdwcfwzwsx .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2428,7 +2492,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_footnotes {
+#tdwcfwzwsx .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2442,7 +2506,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_footnote {
+#tdwcfwzwsx .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2451,7 +2515,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#rfewprxvib .gt_sourcenotes {
+#tdwcfwzwsx .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2465,7 +2529,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#rfewprxvib .gt_sourcenote {
+#tdwcfwzwsx .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2473,72 +2537,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#rfewprxvib .gt_left {
+#tdwcfwzwsx .gt_left {
   text-align: left;
 }
 
-#rfewprxvib .gt_center {
+#tdwcfwzwsx .gt_center {
   text-align: center;
 }
 
-#rfewprxvib .gt_right {
+#tdwcfwzwsx .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#rfewprxvib .gt_font_normal {
+#tdwcfwzwsx .gt_font_normal {
   font-weight: normal;
 }
 
-#rfewprxvib .gt_font_bold {
+#tdwcfwzwsx .gt_font_bold {
   font-weight: bold;
 }
 
-#rfewprxvib .gt_font_italic {
+#tdwcfwzwsx .gt_font_italic {
   font-style: italic;
 }
 
-#rfewprxvib .gt_super {
+#tdwcfwzwsx .gt_super {
   font-size: 65%;
 }
 
-#rfewprxvib .gt_footnote_marks {
+#tdwcfwzwsx .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#rfewprxvib .gt_asterisk {
+#tdwcfwzwsx .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#rfewprxvib .gt_indent_1 {
+#tdwcfwzwsx .gt_indent_1 {
   text-indent: 5px;
 }
 
-#rfewprxvib .gt_indent_2 {
+#tdwcfwzwsx .gt_indent_2 {
   text-indent: 10px;
 }
 
-#rfewprxvib .gt_indent_3 {
+#tdwcfwzwsx .gt_indent_3 {
   text-indent: 15px;
 }
 
-#rfewprxvib .gt_indent_4 {
+#tdwcfwzwsx .gt_indent_4 {
   text-indent: 20px;
 }
 
-#rfewprxvib .gt_indent_5 {
+#tdwcfwzwsx .gt_indent_5 {
   text-indent: 25px;
 }
 
-#rfewprxvib .katex-display {
+#tdwcfwzwsx .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#rfewprxvib div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#tdwcfwzwsx div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2596,26 +2660,26 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>tab_2021</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a>tab_2021</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="famkqoygus" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#famkqoygus table {
+<div id="hvhvmdsmws" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#hvhvmdsmws table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#famkqoygus thead, #famkqoygus tbody, #famkqoygus tfoot, #famkqoygus tr, #famkqoygus td, #famkqoygus th {
+#hvhvmdsmws thead, #hvhvmdsmws tbody, #hvhvmdsmws tfoot, #hvhvmdsmws tr, #hvhvmdsmws td, #hvhvmdsmws th {
   border-style: none;
 }
 
-#famkqoygus p {
+#hvhvmdsmws p {
   margin: 0;
   padding: 0;
 }
 
-#famkqoygus .gt_table {
+#hvhvmdsmws .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2641,12 +2705,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#famkqoygus .gt_caption {
+#hvhvmdsmws .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#famkqoygus .gt_title {
+#hvhvmdsmws .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2658,7 +2722,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#famkqoygus .gt_subtitle {
+#hvhvmdsmws .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2670,7 +2734,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#famkqoygus .gt_heading {
+#hvhvmdsmws .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2682,13 +2746,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#famkqoygus .gt_bottom_border {
+#hvhvmdsmws .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#famkqoygus .gt_col_headings {
+#hvhvmdsmws .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2703,7 +2767,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#famkqoygus .gt_col_heading {
+#hvhvmdsmws .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2723,7 +2787,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#famkqoygus .gt_column_spanner_outer {
+#hvhvmdsmws .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2735,15 +2799,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#famkqoygus .gt_column_spanner_outer:first-child {
+#hvhvmdsmws .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#famkqoygus .gt_column_spanner_outer:last-child {
+#hvhvmdsmws .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#famkqoygus .gt_column_spanner {
+#hvhvmdsmws .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2755,11 +2819,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#famkqoygus .gt_spanner_row {
+#hvhvmdsmws .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#famkqoygus .gt_group_heading {
+#hvhvmdsmws .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2785,7 +2849,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#famkqoygus .gt_empty_group_heading {
+#hvhvmdsmws .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2800,15 +2864,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#famkqoygus .gt_from_md > :first-child {
+#hvhvmdsmws .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#famkqoygus .gt_from_md > :last-child {
+#hvhvmdsmws .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#famkqoygus .gt_row {
+#hvhvmdsmws .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2827,7 +2891,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#famkqoygus .gt_stub {
+#hvhvmdsmws .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2840,7 +2904,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#famkqoygus .gt_stub_row_group {
+#hvhvmdsmws .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2854,15 +2918,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#famkqoygus .gt_row_group_first td {
+#hvhvmdsmws .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#famkqoygus .gt_row_group_first th {
+#hvhvmdsmws .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#famkqoygus .gt_summary_row {
+#hvhvmdsmws .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2872,16 +2936,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#famkqoygus .gt_first_summary_row {
+#hvhvmdsmws .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#famkqoygus .gt_first_summary_row.thick {
+#hvhvmdsmws .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#famkqoygus .gt_last_summary_row {
+#hvhvmdsmws .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2891,7 +2955,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#famkqoygus .gt_grand_summary_row {
+#hvhvmdsmws .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2901,7 +2965,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#famkqoygus .gt_first_grand_summary_row {
+#hvhvmdsmws .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2911,7 +2975,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#famkqoygus .gt_last_grand_summary_row_top {
+#hvhvmdsmws .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2921,11 +2985,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#famkqoygus .gt_striped {
+#hvhvmdsmws .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#famkqoygus .gt_table_body {
+#hvhvmdsmws .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2934,7 +2998,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#famkqoygus .gt_footnotes {
+#hvhvmdsmws .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2948,7 +3012,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#famkqoygus .gt_footnote {
+#hvhvmdsmws .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2957,7 +3021,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#famkqoygus .gt_sourcenotes {
+#hvhvmdsmws .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2971,7 +3035,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#famkqoygus .gt_sourcenote {
+#hvhvmdsmws .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2979,72 +3043,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#famkqoygus .gt_left {
+#hvhvmdsmws .gt_left {
   text-align: left;
 }
 
-#famkqoygus .gt_center {
+#hvhvmdsmws .gt_center {
   text-align: center;
 }
 
-#famkqoygus .gt_right {
+#hvhvmdsmws .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#famkqoygus .gt_font_normal {
+#hvhvmdsmws .gt_font_normal {
   font-weight: normal;
 }
 
-#famkqoygus .gt_font_bold {
+#hvhvmdsmws .gt_font_bold {
   font-weight: bold;
 }
 
-#famkqoygus .gt_font_italic {
+#hvhvmdsmws .gt_font_italic {
   font-style: italic;
 }
 
-#famkqoygus .gt_super {
+#hvhvmdsmws .gt_super {
   font-size: 65%;
 }
 
-#famkqoygus .gt_footnote_marks {
+#hvhvmdsmws .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#famkqoygus .gt_asterisk {
+#hvhvmdsmws .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#famkqoygus .gt_indent_1 {
+#hvhvmdsmws .gt_indent_1 {
   text-indent: 5px;
 }
 
-#famkqoygus .gt_indent_2 {
+#hvhvmdsmws .gt_indent_2 {
   text-indent: 10px;
 }
 
-#famkqoygus .gt_indent_3 {
+#hvhvmdsmws .gt_indent_3 {
   text-indent: 15px;
 }
 
-#famkqoygus .gt_indent_4 {
+#hvhvmdsmws .gt_indent_4 {
   text-indent: 20px;
 }
 
-#famkqoygus .gt_indent_5 {
+#hvhvmdsmws .gt_indent_5 {
   text-indent: 25px;
 }
 
-#famkqoygus .katex-display {
+#hvhvmdsmws .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#famkqoygus div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#hvhvmdsmws div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3102,38 +3166,38 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Tableau pour tous les années confondues</span></span>
-<span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a>balance_long <span class="sc">%&gt;%</span></span>
-<span id="cb68-3"><a href="#cb68-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gt</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb68-4"><a href="#cb68-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_header</span>(</span>
-<span id="cb68-5"><a href="#cb68-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Covariates balance after matching"</span>,</span>
-<span id="cb68-6"><a href="#cb68-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"All year combined"</span></span>
-<span id="cb68-7"><a href="#cb68-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb68-8"><a href="#cb68-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_label</span>(</span>
-<span id="cb68-9"><a href="#cb68-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">Year =</span> <span class="st">"Year"</span>,</span>
-<span id="cb68-10"><a href="#cb68-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="st">"Variable"</span>,</span>
-<span id="cb68-11"><a href="#cb68-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">SMD_before =</span> <span class="st">"SMD before"</span>,</span>
-<span id="cb68-12"><a href="#cb68-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">SMD_after  =</span> <span class="st">"SMD after"</span></span>
-<span id="cb68-13"><a href="#cb68-13" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Tableau pour tous les années confondues</span></span>
+<span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a>balance_long <span class="sc">%&gt;%</span></span>
+<span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gt</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb69-4"><a href="#cb69-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_header</span>(</span>
+<span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Covariates balance after matching"</span>,</span>
+<span id="cb69-6"><a href="#cb69-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"All year combined"</span></span>
+<span id="cb69-7"><a href="#cb69-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb69-8"><a href="#cb69-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_label</span>(</span>
+<span id="cb69-9"><a href="#cb69-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">Year =</span> <span class="st">"Year"</span>,</span>
+<span id="cb69-10"><a href="#cb69-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="st">"Variable"</span>,</span>
+<span id="cb69-11"><a href="#cb69-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">SMD_before =</span> <span class="st">"SMD before"</span>,</span>
+<span id="cb69-12"><a href="#cb69-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">SMD_after  =</span> <span class="st">"SMD after"</span></span>
+<span id="cb69-13"><a href="#cb69-13" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="wwsudixcyn" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#wwsudixcyn table {
+<div id="jglkbmwivz" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#jglkbmwivz table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#wwsudixcyn thead, #wwsudixcyn tbody, #wwsudixcyn tfoot, #wwsudixcyn tr, #wwsudixcyn td, #wwsudixcyn th {
+#jglkbmwivz thead, #jglkbmwivz tbody, #jglkbmwivz tfoot, #jglkbmwivz tr, #jglkbmwivz td, #jglkbmwivz th {
   border-style: none;
 }
 
-#wwsudixcyn p {
+#jglkbmwivz p {
   margin: 0;
   padding: 0;
 }
 
-#wwsudixcyn .gt_table {
+#jglkbmwivz .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3159,12 +3223,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_caption {
+#jglkbmwivz .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#wwsudixcyn .gt_title {
+#jglkbmwivz .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3176,7 +3240,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#wwsudixcyn .gt_subtitle {
+#jglkbmwivz .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3188,7 +3252,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#wwsudixcyn .gt_heading {
+#jglkbmwivz .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3200,13 +3264,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_bottom_border {
+#jglkbmwivz .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_col_headings {
+#jglkbmwivz .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3221,7 +3285,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_col_heading {
+#jglkbmwivz .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3241,7 +3305,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#wwsudixcyn .gt_column_spanner_outer {
+#jglkbmwivz .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3253,15 +3317,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#wwsudixcyn .gt_column_spanner_outer:first-child {
+#jglkbmwivz .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#wwsudixcyn .gt_column_spanner_outer:last-child {
+#jglkbmwivz .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#wwsudixcyn .gt_column_spanner {
+#jglkbmwivz .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3273,11 +3337,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#wwsudixcyn .gt_spanner_row {
+#jglkbmwivz .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#wwsudixcyn .gt_group_heading {
+#jglkbmwivz .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3303,7 +3367,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#wwsudixcyn .gt_empty_group_heading {
+#jglkbmwivz .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -3318,15 +3382,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#wwsudixcyn .gt_from_md > :first-child {
+#jglkbmwivz .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#wwsudixcyn .gt_from_md > :last-child {
+#jglkbmwivz .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#wwsudixcyn .gt_row {
+#jglkbmwivz .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3345,7 +3409,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#wwsudixcyn .gt_stub {
+#jglkbmwivz .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3358,7 +3422,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#wwsudixcyn .gt_stub_row_group {
+#jglkbmwivz .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3372,15 +3436,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#wwsudixcyn .gt_row_group_first td {
+#jglkbmwivz .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#wwsudixcyn .gt_row_group_first th {
+#jglkbmwivz .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#wwsudixcyn .gt_summary_row {
+#jglkbmwivz .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3390,16 +3454,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#wwsudixcyn .gt_first_summary_row {
+#jglkbmwivz .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_first_summary_row.thick {
+#jglkbmwivz .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#wwsudixcyn .gt_last_summary_row {
+#jglkbmwivz .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3409,7 +3473,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_grand_summary_row {
+#jglkbmwivz .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3419,7 +3483,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#wwsudixcyn .gt_first_grand_summary_row {
+#jglkbmwivz .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3429,7 +3493,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_last_grand_summary_row_top {
+#jglkbmwivz .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3439,11 +3503,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_striped {
+#jglkbmwivz .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#wwsudixcyn .gt_table_body {
+#jglkbmwivz .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3452,7 +3516,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_footnotes {
+#jglkbmwivz .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3466,7 +3530,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_footnote {
+#jglkbmwivz .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -3475,7 +3539,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#wwsudixcyn .gt_sourcenotes {
+#jglkbmwivz .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3489,7 +3553,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#wwsudixcyn .gt_sourcenote {
+#jglkbmwivz .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -3497,72 +3561,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#wwsudixcyn .gt_left {
+#jglkbmwivz .gt_left {
   text-align: left;
 }
 
-#wwsudixcyn .gt_center {
+#jglkbmwivz .gt_center {
   text-align: center;
 }
 
-#wwsudixcyn .gt_right {
+#jglkbmwivz .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#wwsudixcyn .gt_font_normal {
+#jglkbmwivz .gt_font_normal {
   font-weight: normal;
 }
 
-#wwsudixcyn .gt_font_bold {
+#jglkbmwivz .gt_font_bold {
   font-weight: bold;
 }
 
-#wwsudixcyn .gt_font_italic {
+#jglkbmwivz .gt_font_italic {
   font-style: italic;
 }
 
-#wwsudixcyn .gt_super {
+#jglkbmwivz .gt_super {
   font-size: 65%;
 }
 
-#wwsudixcyn .gt_footnote_marks {
+#jglkbmwivz .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#wwsudixcyn .gt_asterisk {
+#jglkbmwivz .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#wwsudixcyn .gt_indent_1 {
+#jglkbmwivz .gt_indent_1 {
   text-indent: 5px;
 }
 
-#wwsudixcyn .gt_indent_2 {
+#jglkbmwivz .gt_indent_2 {
   text-indent: 10px;
 }
 
-#wwsudixcyn .gt_indent_3 {
+#jglkbmwivz .gt_indent_3 {
   text-indent: 15px;
 }
 
-#wwsudixcyn .gt_indent_4 {
+#jglkbmwivz .gt_indent_4 {
   text-indent: 20px;
 }
 
-#wwsudixcyn .gt_indent_5 {
+#jglkbmwivz .gt_indent_5 {
   text-indent: 25px;
 }
 
-#wwsudixcyn .katex-display {
+#jglkbmwivz .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#wwsudixcyn div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#jglkbmwivz div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3800,7 +3864,7 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write.csv</span>(balance_long,<span class="st">"data/derived/balance_long_all.csv"</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write.csv</span>(balance_long,<span class="st">"data/derived/balance_long_all.csv"</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -3809,89 +3873,89 @@ Done 2021 (0.0 min)</code></pre>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Sélection des années et format wide</span></span>
-<span id="cb70-2"><a href="#cb70-2" aria-hidden="true" tabindex="-1"></a>balance_wide <span class="ot">&lt;-</span> balance_long <span class="sc">%&gt;%</span></span>
-<span id="cb70-3"><a href="#cb70-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Year <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">2008</span>, <span class="dv">2021</span>)) <span class="sc">%&gt;%</span></span>
-<span id="cb70-4"><a href="#cb70-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(</span>
-<span id="cb70-5"><a href="#cb70-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_from  =</span> Year,</span>
-<span id="cb70-6"><a href="#cb70-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">values_from =</span> <span class="fu">c</span>(SMD_before, SMD_after),</span>
-<span id="cb70-7"><a href="#cb70-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_glue  =</span> <span class="st">"{Year}_{.value}"</span></span>
-<span id="cb70-8"><a href="#cb70-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb70-9"><a href="#cb70-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Variable)</span>
-<span id="cb70-10"><a href="#cb70-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb70-11"><a href="#cb70-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Renommage des variables (méthode robuste)</span></span>
-<span id="cb70-12"><a href="#cb70-12" aria-hidden="true" tabindex="-1"></a>var_labels <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb70-13"><a href="#cb70-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"treecover_area_2000"</span>   <span class="ot">=</span> <span class="st">"Forest cover rates in 2000 (%)"</span>,</span>
-<span id="cb70-14"><a href="#cb70-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"elevation_2000"</span>         <span class="ot">=</span> <span class="st">"Elevation (m)"</span>,</span>
-<span id="cb70-15"><a href="#cb70-15" aria-hidden="true" tabindex="-1"></a>  <span class="st">"slope_2000"</span>             <span class="ot">=</span> <span class="st">"Slope (%)"</span>,</span>
-<span id="cb70-16"><a href="#cb70-16" aria-hidden="true" tabindex="-1"></a>  <span class="st">"population_count_2000"</span>  <span class="ot">=</span> <span class="st">"Population density in 2000 (km²)"</span>,</span>
-<span id="cb70-17"><a href="#cb70-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"traveltime_2000_2000"</span>   <span class="ot">=</span> <span class="st">"Accessibility in 2000 (min)"</span></span>
-<span id="cb70-18"><a href="#cb70-18" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb70-19"><a href="#cb70-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb70-20"><a href="#cb70-20" aria-hidden="true" tabindex="-1"></a>balance_wide <span class="ot">&lt;-</span> balance_wide <span class="sc">%&gt;%</span></span>
-<span id="cb70-21"><a href="#cb70-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb70-22"><a href="#cb70-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="fu">ifelse</span>(Variable <span class="sc">%in%</span> <span class="fu">names</span>(var_labels),</span>
-<span id="cb70-23"><a href="#cb70-23" aria-hidden="true" tabindex="-1"></a>                      var_labels[Variable],</span>
-<span id="cb70-24"><a href="#cb70-24" aria-hidden="true" tabindex="-1"></a>                      Variable)</span>
-<span id="cb70-25"><a href="#cb70-25" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb70-26"><a href="#cb70-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb70-27"><a href="#cb70-27" aria-hidden="true" tabindex="-1"></a><span class="co"># Tableau gt</span></span>
-<span id="cb70-28"><a href="#cb70-28" aria-hidden="true" tabindex="-1"></a>tab_smd <span class="ot">&lt;-</span> balance_wide <span class="sc">%&gt;%</span></span>
-<span id="cb70-29"><a href="#cb70-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gt</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb70-30"><a href="#cb70-30" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb70-31"><a href="#cb70-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_label</span>(</span>
-<span id="cb70-32"><a href="#cb70-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="st">"Variable"</span>,</span>
-<span id="cb70-33"><a href="#cb70-33" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2008_SMD_before</span><span class="st">`</span> <span class="ot">=</span> <span class="st">"Before matching"</span>,</span>
-<span id="cb70-34"><a href="#cb70-34" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2008_SMD_after</span><span class="st">`</span>  <span class="ot">=</span> <span class="st">"After matching"</span>,</span>
-<span id="cb70-35"><a href="#cb70-35" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2021_SMD_before</span><span class="st">`</span> <span class="ot">=</span> <span class="st">"Before matching"</span>,</span>
-<span id="cb70-36"><a href="#cb70-36" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2021_SMD_after</span><span class="st">`</span>  <span class="ot">=</span> <span class="st">"After matching"</span></span>
-<span id="cb70-37"><a href="#cb70-37" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb70-38"><a href="#cb70-38" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb70-39"><a href="#cb70-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_spanner</span>(</span>
-<span id="cb70-40"><a href="#cb70-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">label =</span> <span class="st">"2008"</span>,</span>
-<span id="cb70-41"><a href="#cb70-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="fu">c</span>(<span class="st">`</span><span class="at">2008_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2008_SMD_after</span><span class="st">`</span>)</span>
-<span id="cb70-42"><a href="#cb70-42" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb70-43"><a href="#cb70-43" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb70-44"><a href="#cb70-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_spanner</span>(</span>
-<span id="cb70-45"><a href="#cb70-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">label =</span> <span class="st">"2021"</span>,</span>
-<span id="cb70-46"><a href="#cb70-46" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="fu">c</span>(<span class="st">`</span><span class="at">2021_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2021_SMD_after</span><span class="st">`</span>)</span>
-<span id="cb70-47"><a href="#cb70-47" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb70-48"><a href="#cb70-48" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb70-49"><a href="#cb70-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fmt_number</span>(</span>
-<span id="cb70-50"><a href="#cb70-50" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="fu">c</span>(<span class="st">`</span><span class="at">2008_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2008_SMD_after</span><span class="st">`</span>,</span>
-<span id="cb70-51"><a href="#cb70-51" aria-hidden="true" tabindex="-1"></a>                <span class="st">`</span><span class="at">2021_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2021_SMD_after</span><span class="st">`</span>),</span>
-<span id="cb70-52"><a href="#cb70-52" aria-hidden="true" tabindex="-1"></a>    <span class="at">decimals =</span> <span class="dv">3</span></span>
-<span id="cb70-53"><a href="#cb70-53" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb70-54"><a href="#cb70-54" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb70-55"><a href="#cb70-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_header</span>(</span>
-<span id="cb70-56"><a href="#cb70-56" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Covariates balance before and after matching"</span></span>
-<span id="cb70-57"><a href="#cb70-57" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb70-58"><a href="#cb70-58" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb70-59"><a href="#cb70-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_align</span>(</span>
-<span id="cb70-60"><a href="#cb70-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">align =</span> <span class="st">"center"</span>,</span>
-<span id="cb70-61"><a href="#cb70-61" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="sc">-</span>Variable</span>
-<span id="cb70-62"><a href="#cb70-62" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb70-63"><a href="#cb70-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb70-64"><a href="#cb70-64" aria-hidden="true" tabindex="-1"></a>tab_smd</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb71"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Sélection des années et format wide</span></span>
+<span id="cb71-2"><a href="#cb71-2" aria-hidden="true" tabindex="-1"></a>balance_wide <span class="ot">&lt;-</span> balance_long <span class="sc">%&gt;%</span></span>
+<span id="cb71-3"><a href="#cb71-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Year <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">2008</span>, <span class="dv">2021</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb71-4"><a href="#cb71-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(</span>
+<span id="cb71-5"><a href="#cb71-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_from  =</span> Year,</span>
+<span id="cb71-6"><a href="#cb71-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">values_from =</span> <span class="fu">c</span>(SMD_before, SMD_after),</span>
+<span id="cb71-7"><a href="#cb71-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_glue  =</span> <span class="st">"{Year}_{.value}"</span></span>
+<span id="cb71-8"><a href="#cb71-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb71-9"><a href="#cb71-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Variable)</span>
+<span id="cb71-10"><a href="#cb71-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb71-11"><a href="#cb71-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Renommage des variables (méthode robuste)</span></span>
+<span id="cb71-12"><a href="#cb71-12" aria-hidden="true" tabindex="-1"></a>var_labels <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb71-13"><a href="#cb71-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"treecover_area_2000"</span>   <span class="ot">=</span> <span class="st">"Forest cover rates in 2000 (%)"</span>,</span>
+<span id="cb71-14"><a href="#cb71-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"elevation_2000"</span>         <span class="ot">=</span> <span class="st">"Elevation (m)"</span>,</span>
+<span id="cb71-15"><a href="#cb71-15" aria-hidden="true" tabindex="-1"></a>  <span class="st">"slope_2000"</span>             <span class="ot">=</span> <span class="st">"Slope (%)"</span>,</span>
+<span id="cb71-16"><a href="#cb71-16" aria-hidden="true" tabindex="-1"></a>  <span class="st">"population_count_2000"</span>  <span class="ot">=</span> <span class="st">"Population density in 2000 (km²)"</span>,</span>
+<span id="cb71-17"><a href="#cb71-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"traveltime_2000_2000"</span>   <span class="ot">=</span> <span class="st">"Accessibility in 2000 (min)"</span></span>
+<span id="cb71-18"><a href="#cb71-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb71-19"><a href="#cb71-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb71-20"><a href="#cb71-20" aria-hidden="true" tabindex="-1"></a>balance_wide <span class="ot">&lt;-</span> balance_wide <span class="sc">%&gt;%</span></span>
+<span id="cb71-21"><a href="#cb71-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb71-22"><a href="#cb71-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="fu">ifelse</span>(Variable <span class="sc">%in%</span> <span class="fu">names</span>(var_labels),</span>
+<span id="cb71-23"><a href="#cb71-23" aria-hidden="true" tabindex="-1"></a>                      var_labels[Variable],</span>
+<span id="cb71-24"><a href="#cb71-24" aria-hidden="true" tabindex="-1"></a>                      Variable)</span>
+<span id="cb71-25"><a href="#cb71-25" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb71-26"><a href="#cb71-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb71-27"><a href="#cb71-27" aria-hidden="true" tabindex="-1"></a><span class="co"># Tableau gt</span></span>
+<span id="cb71-28"><a href="#cb71-28" aria-hidden="true" tabindex="-1"></a>tab_smd <span class="ot">&lt;-</span> balance_wide <span class="sc">%&gt;%</span></span>
+<span id="cb71-29"><a href="#cb71-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gt</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb71-30"><a href="#cb71-30" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb71-31"><a href="#cb71-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_label</span>(</span>
+<span id="cb71-32"><a href="#cb71-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">Variable =</span> <span class="st">"Variable"</span>,</span>
+<span id="cb71-33"><a href="#cb71-33" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2008_SMD_before</span><span class="st">`</span> <span class="ot">=</span> <span class="st">"Before matching"</span>,</span>
+<span id="cb71-34"><a href="#cb71-34" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2008_SMD_after</span><span class="st">`</span>  <span class="ot">=</span> <span class="st">"After matching"</span>,</span>
+<span id="cb71-35"><a href="#cb71-35" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2021_SMD_before</span><span class="st">`</span> <span class="ot">=</span> <span class="st">"Before matching"</span>,</span>
+<span id="cb71-36"><a href="#cb71-36" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">2021_SMD_after</span><span class="st">`</span>  <span class="ot">=</span> <span class="st">"After matching"</span></span>
+<span id="cb71-37"><a href="#cb71-37" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb71-38"><a href="#cb71-38" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb71-39"><a href="#cb71-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_spanner</span>(</span>
+<span id="cb71-40"><a href="#cb71-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">label =</span> <span class="st">"2008"</span>,</span>
+<span id="cb71-41"><a href="#cb71-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="fu">c</span>(<span class="st">`</span><span class="at">2008_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2008_SMD_after</span><span class="st">`</span>)</span>
+<span id="cb71-42"><a href="#cb71-42" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb71-43"><a href="#cb71-43" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb71-44"><a href="#cb71-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_spanner</span>(</span>
+<span id="cb71-45"><a href="#cb71-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">label =</span> <span class="st">"2021"</span>,</span>
+<span id="cb71-46"><a href="#cb71-46" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="fu">c</span>(<span class="st">`</span><span class="at">2021_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2021_SMD_after</span><span class="st">`</span>)</span>
+<span id="cb71-47"><a href="#cb71-47" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb71-48"><a href="#cb71-48" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb71-49"><a href="#cb71-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fmt_number</span>(</span>
+<span id="cb71-50"><a href="#cb71-50" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="fu">c</span>(<span class="st">`</span><span class="at">2008_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2008_SMD_after</span><span class="st">`</span>,</span>
+<span id="cb71-51"><a href="#cb71-51" aria-hidden="true" tabindex="-1"></a>                <span class="st">`</span><span class="at">2021_SMD_before</span><span class="st">`</span>, <span class="st">`</span><span class="at">2021_SMD_after</span><span class="st">`</span>),</span>
+<span id="cb71-52"><a href="#cb71-52" aria-hidden="true" tabindex="-1"></a>    <span class="at">decimals =</span> <span class="dv">3</span></span>
+<span id="cb71-53"><a href="#cb71-53" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb71-54"><a href="#cb71-54" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb71-55"><a href="#cb71-55" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_header</span>(</span>
+<span id="cb71-56"><a href="#cb71-56" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Covariates balance before and after matching"</span></span>
+<span id="cb71-57"><a href="#cb71-57" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb71-58"><a href="#cb71-58" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb71-59"><a href="#cb71-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_align</span>(</span>
+<span id="cb71-60"><a href="#cb71-60" aria-hidden="true" tabindex="-1"></a>    <span class="at">align =</span> <span class="st">"center"</span>,</span>
+<span id="cb71-61"><a href="#cb71-61" aria-hidden="true" tabindex="-1"></a>    <span class="at">columns =</span> <span class="sc">-</span>Variable</span>
+<span id="cb71-62"><a href="#cb71-62" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb71-63"><a href="#cb71-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb71-64"><a href="#cb71-64" aria-hidden="true" tabindex="-1"></a>tab_smd</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="fmpimodfeh" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#fmpimodfeh table {
+<div id="wicszbqjpn" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#wicszbqjpn table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#fmpimodfeh thead, #fmpimodfeh tbody, #fmpimodfeh tfoot, #fmpimodfeh tr, #fmpimodfeh td, #fmpimodfeh th {
+#wicszbqjpn thead, #wicszbqjpn tbody, #wicszbqjpn tfoot, #wicszbqjpn tr, #wicszbqjpn td, #wicszbqjpn th {
   border-style: none;
 }
 
-#fmpimodfeh p {
+#wicszbqjpn p {
   margin: 0;
   padding: 0;
 }
 
-#fmpimodfeh .gt_table {
+#wicszbqjpn .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3917,12 +3981,12 @@ Done 2021 (0.0 min)</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_caption {
+#wicszbqjpn .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#fmpimodfeh .gt_title {
+#wicszbqjpn .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3934,7 +3998,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-width: 0;
 }
 
-#fmpimodfeh .gt_subtitle {
+#wicszbqjpn .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3946,7 +4010,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-width: 0;
 }
 
-#fmpimodfeh .gt_heading {
+#wicszbqjpn .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3958,13 +4022,13 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_bottom_border {
+#wicszbqjpn .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_col_headings {
+#wicszbqjpn .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3979,7 +4043,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_col_heading {
+#wicszbqjpn .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3999,7 +4063,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#fmpimodfeh .gt_column_spanner_outer {
+#wicszbqjpn .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4011,15 +4075,15 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 4px;
 }
 
-#fmpimodfeh .gt_column_spanner_outer:first-child {
+#wicszbqjpn .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#fmpimodfeh .gt_column_spanner_outer:last-child {
+#wicszbqjpn .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#fmpimodfeh .gt_column_spanner {
+#wicszbqjpn .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -4031,11 +4095,11 @@ Done 2021 (0.0 min)</code></pre>
   width: 100%;
 }
 
-#fmpimodfeh .gt_spanner_row {
+#wicszbqjpn .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#fmpimodfeh .gt_group_heading {
+#wicszbqjpn .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4061,7 +4125,7 @@ Done 2021 (0.0 min)</code></pre>
   text-align: left;
 }
 
-#fmpimodfeh .gt_empty_group_heading {
+#wicszbqjpn .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -4076,15 +4140,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: middle;
 }
 
-#fmpimodfeh .gt_from_md > :first-child {
+#wicszbqjpn .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#fmpimodfeh .gt_from_md > :last-child {
+#wicszbqjpn .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#fmpimodfeh .gt_row {
+#wicszbqjpn .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4103,7 +4167,7 @@ Done 2021 (0.0 min)</code></pre>
   overflow-x: hidden;
 }
 
-#fmpimodfeh .gt_stub {
+#wicszbqjpn .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4116,7 +4180,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fmpimodfeh .gt_stub_row_group {
+#wicszbqjpn .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4130,15 +4194,15 @@ Done 2021 (0.0 min)</code></pre>
   vertical-align: top;
 }
 
-#fmpimodfeh .gt_row_group_first td {
+#wicszbqjpn .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#fmpimodfeh .gt_row_group_first th {
+#wicszbqjpn .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#fmpimodfeh .gt_summary_row {
+#wicszbqjpn .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4148,16 +4212,16 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fmpimodfeh .gt_first_summary_row {
+#wicszbqjpn .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_first_summary_row.thick {
+#wicszbqjpn .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#fmpimodfeh .gt_last_summary_row {
+#wicszbqjpn .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4167,7 +4231,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_grand_summary_row {
+#wicszbqjpn .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4177,7 +4241,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fmpimodfeh .gt_first_grand_summary_row {
+#wicszbqjpn .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4187,7 +4251,7 @@ Done 2021 (0.0 min)</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_last_grand_summary_row_top {
+#wicszbqjpn .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4197,11 +4261,11 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_striped {
+#wicszbqjpn .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#fmpimodfeh .gt_table_body {
+#wicszbqjpn .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -4210,7 +4274,7 @@ Done 2021 (0.0 min)</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_footnotes {
+#wicszbqjpn .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4224,7 +4288,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_footnote {
+#wicszbqjpn .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -4233,7 +4297,7 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fmpimodfeh .gt_sourcenotes {
+#wicszbqjpn .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4247,7 +4311,7 @@ Done 2021 (0.0 min)</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#fmpimodfeh .gt_sourcenote {
+#wicszbqjpn .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -4255,72 +4319,72 @@ Done 2021 (0.0 min)</code></pre>
   padding-right: 5px;
 }
 
-#fmpimodfeh .gt_left {
+#wicszbqjpn .gt_left {
   text-align: left;
 }
 
-#fmpimodfeh .gt_center {
+#wicszbqjpn .gt_center {
   text-align: center;
 }
 
-#fmpimodfeh .gt_right {
+#wicszbqjpn .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#fmpimodfeh .gt_font_normal {
+#wicszbqjpn .gt_font_normal {
   font-weight: normal;
 }
 
-#fmpimodfeh .gt_font_bold {
+#wicszbqjpn .gt_font_bold {
   font-weight: bold;
 }
 
-#fmpimodfeh .gt_font_italic {
+#wicszbqjpn .gt_font_italic {
   font-style: italic;
 }
 
-#fmpimodfeh .gt_super {
+#wicszbqjpn .gt_super {
   font-size: 65%;
 }
 
-#fmpimodfeh .gt_footnote_marks {
+#wicszbqjpn .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#fmpimodfeh .gt_asterisk {
+#wicszbqjpn .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#fmpimodfeh .gt_indent_1 {
+#wicszbqjpn .gt_indent_1 {
   text-indent: 5px;
 }
 
-#fmpimodfeh .gt_indent_2 {
+#wicszbqjpn .gt_indent_2 {
   text-indent: 10px;
 }
 
-#fmpimodfeh .gt_indent_3 {
+#wicszbqjpn .gt_indent_3 {
   text-indent: 15px;
 }
 
-#fmpimodfeh .gt_indent_4 {
+#wicszbqjpn .gt_indent_4 {
   text-indent: 20px;
 }
 
-#fmpimodfeh .gt_indent_5 {
+#wicszbqjpn .gt_indent_5 {
   text-indent: 25px;
 }
 
-#fmpimodfeh .katex-display {
+#wicszbqjpn .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#fmpimodfeh div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#wicszbqjpn div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -4396,7 +4460,7 @@ Done 2021 (0.0 min)</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb71"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(tab_smd, <span class="st">"paper/tables/tab_smd.rds"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(tab_smd, <span class="st">"paper/tables/tab_smd.rds"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 
