@@ -225,14 +225,14 @@ div.csl-indent {
       <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./05-descriptive.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Descriptive statistics</span></span></a>
+  <a href="./05-matching.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Matching</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./06-matching.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Matching</span></span></a>
+  <a href="./06-descriptive.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Descriptive statistics</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -331,23 +331,29 @@ div.csl-indent {
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>standard_crs <span class="ot">&lt;-</span> <span class="dv">4326</span></span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>mdg_crs <span class="ot">&lt;-</span> <span class="dv">29702</span> </span>
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># On charge les données</span></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>gps_1997_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_1997/MDGE32FL/MDGE32FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>gps_2008_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2008/MDGE53FL/MDGE53FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>) </span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>gps_2011_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2011/MDGE61FL/MDGE61FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>) </span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>gps_2013_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2013/MDGE6AFL/MDGE6AFL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>) </span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>gps_2016_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2016/MDGE71FL/MDGE71FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>gps_2018_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp"</span>)  <span class="sc">%&gt;%</span></span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="at">DHSYEAR =</span> SVYYEARS,</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>         <span class="at">DHSCLUST =</span> HH1,</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>         <span class="at">URBAN_RURA =</span> HH6,</span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>         <span class="at">LATNUM =</span> LATITUDE,</span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>         <span class="at">LONGNUM =</span> LONGITUDE) <span class="sc">%&gt;%</span></span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">URBAN_RURA =</span> <span class="fu">case_when</span>(</span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    URBAN_RURA <span class="sc">==</span> <span class="st">"Urban"</span> <span class="sc">~</span> <span class="st">"U"</span>,</span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    URBAN_RURA <span class="sc">==</span> <span class="st">"Rural"</span> <span class="sc">~</span> <span class="st">"R"</span>,</span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    <span class="at">.default =</span> <span class="cn">NA_character_</span></span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>  ))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Contour national (GADM level 0), réutilisé dans tout le document</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="co"># (identique au chapitre 01 ; servi par le cache data/raw/gadm)</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>contour_mada <span class="ot">&lt;-</span> geodata<span class="sc">::</span><span class="fu">gadm</span>(<span class="at">country =</span> <span class="st">"Madagascar"</span>, <span class="at">level =</span> <span class="dv">0</span>,</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>                              <span class="at">path =</span> <span class="st">"data/raw/gadm"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>()</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="co"># On charge les données</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>gps_1997_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_1997/MDGE32FL/MDGE32FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>gps_2008_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2008/MDGE53FL/MDGE53FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>) </span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>gps_2011_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2011/MDGE61FL/MDGE61FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>) </span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>gps_2013_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2013/MDGE6AFL/MDGE6AFL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>) </span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>gps_2016_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/dhs/DHS_2016/MDGE71FL/MDGE71FL.shp"</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>gps_2018_initial <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp"</span>)  <span class="sc">%&gt;%</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="at">DHSYEAR =</span> SVYYEARS,</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>         <span class="at">DHSCLUST =</span> HH1,</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>         <span class="at">URBAN_RURA =</span> HH6,</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>         <span class="at">LATNUM =</span> LATITUDE,</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>         <span class="at">LONGNUM =</span> LONGITUDE) <span class="sc">%&gt;%</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">URBAN_RURA =</span> <span class="fu">case_when</span>(</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    URBAN_RURA <span class="sc">==</span> <span class="st">"Urban"</span> <span class="sc">~</span> <span class="st">"U"</span>,</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>    URBAN_RURA <span class="sc">==</span> <span class="st">"Rural"</span> <span class="sc">~</span> <span class="st">"R"</span>,</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">.default =</span> <span class="cn">NA_character_</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  ))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>Reading layer `MadagascarMICS2018GPS' from data source 
