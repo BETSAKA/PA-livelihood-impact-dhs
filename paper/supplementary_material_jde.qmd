@@ -25,7 +25,7 @@ The pre-analysis plan (PAP) was posted on OSF approximately eighteen months befo
 | Component | PAP | Final analysis | Status and reason |
 |---|---|---|---|
 | Primary outcome | Rural wealth percentile | Same | Registered |
-| Primary contrast | Matched 2008--2021 DID | Same | Registered |
+| Primary contrast | Matched 2008-2021 DID | Same | Registered |
 | Treatment | Rural cluster within 10 km of a PA created after 2008 | Legal treatment chronology reconstructed; 10 km retained | Correction of dates and treatment onset |
 | Matching | Genetic matching on five 2000 covariates | Same, run separately by wave | Registered method; implementation clarified |
 | H2 | Within-cluster wealth z-score | Reproduced, plus five cluster-level dispersion outcomes | Construct correction: the registered mean z-score is not dispersion |
@@ -39,18 +39,46 @@ The official creation manuals describe a sequence rather than a single act: feas
 
 This distinction explains two analytical choices. First, treatment dates were reconstructed from legal and spatial records instead of treating the current WDPA year as error-free. Second, IUCN category is described as a coarse governance proxy. It cannot reveal whether consultation, compensation, enforcement, or delegated management occurred as envisaged in the manuals.
 
+```{r}
+#| label: tbl-pa-legal-timeline
+#| tbl-cap: "Legal chronology of protected areas in the analytical universe"
+timeline <- readr::read_csv("../output/pa_legal_timeline.csv", show_col_types = FALSE)
+timeline |>
+  knitr::kable()
+```
+
+The table distinguishes three dates. Temporary protection records a site-specific ministerial order where one is documented. The first nominative instrument is the main treatment date: the earliest verified order, decree, or delegation naming the site. Permanent protection records the first verified creation decree. The collective 2008 order is retained as a sensitivity chronology rather than assigned mechanically to all 97 proposals, because some sites were already temporarily protected, the annexes do not always support unambiguous spatial matching, and many proposals were never ultimately created.
+
 # Matching, retention, and overlap
 
 ```{r}
 library(tidyverse)
-read_csv("tables/jde_matching_retention.csv", show_col_types = FALSE) |>
-  mutate(across(where(is.numeric), ~ round(.x, 3))) |>
-  knitr::kable(caption = "Wave-specific matching retention and maximum absolute standardized mean differences.")
+retention <- read_csv("tables/jde_matching_retention.csv", show_col_types = FALSE)
+
+retention |>
+  transmute(
+    Year = year,
+    `Treated available` = treated_available,
+    `Treated matched` = treated_matched,
+    `Retained (%)` = treated_retained_pct,
+    `Treated ESS` = round(ess_treated, 1),
+    `Control ESS` = round(ess_control, 1),
+    `Treated clusters` = treated_clusters,
+    `Control clusters` = control_clusters) |>
+  knitr::kable(caption = "Wave-specific matching retention and effective sample sizes.")
+
+retention |>
+  transmute(
+    Year = year,
+    `Maximum |SMD| before` = round(max_abs_smd_before, 3),
+    `Maximum |SMD| after` = round(max_abs_smd_after, 3),
+    `Caliper multiplier` = round(caliper_multiplier, 2)) |>
+  knitr::kable(caption = "Wave-specific balance diagnostics.")
 ```
 
 ![Covariate balance before and after genetic matching.](figures/matching_love_plot.png){width=95%}
 
-![Common support before matching.](figures/jde_overlap.png){width=95%}
+![Propensity-score overlap before matching. Scores are predicted from the five registered 2000 covariates: forest cover, slope, elevation, population density and travel time to the nearest city.](figures/jde_overlap.png){width=95%}
 
 Matching retains all treated observations in the current files and reduces every reported absolute standardized mean difference below 0.1. The very large raw imbalances in some waves make the matched estimand explicitly a common-support estimand; they also motivate the alternative weighting and support analyses below.
 
@@ -98,7 +126,7 @@ For household $i$ in survey cluster $c$, the PAP outcome is
 
 $$Z_{ic}=\frac{W_{ic}-\bar W_c}{s_c}.$$
 
-Its unweighted cluster mean is zero and its cluster variance is one by construction. A DID in its mean therefore cannot estimate whether the wealth distribution became more dispersed. Survey and matching weights can move the weighted mean away from zero, but that estimand is a weighted relative position, not inequality. We retain the registered analysis and add cluster-level standard deviation, interquartile range, mean absolute deviation, p90--p10 gap, and finite-sample-corrected Gini outcomes.
+Its unweighted cluster mean is zero and its cluster variance is one by construction. A DID in its mean therefore cannot estimate whether the wealth distribution became more dispersed. Survey and matching weights can move the weighted mean away from zero, but that estimand is a weighted relative position, not inequality. We retain the registered analysis and add cluster-level standard deviation, interquartile range, mean absolute deviation, p90-p10 gap, and finite-sample-corrected Gini outcomes.
 
 ```{r}
 disp <- read_csv("../output/did_2x2_h2_supplementary_dispersion.csv", show_col_types = FALSE)
@@ -107,11 +135,33 @@ disp |>
   knitr::kable(caption = "Corrective tests using direct measures of within-cluster dispersion.")
 ```
 
-Four main-period estimates are small relative to their standard errors. The Gini estimate is negative (−0.094, SE 0.037), which points toward compression rather than the preregistered prediction of widening. Because this is one of five corrective outcomes and was motivated after diagnosing the construct problem, it should be interpreted as suggestive.
+Four main-period estimates are small relative to their standard errors. The Gini estimate is negative (-0.094, SE 0.037), which points toward compression rather than the preregistered prediction of widening. Because this is one of five corrective outcomes and was motivated after diagnosing the construct problem, it should be interpreted as suggestive.
 
-# Additional and exploratory analyses
+# Child-health outcomes
 
-The full analysis archive also reports: alternative treatment radii and legal dates; the 1997--2008 placebo; governance interactions; child outcomes; migration-related outcomes; pseudo-panel specifications; and Rosenbaum sensitivity calculations. These analyses are supplementary because they either depart from the registered endpoint design, concern proxy outcomes, or do not identify the same causal estimand. In particular, Rosenbaum bounds assess sensitivity of matched cross-sectional contrasts to hidden assignment bias; they neither establish parallel trends nor repair time-varying unobserved confounding.
+The earlier tracked manuscript added child health as a robustness family. We retain it here rather than in the main outcome hierarchy. Height-for-age z-scores (HAZ) measure chronic nutritional status relative to the 2006 WHO growth standards; under-five mortality indicates whether a child born during the survey's retrospective window died before interview. Child records are joined to the pre-existing matched household samples, so matching is not repeated at child level. Models use the same endpoint DID logic, add child sex where appropriate, and cluster standard errors by survey cluster-by-wave.
+
+The 2008-2021 HAZ interaction is +0.087 SD (SE 0.270) and the mortality interaction is +0.0046 (SE 0.0166). Neither is statistically distinguishable from zero. The static staggered estimates are also imprecise: -0.05 SD for HAZ (95% CI -0.47-0.38), -0.32 SD for weight-for-age (95% CI -0.74-0.11), and +0.02 for mortality (95% CI -0.009-0.048). These intervals do not establish equivalence with zero, and one pre-treatment child-health coefficient is inconsistent with a clean parallel-trends interpretation.
+
+::: {#fig-sm-child-health layout-ncol=2}
+![Matched 2x2 DID estimates for child height-for-age z-scores.](figures/fig-haz-2x2.png)
+
+![Matched 2x2 DID estimates for under-five mortality.](figures/fig-mort-2x2.png)
+
+Child-health robustness outcomes. Points are interaction coefficients and bars are 95% survey-cluster-by-wave confidence intervals.
+:::
+
+# Migration outcome
+
+The PAP excluded migration from the control vector because it may be affected by both PA creation and local living standards. Conditioning on it could therefore block part of the treatment pathway or induce collider bias. Following the tracked revisions to the earlier manuscript, we analyse migration as an outcome. The indicator is derived from reported duration of residence and measures whether respondents moved to their current place of residence, not an annual migration flow. The 2011, 2013 and 2016 MIS waves do not contain usable residence-duration responses, so the analysis uses 1997, 2008, 2018 and 2021.
+
+The 2008-2021 DID estimate is +0.020 (SE 0.041), approximately two percentage points, and is not statistically distinguishable from zero. The 1997-2008 placebo is -0.144 (SE 0.092). Male respondents are less likely to report migration than women, while completed higher education is strongly positively associated with migration; these conditional associations are not treatment effects.
+
+![Matched 2x2 DID estimates for having migrated to the current place of residence. Points are interaction coefficients and bars are 95% survey-cluster-by-wave confidence intervals.](figures/fig-migrant-2x2.png){#fig-sm-migration width="85%"}
+
+# Other sensitivity analyses
+
+The analysis archive additionally reports alternative treatment radii and legal dates, governance interactions, pseudo-panel specifications, and Rosenbaum sensitivity calculations. These analyses are supplementary because they depart from the registered endpoint design or identify a different estimand. In particular, Rosenbaum bounds assess sensitivity of matched cross-sectional contrasts to hidden assignment bias; they neither establish parallel trends nor repair time-varying unobserved confounding.
 
 # External relevance
 

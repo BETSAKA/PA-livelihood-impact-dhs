@@ -596,18 +596,20 @@ h1_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
                 colour = "#315A7D", linewidth = .55) +
   geom_point(aes(size = n_clusters), shape = 21, fill = "#E69F00",
              colour = "#315A7D", stroke = .45) +
-  geom_text(aes(y = conf.low, label = paste0("n=", n_households,
-                                             "; ", n_clusters, " sites")),
+  geom_text(aes(y = conf.low, label = paste0("N=", n_households,
+                                             "; clusters=", n_clusters,
+                                             "; PAs=", n_pas)),
             vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
   scale_size_area(name = "Treated survey clusters", max_size = 7) +
   labs(
     x = "Year-to-treatment (binned by 2 and at ±10 years)",
     y = "Estimated effect on wealth centile",
     title = "Impact on well-being: event study with 2-year bins",
-    subtitle = "Point area shows treated-site support; labels report treated households and survey clusters",
-    caption = "The omitted reference bin is −2 to −1 years. Error bars are 95% confidence intervals."
+    subtitle = "Point area shows treated-cluster support; labels report households, survey clusters and protected areas",
+    caption = "The omitted reference bin is -2 to -1 years. Error bars are 95% confidence intervals."
   ) + 
   scale_x_discrete(labels = bin_label) +
+  scale_y_continuous(expand = expansion(mult = c(.30, .08))) +
   theme_minimal(base_size = 11) +
   theme(legend.position = "top", panel.grid.minor = element_blank())
 

@@ -747,6 +747,24 @@ pa_onset_dates <- pa_main_onset_dates(
   pa_first |> filter(WDPAID %in% pa_universe_ids)
 )
 
+# Tableau de synthèse utilisé dans l'annexe du manuscrit. La date principale
+# est le premier acte nominatif vérifiable; les deux autres colonnes rendent
+# visibles les cas où protection temporaire et protection permanente divergent.
+pa_legal_timeline <- pa_onset_dates |>
+  left_join(dynamic_wdpa_metadata |>
+              transmute(WDPAID, IUCN_current = IUCN_CAT), by = "WDPAID") |>
+  transmute(
+    `Protected area` = NAME,
+    `Temporary protection` = date_protection,
+    `First nominative instrument` = date_main,
+    `Permanent protection` = date_permanent,
+    `Current IUCN category` = IUCN_current
+  ) |>
+  arrange(`First nominative instrument`, `Protected area`)
+
+readr::write_csv(pa_legal_timeline, "output/pa_legal_timeline.csv")
+pa_legal_timeline
+
 pa_legal_register |>
   count(event_class, qualifying) |>
   arrange(desc(n))
@@ -1980,6 +1998,23 @@ boundary_sensitivity
 ```{r}
 tmap_mode("plot")
 
+# Order panels by analytical role rather than calendar alone: the three DHS
+# waves used in the registered 2x2 occupy the first row; the four waves added
+# only for staggered DID occupy the second. An empty fourth cell keeps the row
+# distinction visible in a 4-column layout.
+panel_levels <- c(
+  "Primary 2x2: 1997", "Primary 2x2: 2008", "Primary 2x2: 2021", " ",
+  "Added for staggered DID: 2011", "Added for staggered DID: 2013",
+  "Added for staggered DID: 2016", "Added for staggered DID: 2018")
+
+gps_map_class <- gps_all_class |>
+  mutate(
+    survey_panel = case_when(
+      DHSYEAR %in% c(1997, 2008, 2021) ~ paste0("Primary 2x2: ", DHSYEAR),
+      TRUE ~ paste0("Added for staggered DID: ", DHSYEAR)),
+    survey_panel = factor(survey_panel, levels = panel_levels)
+  )
+
 map_ap <- tm_shape(contour_mada) +
   tm_borders(col = "black", lwd = 1) +
 
@@ -2001,7 +2036,7 @@ map_ap <- tm_shape(contour_mada) +
               col = "black",
               fill.legend = tm_legend_hide()) +
 
-  tm_shape(gps_all_class) +
+  tm_shape(gps_map_class) +
   tm_symbols(
     fill = "GROUP",
     fill.scale = tm_scale(values = c(
@@ -2014,7 +2049,8 @@ map_ap <- tm_shape(contour_mada) +
     shape = 21
   ) +
 
-  tm_facets("DHSYEAR", nrow = 3, ncol = 3) +
+  tm_facets("survey_panel", nrow = 2, ncol = 4,
+            drop.units = FALSE, drop.empty.facets = FALSE) +
 
   tm_add_legend(
     type  = "polygons",
