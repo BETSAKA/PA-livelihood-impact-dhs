@@ -29,6 +29,8 @@ In our PAP, we stated:
 > "The difference-in-difference principle is to compare the wealth index of control and treatment households before and after the establishment of PA. Our treatment began in 2011, so we use 2008 DHS data for the pre-treatment and 2021 DHS data for the post-treatment. This method relies on the parallel trends assumption, meaning that, in the absence of treatment, treatment and control groups would have experienced similar changes over time. To verify this assumption, we include two pre-treatment, points (DHS 1997 and DHS 2008 data) and assess trends between these years. \[...\] The difference-in-difference method relies on the assumption of parallel trends. To validate this assumption, we will use as a reference, among the rural households surveyed in 1997, those living in an area located in or within of a PA created between 2008 and 2021 (placebo treatment group) and those matched to them using the method described above (placebo control group). We will graphically represent the evolution of the treatment and control groups in 1997, 2008 and 2021 for visual confirmation. To confirm the validity of the parallel trends assumption, we will conduct a placebo test 1997-2008 outcomes, as well as matching and control variables, while defining the treatment variable for post-2008 PA. If the estimated effect between 1997 and 2008 is null or statistically insignificant, this supports the parallel trends assumption."
 
 ```{r}
+#| label: fig-h1-2x2-did
+#| fig-cap: "2×2 DiD estimates for wealth index centile (placebo and treatment periods)"
 library(tidyverse)
 library(haven)
 library(fixest)
@@ -284,6 +286,8 @@ modelsummary(
 **Provenance des entrées.** Les entrées de ce chapitre (`data/derived/data_matched_<année>.rds` et l'export `cluster_treatment_classification_staggered.csv`) ont été régénérées le 25 novembre 2026 après l'audit des dates légales de traitement (cf. `01-treatment-assignation.qmd` et `utils/pa_legal_dates.R`). Les résultats présentés reflètent cette classification corrigée et remplacent les versions rendues avant cet audit. La sensibilité de ces estimations à la datation du traitement (décrets de création permanents) est évaluée au chapitre 10, section « Sensibilité à la datation du traitement : décrets de création permanents ».
 
 ```{r}
+#| label: fig-count-binned-obs
+#| fig-cap: "Observation counts by relative year to treatment (annual and two-year bins)"
 # Construction de dat2
 dat2 <- dat %>%
   mutate(
@@ -627,6 +631,8 @@ list(
 ### Estimation en 2x2 DiD
 
 ```{r}
+#| label: fig-h2-2x2-did
+#| fig-cap: "2×2 DiD estimates for wealth z-score (placebo and treatment periods)"
 # Outcome
 yvar <- "zscore_wealth"
 
@@ -850,6 +856,8 @@ L’étude des effets hétérogènes vise à déterminer quelles catégories de 
 ### 2x2 DiD par type d’aire protégée
 
 ```{r}
+#| label: fig-h3-2x2-did
+#| fig-cap: "2×2 DiD estimates by protected area type (strict vs multi-use)"
 yvar <- "wealth_centile_rural_weighted"
 
 # Classification stricte (IUCN I-IV) vs multi-usage (IUCN V-VI) : définition

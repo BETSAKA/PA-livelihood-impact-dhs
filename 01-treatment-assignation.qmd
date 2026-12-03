@@ -106,7 +106,8 @@ gps_2018_initial <- st_read("data/raw/mics/2018/GPS Datasets/MadagascarMICS2018G
 Une fois les données chargées, on fusionne les trois jeux de données en un seul puis visualisés sur une carte.
 
 ```{r}
-#| fig-cap: "Figure 1: DHS, MIS and MICS survey cluster locations"
+#| label: fig-survey-clusters-locations
+#| fig-cap: "DHS, MIS and MICS survey cluster locations"
 
 tmap_mode("plot")
 
@@ -148,7 +149,7 @@ gps_2021 <- check_coordinates(gps_2021_initial, contour_mada)
 Les coordonnées GPS de neuf clusters de l'enquête 2008 présentent des coordonnées GPS invalides (0,0). Un cluster de l'année 1997 et 2011 présente également des coordonnées GPS invalides.
 
 ```{r}
-
+#| label: fig-survey-clusters-after-correction
 #| fig-cap: DHS, MIS and MICS survey cluster locations after correction
 
 
@@ -1294,7 +1295,9 @@ On travaille toujours avec les portions terrestres des AP.
 
 Pour analyser l'impact des AP selon leur période de création, on spécifie, pour chaque vague d'enquête, les AP antérieures à 2008 (en vigueur à la date de référence de la vague) et l'univers de traitement (AP créées à partir de 2008, limites effectives définies plus haut : limite de création pour les AP futures, limite en vigueur pour les AP actives). On applique ensuite un buffer zone de 10 km autour de chaque groupe d'AP. Chaque groupe a été reprojeté dans le système de projection officiel de Madagascar, qui est le Laborde (EPSG : 29702) pour les calculs de distances. Nous créons ensuite une carte pour visualiser les AP et leurs zones d'influence, en prenant la vague 2008 comme exemple. Exception : pour l'enquête 1997, utilisée comme test de placebo, on applique l'état du réseau d'AP de 2008 (et donc les buffers de 2008).
 
-```{r fig.cap="Figure 5: Protected areas by period  of creation"}
+```{r}
+#| label: fig-protected-areas-by-creation-period
+#| fig-cap: "Protected areas by period of creation"
 
 # Buffer de 10 km
 buffer_dist <- 10000 
@@ -1500,7 +1503,9 @@ Les limites des AP ayant évolué au cours du temps (le fichier `dynamic_wdpa.gp
 
 Les AP encore au statut "Proposed" (jamais officialisées pendant la période d'étude) sont exclues du jeu d'analyse : les clusters proches de ces AP sont classés **Control**, conformément au pré-analyse plan (aucune restriction n'existait pendant les enquêtes). Les clusters exposés à une AP antérieure à 2008 restent **Excluded**, y compris lorsque la zone chevauche celle d'une AP post-2008 (PAP : la date de création la plus ancienne l'emporte). Dans la spécification principale, les catchments de la **Rivière Nosivolo** (décision G1 de l'équipe, cf. section dédiée) et de toute **AP sans date individuelle résolue** (aucune après l'audit de novembre 2026) sont également **Excluded** — ces zones ne deviennent jamais des contrôles, et les AP correspondantes ne sont ni traitées ni contrôles éligibles ; elles restent en revanche dans le jeu de conservation source.
 
-```{r fig.cap="Figure 6: DHS survey clusters relative to existing protected areas"}
+```{r}
+#| label: fig-dhs-clusters-protected-areas
+#| fig-cap: "DHS survey clusters relative to existing protected areas"
 
 # Helpers réutilisables définis plus haut : pa_states_analysis, pa_states_fixed,
 # survey_reference_date(), pa_first, pa_universe_ids, pa_pre_ids,
@@ -1996,6 +2001,9 @@ boundary_sensitivity
 
 
 ```{r}
+#| label: fig-clusters-treatment-groups
+#| fig-cap: "Survey clusters by treatment group relative to protected areas"
+
 tmap_mode("plot")
 
 # Order panels by analytical role rather than calendar alone: the three DHS

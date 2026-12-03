@@ -93,7 +93,10 @@ gps_2021 <- check_coordinates(gps_2021_initial, contour_mada)
 ```
 
 
-```{r fig.cap="Figure 2: Protected Areas in Madagascar"}
+```{r}
+#| label: fig-pa-map-5km
+#| fig-cap: "Protected areas in Madagascar"
+
 library(wdpar)
 
 # Load WDPA data
@@ -172,7 +175,9 @@ tm_add_legend(type = "polygons", fill = c("blue", "darkgreen"), labels = c("Befo
 ```
 
 
-```{r DHS survey clusters relative to existing protected areas}
+```{r}
+#| label: fig-dhs-clusters-existing-pa
+#| fig-cap: "DHS survey clusters relative to existing protected areas"
 
 
 # Classification des clusters-----------------------------------------------
@@ -677,6 +682,9 @@ if(file.exists("data/derived/spatial_covars_staggered_5km.rds")) {cat("Le fichie
 Nous calculons ici l'évolution annuelle du SPEI, à l'échelle de 12 mois, pour un cluster pour la période de 1980 - 2021.
 
 ```{r}
+#| label: fig-spei-demo-5km
+#| fig-cap: "Annual SPEI for an example cluster, 5-km buffer"
+
 library(SPEI) # Calcul de l'indice SPEI
 library(labelled) # Manipulation des labels
 library(tibbletime) # Manipulation des données temporelles 
@@ -1140,6 +1148,9 @@ Après le matching, nous obtenons:
 Nous allons vérifier l'équilibre relatif des variables mesurées dans des unités différentes avant le matching pour mesurer l'écart entre les moyennes des covariables dans les groupes de traitement et de contrôle pour un buffer de 5 km.
 
 ```{r}
+#| label: fig-balance-before-5km
+#| fig-cap: "Covariate distributions before matching, 5-km buffer"
+
 # Load (même harmonisation de suffixes que le chunk de chargement)
 hr_list <- setNames(
   lapply(yrs, function(y) load_hr_5km(y)),
@@ -1236,6 +1247,9 @@ Ci-suit le test de l'équilibre après l'appariement pour chaque covariable d'ap
 ##### Checking covariate balance: test after matching
 
 ```{r}
+#| label: fig-balance-after-5km
+#| fig-cap: "Covariate distributions after matching, 5-km buffer"
+
 # Balance test after matching: Quantile- quantile QQ Plot analysis
 library(ggpubr) # ggqqplot
 
@@ -1385,6 +1399,9 @@ rm(sf_dynamic_wdpa_sens, dynamic_wdpa_metadata_sens)
 ```
 
 ```{r}
+#| label: fig-wealth-2x2-es-5km
+#| fig-cap: "2×2 DiD and event-study estimates for wealth, 5-km buffer"
+
 # 2X2 DiD----------------------------------------------
 library(fixest)
 library(broom)
@@ -1632,6 +1649,9 @@ Dans l'analyse par event study (staggered adoption), un test de pre-trend a ét�
 Cette partie estime les effets sur les inégalités pour vérifier l'hypothèse 2: Les aires protégées exacerbent les inégalités économiques, car ce sont les personnes les plus aisées ou les mieux connectées qui profitent le plus des avantages.
 
 ```{r}
+#| label: fig-wealth-zscore-es-5km
+#| fig-cap: "Event study for wealth z-score, 5-km buffer"
+
 # Staggered DiD-----------------------------------------
 yvar <- "zscore_wealth"
 
@@ -1694,6 +1714,9 @@ Le modèle event study ne met en évidence aucune tendance significative avant l
 Cette partie mesure l'effet du traitement à différents points de la distribution du zscore de l'indice de richesse: au niveau des ménages les plus pauvres (quantiles bas), la classe moyenne et au niveau des ménages les plus aisés (quantiles élevés).
 
 ```{r}
+#| label: fig-qte-cic-5km
+#| fig-cap: "Quantile treatment effects for wealth, 5-km buffer"
+
 # Quantile treatment effects
 # Testing Quantile treatment effect------------------------------
 library(qte)
@@ -1755,6 +1778,9 @@ Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE =
 Cette partie vérifie l'hypothèse 3 portant sur l'hétérogénéité des effets selon le type de gouvernance des aires protégées.
 
 ```{r}
+#| label: fig-iucn-heterogeneity-5km
+#| fig-cap: "2×2 DiD and event study by PA type, 5-km buffer"
+
 # DID 2x2-----------------------------------------------------
 dat2 <- dat_5km %>%
   mutate(
@@ -1946,6 +1972,8 @@ L'analyse en event study confirme l'absence d'effet significatif avant le traite
 ```{r}
 #| label: classification-15km
 #| eval: true
+#| fig-cap: "Protected areas and DHS clusters, 15-km buffer"
+
 library(dplyr)
 library(sf)
 library(tmap)
@@ -2849,6 +2877,8 @@ Cette étape vérifie l'équilibre relatif des variables mesurées dans des unit
 ```{r}
 #| label: balance-before-15km
 #| eval: true
+#| fig-cap: "Covariate distributions before matching, 15-km buffer"
+
 # Load 
 hr_list <- setNames(
   lapply(yrs, function(y) read_rds(paste0("data/derived/hr_", y, "_final_15km.rds"))),
@@ -2943,6 +2973,8 @@ L'analyse de l'équilibre avant appariement montre que, pour la plupart des ann�
 ```{r}
 #| label: balance-after-15km
 #| eval: true
+#| fig-cap: "Covariate distributions after matching, 15-km buffer"
+
 # Balance test after matching: Quantile- quantile QQ Plot analysis
 check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
   
@@ -3062,6 +3094,8 @@ L'indice de richesse utilisé dans cette section est celui défini dans le plan 
 ```{r}
 #| label: did2x2-15km
 #| eval: true
+#| fig-cap: "2×2 DiD and event-study estimates for wealth, 15-km buffer"
+
 # 2X2 DiD----------------------------------------------
 library(fixest)
 library(broom)
@@ -3290,6 +3324,8 @@ Les tests placebo (1997-2008) montre l'absence de d'effet avant la création des
 ```{r}
 #| label: qte-cic-15km
 #| eval: true
+#| fig-cap: "Quantile treatment effects for wealth, 15-km buffer"
+
 # Quantile treatment effects
 # Testing Quantile treatment effect------------------------------
 library(qte)
@@ -3354,6 +3390,8 @@ Pour le placebo (1997-2008), Les ménages les plus pauvres semblent peu affecté
 ```{r}
 #| label: staggered-zscore-15km
 #| eval: true
+#| fig-cap: "Event study for wealth z-score, 15-km buffer"
+
 # Staggered DiD-----------------------------------------
 yvar <- "zscore_wealth"
 
@@ -3416,6 +3454,8 @@ Le modèle event study ne met en évidence aucune tendance significative avant l
 ```{r}
 #| label: heterogeneity-iucn-15km
 #| eval: true
+#| fig-cap: "2×2 DiD and event study by PA type, 15-km buffer"
+
 # DID 2x2-----------------------------------------------------
 dat2 <- dat_15km %>%
   mutate(
@@ -3806,6 +3846,9 @@ Cette partie présente le tes tests multiples sur les variables de résultat et 
 H2-effect on inequalities: PA exacerbate economic inequalities, as better-off or better-connected individuals capture most of the benefits (tourism jobs, development projects).
 
 ```{r}
+#| label: fig-h2-event-study
+#| fig-cap: "Event study for wealth z-score, 2-year bins"
+
 # NB : fuzzySim était chargé ici mais jamais utilisé ; bibliothèque retirée
 # (package non installé, aucun appel dans le chapitre).
 library(did2s)

@@ -288,6 +288,8 @@ balance_results
 L'analyse des distributions des covariables avant le matching montrent un déséquilibre important entre les groupes de traitement et de contrôle. En 1997, l'équilibre des covariables est partiellement atteint. Deux variables montrent un déséquilibre dont la couverture forestière en 2000 (avec un SMD = 0.15) et l'accessibilité en 2000 (avec un SMD = 0.17). Cela montre des différences structurelles persistantes entre les groupes. En 2008, l'équilibre est globalement satisfaisant, avec un léger déséquilibre pour la variable densité de population avec un SMD égale à 0.10, tandis que l'ensemble des autres covariables présente un SMD inférieur à 0.05. En 2011, tous les covariables sont bien équilibrées sauf pour la variable densité de population. Cette dernière montre un déséquilibre modéré dont la SMD est égale à 0.15. Cela suggère une certaine hétérogénéité territoriale entre les zones traitées et non traitées. Cette année est celle où le matching est le plus performant. En 2013, la majorité des covariables sont équilibrées mais le temps de déplacement reste déséquilibré avec un SMD égale à 0.14. Cela indique l'existence d'une différence persistante d'accessibilité entre les groupes. En 2016, toutes les covariables présentent un SMD inférieur au seuil de 0.1, qui indique un équilibre satisfaisant entre les groupes. En 2021, plusieurs covariables présentent un léger déséquilibre. Les groupes restent structurellement différents en termes de contexte géographique et socio-démographique.
 
 ```{r}
+#| label: fig-covariate-density-before
+#| fig-cap: "Density plots of matching variables before matching, by survey year"
 # Load data before matching
 hr_1997_final <- readRDS("data/derived/hr_1997_final.rds")
 hr_2008_final <- readRDS("data/derived/hr_2008_final.rds")
@@ -376,6 +378,8 @@ Ces graphiques présentent la distribution des covariables avant le matching ent
 Le test après appariement sera un test visuel de la qualité du matching en comparant la distribution de chaque covariable à partir d'un plot. La méthode graphique offre une vue d'ensemble de la distribution des covariables. Le graphique facilite ainsi l'identification des déséquilibres à différents niveaux de la distribution. Lorsque les points Q-Q plot se situent près de la diagonale, le quantile des deux distributions sont similaires, signalant ainsi un bon équilibre. Si les points s'écartent de la diagonale, cela indique que la distribution de l'échantillon diffère de la distribution théorique.
 
 ```{r}
+#| label: fig-covariate-density-after
+#| fig-cap: "Density plots of matching variables after matching, by survey year"
 # Load matched data
 matched_list <- setNames(
   lapply(yrs, function(y) read_rds(glue::glue("data/derived/data_matched_{y}.rds"))),
@@ -428,6 +432,8 @@ purrr::walk(yrs, function(y){
 #### Balance test after matching: Histogram
 
 ```{r}
+#| label: fig-mirror-histograms-after
+#| fig-cap: "Mirror histograms of matching variables after matching, by survey year"
 
 plot_mirror_hist <- function(year, variable){
   
@@ -526,6 +532,8 @@ wrap_plots(plots[grep("^slope_2000", names(plots))], ncol = 3)
 L'histogramme compare les moyennes des variables de contrôle après le matching entre les groupes de traitement (en bleu) et de contrôle (en vert) pour chaque année.
 
 ```{r}
+#| label: fig-love-plot
+#| fig-cap: "Love plot of covariate balance before and after matching"
 library(gt)
 
 # SMD
