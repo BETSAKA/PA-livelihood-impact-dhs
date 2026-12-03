@@ -696,9 +696,9 @@ write_rds(h2_2x2_plot, "paper/figures/h2_2x2_plot.rds")
 #| label: h2-supplementary-dispersion
 # Analyse SUPPLÉMENTAIRE, NON PRÉENREGISTRÉE : l'issue H2 préenregistrée reste
 # le z-score signé au niveau du ménage (ci-dessus). On complète ici par une
-# estimation 2×2 sur la dispersion intra-grappe de la richesse (écart-type et
-# IQR du centile de richesse rurale non normalisé), calculées en 03 au niveau
-# grappe (wealth_sd_cluster, wealth_iqr_cluster).
+# estimation 2×2 sur cinq mesures directes de dispersion intra-grappe :
+# écart-type, IQR, écart absolu moyen, écart p90-p10 et Gini corrigé du biais
+# de petit échantillon. Elles sont calculées en 03 sur le centile non normalisé.
 #
 # Unité d'analyse : la grappe appariée × vague. Les contrôles sont les
 # covariables de niveau grappe du PAP (SPEI t−1 + les cinq covariables
@@ -731,26 +731,26 @@ f_clust <- function(yvar) {
     main    = feols(fs, data = main, vcov = "hetero"))
 }
 
-m_sd  <- f_clust("wealth_sd_cluster")
-m_iqr <- f_clust("wealth_iqr_cluster")
+dispersion_outcomes <- c(
+  "wealth_sd_cluster", "wealth_iqr_cluster", "wealth_mad_cluster",
+  "wealth_p90_p10_cluster", "wealth_gini_cluster")
+disp_models <- setNames(lapply(dispersion_outcomes, f_clust),
+                        dispersion_outcomes)
 
-h2_supp <- bind_rows(
-  did_row(m_sd$placebo, 2008, vc = "hetero"),
-  did_row(m_sd$main, 2021, vc = "hetero"),
-  did_row(m_iqr$placebo, 2008, vc = "hetero"),
-  did_row(m_iqr$main, 2021, vc = "hetero"),
-  .id = "outcome"
-) |>
-  mutate(outcome = recode(outcome,
-                          "1" = "wealth_sd_cluster",
-                          "2" = "wealth_iqr_cluster"),
-         period = if_else(year == 2008, "1997-2008 (placebo)",
-                          "2008-2021 (effect)"))
+h2_supp <- imap_dfr(disp_models, function(mod, outcome) {
+  bind_rows(
+    did_row(mod$placebo, 2008, vc = "hetero"),
+    did_row(mod$main, 2021, vc = "hetero")) |>
+    mutate(outcome = outcome,
+           period = if_else(year == 2008, "1997-2008 (placebo)",
+                            "2008-2021 (effect)"))
+})
 
 write_csv(h2_supp, "output/did_2x2_h2_supplementary_dispersion.csv")
-etable(m_sd$placebo, m_sd$main, m_iqr$placebo, m_iqr$main,
-       headers = c("SD grappe — placebo", "SD grappe — effet",
-                   "IQR grappe — placebo", "IQR grappe — effet"))
+modelsummary::modelsummary(
+  setNames(lapply(disp_models, `[[`, "main"), dispersion_outcomes),
+  coef_map = c("treat_post" = "Treatment × post"),
+  gof_omit = ".*")
 ```
 
 ## Estimation statique

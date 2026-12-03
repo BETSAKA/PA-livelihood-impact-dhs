@@ -220,6 +220,26 @@ wealth_dispersion_clusters <- imap_dfr(wave_files, function(path, yr) {
       n_hh_cluster = n(),
       wealth_sd_cluster  = sd(wealth_centile_rural_weighted, na.rm = TRUE),
       wealth_iqr_cluster = IQR(wealth_centile_rural_weighted, na.rm = TRUE),
+      wealth_mad_cluster = mean(abs(wealth_centile_rural_weighted -
+                                      mean(wealth_centile_rural_weighted,
+                                           na.rm = TRUE)), na.rm = TRUE),
+      wealth_p90_p10_cluster =
+        quantile(wealth_centile_rural_weighted, .9, na.rm = TRUE,
+                 names = FALSE) -
+        quantile(wealth_centile_rural_weighted, .1, na.rm = TRUE,
+                 names = FALSE),
+      # Finite-sample corrected Gini. The registered signed within-cluster
+      # z-score is retained above; these direct dispersion outcomes are
+      # corrective, explicitly non-preregistered tests of the intended H2.
+      wealth_gini_cluster = {
+        x <- sort(wealth_centile_rural_weighted[
+          is.finite(wealth_centile_rural_weighted)])
+        n <- length(x)
+        if (n < 2L || sum(x) <= 0) NA_real_ else {
+          g <- sum((2 * seq_len(n) - n - 1) * x) / (n * sum(x))
+          g * n / (n - 1)
+        }
+      },
       .groups = "drop"
     )
 })

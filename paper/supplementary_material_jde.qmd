@@ -1,0 +1,122 @@
+---
+title: "Supplementary Materials"
+subtitle: "Can Territorial Conservation Protect Nature without Impoverishing Rural Communities?"
+bibliography:
+  - references.bib
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+  typst:
+    number-sections: true
+    lang: en
+  docx: default
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Registration and analytical status
+
+The pre-analysis plan (PAP) was posted on OSF approximately eighteen months before this revision. It was not eligible for the *Journal of Development Economics* registered-report route because the underlying surveys were already accessible. We nevertheless use the PAP as a binding record of the primary outcome, treatment radius, endpoint comparison, matching covariates, and three-hypothesis family. The manuscript distinguishes registered analyses, necessary corrections, and exploratory extensions rather than retrospectively presenting all decisions as planned.
+
+| Component | PAP | Final analysis | Status and reason |
+|---|---|---|---|
+| Primary outcome | Rural wealth percentile | Same | Registered |
+| Primary contrast | Matched 2008--2021 DID | Same | Registered |
+| Treatment | Rural cluster within 10 km of a PA created after 2008 | Legal treatment chronology reconstructed; 10 km retained | Correction of dates and treatment onset |
+| Matching | Genetic matching on five 2000 covariates | Same, run separately by wave | Registered method; implementation clarified |
+| H2 | Within-cluster wealth z-score | Reproduced, plus five cluster-level dispersion outcomes | Construct correction: the registered mean z-score is not dispersion |
+| H3 | Governance heterogeneity | IUCN strict/multiple-use proxy | Registered proxy retained, interpreted cautiously |
+| Additional waves | Endpoint DHS waves | MIS/MICS added for staggered DID | Precision and dynamic extension |
+| Power | Design-effect MDE of 7.45 percentiles | Empirical cluster-robust MDEs of 17.4 and 11.9 | Correction documented below |
+
+# What constitutes protected-area treatment?
+
+The official creation manuals describe a sequence rather than a single act: feasibility and environmental assessment; socioeconomic inventories; identification of customary rights and consultation; temporary protection; management delegation; delimitation; a management and safeguard plan; and permanent classification. The 2008 collective temporary-protection order enabled the rapid expansion of the system, including regional management and delegation arrangements. In practice, the timing and completeness of these steps varied. We therefore interpret the estimated treatment as the bundle initiated by legally effective protection, not as a homogeneous enforcement or benefit-sharing program.
+
+This distinction explains two analytical choices. First, treatment dates were reconstructed from legal and spatial records instead of treating the current WDPA year as error-free. Second, IUCN category is described as a coarse governance proxy. It cannot reveal whether consultation, compensation, enforcement, or delegated management occurred as envisaged in the manuals.
+
+# Matching, retention, and overlap
+
+```{r}
+library(tidyverse)
+read_csv("tables/jde_matching_retention.csv", show_col_types = FALSE) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3))) |>
+  knitr::kable(caption = "Wave-specific matching retention and maximum absolute standardized mean differences.")
+```
+
+![Covariate balance before and after genetic matching.](figures/matching_love_plot.png){width=95%}
+
+![Common support before matching.](figures/jde_overlap.png){width=95%}
+
+Matching retains all treated observations in the current files and reduces every reported absolute standardized mean difference below 0.1. The very large raw imbalances in some waves make the matched estimand explicitly a common-support estimand; they also motivate the alternative weighting and support analyses below.
+
+# Primary estimates and design sensitivity
+
+```{r}
+read_csv("tables/jde_key_results.csv", show_col_types = FALSE) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3))) |>
+  knitr::kable(caption = "Current headline estimates and specification-conditional 80-percent MDEs.")
+```
+
+```{r}
+read_csv("tables/jde_design_robustness.csv", show_col_types = FALSE) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3))) |>
+  knitr::kable(caption = "Sensitivity to weighting, support, and inference choices.")
+```
+
+The point estimates remain positive and range from roughly 9 to 15 wealth percentiles. The registered matched estimate and common-site restriction exclude zero at conventional levels; the unmatched regression-adjusted and pooled entropy-balanced intervals narrowly include zero. Region-level clustering produces a smaller standard error than survey-cluster clustering in this sample and is therefore not presented as mechanically more conservative.
+
+# Dynamic support
+
+```{r}
+#| label: fig-sm-event
+#| fig-cap: "Event-study estimates. Dot area and interval precision reflect the sample contributing to each bin; labels report treated observations, clusters, and protected-area sites."
+#| fig-width: 7
+#| fig-height: 4.5
+readRDS("figures/h1_event_study_plot.rds") + ggplot2::ggtitle(NULL)
+```
+
+The event-study coefficients cannot be interpreted as a balanced panel of protected areas. Later bins contain earlier adopters, whereas bins close to treatment include a broader set of sites. The figure makes this changing support visible so that apparent dynamics are not confused with a within-site trajectory.
+
+# Correction to the power calculation
+
+The PAP used a conventional design effect based on the outcome ICC, average cluster size, and a two-group comparison. That calculation did not reproduce the variance of the fitted DID interaction with unequal matching and survey weights, arm imbalance, and a finite number of treatment-assignment clusters. The final models do use cluster-robust inference; the mistake concerned the preregistered MDE, not their standard errors.
+
+For a two-sided 5-percent test and 80-percent power, we calculate
+
+$$MDE = \left(t_{0.975,G-1}+t_{0.80,G-1}\right)SE(\hat\tau).$$
+
+The fitted endpoint model has $SE(\hat\tau)=6.17$ and 187 cluster-by-wave units, implying an MDE of 17.4 wealth percentiles. The staggered model has $SE(\hat\tau)=4.23$ and 419 cluster-by-wave units, implying 11.9 percentiles. These are ex-post, specification-conditional descriptions of precision. A statistically significant estimate can be smaller than an 80-percent MDE: significance describes the realised estimate, whereas the MDE describes repeated-sampling power under a posited true effect.
+
+# Hypothesis 2: registered outcome and construct correction
+
+For household $i$ in survey cluster $c$, the PAP outcome is
+
+$$Z_{ic}=\frac{W_{ic}-\bar W_c}{s_c}.$$
+
+Its unweighted cluster mean is zero and its cluster variance is one by construction. A DID in its mean therefore cannot estimate whether the wealth distribution became more dispersed. Survey and matching weights can move the weighted mean away from zero, but that estimand is a weighted relative position, not inequality. We retain the registered analysis and add cluster-level standard deviation, interquartile range, mean absolute deviation, p90--p10 gap, and finite-sample-corrected Gini outcomes.
+
+```{r}
+disp <- read_csv("../output/did_2x2_h2_supplementary_dispersion.csv", show_col_types = FALSE)
+disp |>
+  mutate(across(c(estimate, se), ~ round(.x, 3))) |>
+  knitr::kable(caption = "Corrective tests using direct measures of within-cluster dispersion.")
+```
+
+Four main-period estimates are small relative to their standard errors. The Gini estimate is negative (−0.094, SE 0.037), which points toward compression rather than the preregistered prediction of widening. Because this is one of five corrective outcomes and was motivated after diagnosing the construct problem, it should be interpreted as suggestive.
+
+# Additional and exploratory analyses
+
+The full analysis archive also reports: alternative treatment radii and legal dates; the 1997--2008 placebo; governance interactions; child outcomes; migration-related outcomes; pseudo-panel specifications; and Rosenbaum sensitivity calculations. These analyses are supplementary because they either depart from the registered endpoint design, concern proxy outcomes, or do not identify the same causal estimand. In particular, Rosenbaum bounds assess sensitivity of matched cross-sectional contrasts to hidden assignment bias; they neither establish parallel trends nor repair time-varying unobserved confounding.
+
+# External relevance
+
+Madagascar combines globally exceptional biodiversity, high rural poverty, rapid conservation expansion, and limited administrative capacity. The protocol describes it as a continent in miniature: ecological and institutional variation is unusually large within one national legal and survey environment. This makes the case informative for other conservation frontiers in the Congo Basin, Amazonia, and South Asia, where territorial restrictions, weak implementation capacity, and livelihood dependence on land also interact. Generalisation is analytical rather than statistical: the national setting helps reveal how a common formal policy can become heterogeneous local treatment, while avoiding the legal and measurement heterogeneity of a pooled cross-country design.
+
+# Reproducibility note
+
+All headline values in the manuscript and this supplement are read from files regenerated by the analysis documents. During the audit, stale manuscript values were detected because they disagreed with a clean rebuild of the derived wealth data. The submitted results use the rebuilt files; the earlier values are not mixed with the current analysis.
