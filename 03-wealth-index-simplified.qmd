@@ -244,9 +244,45 @@ wealth_missingness <- wealth_scores %>%
 wealth_missingness
 ```
 
-## Supplementary cluster-level dispersion diagnostics
+## Interview metadata under the frozen wave convention
 
-The preregistered H2 outcome remains the **signed** within-cluster z score computed above — `(wealth_centile_rural_weighted - cluster_mean) / cluster_sd`, no `abs()`, no substitution. Because clusters contain only about 20 to 30 households, a small-sample Gini would be unstable; as supplementary descriptive diagnostics only (not preregistered outcomes), we add two cluster-level dispersion measures of the unnormalized rural wealth centile: `wealth_sd_cluster` and `wealth_iqr_cluster`.
+Actual dates and completion flags are retained for documentation using the verified timing metadata helper. They do not determine treatment assignment. Interviews in 2009 remain in nominal wave 2008. The timing audit documented 276 households in nine EAs and five PA catchments interviewed 18–196 days after their individually attributable temporary orders of 2 December 2008; they remain included under the frozen wave-level design. No interview-based restriction, cohort change or eligibility change is applied.
+
+```{r}
+#| label: retain-interview-metadata
+source("utils/jde_household_metadata.R")
+metadata_paths <- c(
+  "1997" = "data/raw/dhs/DHS_1997/MDHR31DT/MDHR31FL.DTA",
+  "2008" = "data/raw/dhs/DHS_2008/MDHR51DT/MDHR51FL.DTA",
+  "2011" = "data/raw/dhs/DHS_2011/MDHR61DT/MDHR61FL.DTA",
+  "2013" = "data/raw/dhs/DHS_2013/MDHR6ADT/MDHR6AFL.DTA",
+  "2016" = "data/raw/dhs/DHS_2016/MDHR71DT/MDHR71FL.DTA",
+  "2021" = "data/raw/dhs/DHS_2021/MDHR81DT/MDHR81FL.DTA")
+# Reattachment is idempotent: existing metadata columns are replaced, not duplicated.
+metadata_columns <- c("year_raw", "month_raw", "day_raw", "completion_raw",
+  "interview_year", "interview_month", "interview_day", "interview_date",
+  "lo", "hi", "precision", "completed", "wave", "date_source",
+  "completion_source", "date_invalid_or_coarse")
+for (yr in wealth_years) {
+  raw <- if (yr == 2018) read_spss("data/raw/mics/2018/SPSS datasets/hh.sav") else
+    read_dta(metadata_paths[[as.character(yr)]])
+  if (yr == 2018) stopifnot(all(raw$HH1 == raw$PSU))
+  metadata <- household_metadata_02(raw, yr, if (yr == 2018) "MICS" else "DHS")
+  path <- sprintf("data/derived/hh_%d_rural_simpler.rds", yr)
+  d <- read_rds(path)
+  original <- d
+  d <- select(d, -any_of(intersect(metadata_columns, names(d))))
+  d <- attach_metadata_02(d, metadata, yr)
+  d[c("hv001", "hv002")] <- original[c("hv001", "hv002")]
+  stopifnot(identical(d[names(original)], original), all(d$completed),
+            all(d$wave == yr), all(d$completion_raw == d$hv015))
+  write_rds(d, path)
+}
+```
+
+## Full-cluster dispersion outcomes and supplementary diagnostics
+
+The preregistered H2 outcome remains the **signed** within-cluster z score, `(wealth_centile_rural_weighted - cluster_mean) / cluster_sd`, for transparent reporting only; it is not an inequality measure. The principal corrective H2 outcome is `wealth_sd_cluster`, the sample SD of production rural wealth centiles. The complementary outcome is `wealth_index_A_sd_cluster`, the sample SD of fixed-scale Index A. Both use the full rural interviewed wave–EA population before matching or geographical/treatment restrictions. Valid-score counts and missingness are retained, and SD is NA with fewer than two valid observations. Existing IQR, mean absolute deviation, percentile gap and Gini calculations remain supplementary diagnostics; a Gini of ranks is not ratio-scale material inequality.
 
 ```{r}
 #| label: supplementary-dispersion
@@ -266,7 +302,14 @@ wealth_dispersion_clusters <- imap_dfr(wave_files, function(path, yr) {
     summarise(
       DHSYEAR = as.integer(yr),
       n_hh_cluster = n(),
-      wealth_sd_cluster  = sd(wealth_centile_rural_weighted, na.rm = TRUE),
+      n_wealth_valid = sum(is.finite(wealth_centile_rural_weighted)),
+      n_wealth_missing = n() - n_wealth_valid,
+      n_index_A_valid = sum(is.finite(score_A)),
+      n_index_A_missing = n() - n_index_A_valid,
+      wealth_sd_cluster = if (n_wealth_valid >= 2L)
+        sd(wealth_centile_rural_weighted, na.rm = TRUE) else NA_real_,
+      wealth_index_A_sd_cluster = if (n_index_A_valid >= 2L)
+        sd(score_A, na.rm = TRUE) else NA_real_,
       wealth_iqr_cluster = IQR(wealth_centile_rural_weighted, na.rm = TRUE),
       wealth_mad_cluster = mean(abs(wealth_centile_rural_weighted -
                                       mean(wealth_centile_rural_weighted,
@@ -292,8 +335,25 @@ wealth_dispersion_clusters <- imap_dfr(wave_files, function(path, yr) {
     )
 })
 
+stopifnot(!anyDuplicated(wealth_dispersion_clusters[c("DHSYEAR", "hv001")]))
 write_rds(wealth_dispersion_clusters,
           "data/derived/wealth_dispersion_clusters.rds")
+# Carry full-cluster outcomes downstream automatically, without manual joins.
+dispersion_columns <- c("n_hh_cluster", "n_wealth_valid", "n_wealth_missing",
+  "n_index_A_valid", "n_index_A_missing", "wealth_sd_cluster",
+  "wealth_index_A_sd_cluster", "wealth_iqr_cluster", "wealth_mad_cluster",
+  "wealth_p90_p10_cluster", "wealth_gini_cluster")
+for (yr in names(wave_files)) {
+  d <- read_rds(wave_files[[yr]]) %>%
+    select(-any_of(intersect(dispersion_columns, names(d))))
+  cluster_stats <- wealth_dispersion_clusters %>%
+    filter(DHSYEAR == as.integer(yr)) %>% select(-DHSYEAR)
+  out <- left_join(d, cluster_stats, by = "hv001", relationship = "many-to-one")
+  out$hv001 <- d$hv001
+  stopifnot(nrow(out) == nrow(d), identical(out[names(d)], d),
+            !anyNA(out$n_hh_cluster))
+  write_rds(out, wave_files[[yr]])
+}
 
 # Diagnostic : distribution des effectifs de ménages par cluster et des
 # mesures de dispersion
