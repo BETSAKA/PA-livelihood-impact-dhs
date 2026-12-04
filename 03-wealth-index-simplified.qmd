@@ -52,11 +52,11 @@ ggplot(hh21_rur, aes(x = c_hv271, y = c_hv271a)) +
 
 ```
 
-The results show near-perfect agreement between the two indices, confirming that the national wealth index can be used directly to reconstruct rural centiles, without loss of consistency. This greatly simplifies the treatment of earlier surveys (MIS 2011, 2013, 2016), where domain-specific wealth scores are not provided.
+Close rank agreement in a particular wave does not establish identical asset definitions or exact rural-specific reconstruction. The primary outcome preserves the existing national official-score-based, survey-weighted rural centiles. It measures relative rural wealth rank, not absolute poverty. Published rural-specific scores are available in 2016, 2018 and 2021; earlier waves use the validated reconstruction only for the PAP-oriented robustness outcome.
 
 ## Construction of rural wealth centiles across DHS surveys
 
-For comparability over time, we rely directly on the DHS wealth score (`hv271`) available in each household dataset. In the 1997 DHS, the wealth index is stored separately and must be merged by household identifier. For subsequent surveys (2008–2021), it is included directly in the household file.
+For the primary within-wave rural ranking, we rely directly on the DHS wealth score (`hv271`) available in each household dataset. In the 1997 DHS, the wealth index is stored separately and must be merged by household identifier. For subsequent surveys (2008–2021), it is included directly in the household file.
 
 We then define a single function that filters rural households and computes both unweighted centiles (using `ntile()`) and weighted centiles that respect the DHS survey design. Weighted centiles are calculated with the survey package using the household sampling weights (`hv005`). To avoid problems with ties in the weighted quantile thresholds, we add an infinitesimal offset to ensure strictly increasing cut-points.
 
@@ -207,6 +207,41 @@ assert_household_qc(hh18_rur, hh18_rur$hv015)
 
 # Write
 write_rds(hh18_rur, "data/derived/hh_2018_rural_simpler.rds")
+```
+
+## Alternative rural and longitudinal wealth outcomes
+
+The PAP-oriented robustness variable `wealth_centile_rural_pap` uses reconstructed rural-specific centiles for 1997, 2008, 2011 and 2013, and published rural-specific centiles for 2016, MICS 2018 and 2021. It is not a second primary outcome. Reconstruction is approximate, particularly in MIS 2011.
+
+Pooled `score_A` (34 indicators, all seven waves) is the principal complementary longitudinal outcome; `score_B` (72 indicators, 2008–2021) is the richer alternative and is intentionally missing in 1997. Complete-case survey weights sum to one per wave. Indicators use pooled weighted means and SDs; PC1 is the leading eigenvector of the weighted correlation matrix, oriented with a positive electricity loading. One pooled score centering and SD normalization gives each index pooled mean zero and SD one. Scores retain their full precision and fixed scale across waves, without within-wave reranking or standardization. Both include continuous persons per sleeping room.
+
+The executable chain and required restricted inputs are documented in [Assignment A wealth provenance](documentation/jde_revision/wealth_generation_A.md). Run `Rscript --vanilla utils/jde_generate_wealth.R` to regenerate the ignored export from raw data. The generator preserves corrected WI_02 reconstruction and final WI_03 rules/PCA; it needs no private score CSV as an upstream dependency. The join below preserves primary outcomes, weights and household keys. MICS export weights are on the original scale; production retains its existing integer truncation after multiplication by one million.
+
+MICS caveats remain: electricity includes off-network sources; pit-latrine categories differ; TV/fridge structural skips are treated as nonownership; and electric/gas cooking uses stove type where actual fuel categories are unavailable. Boat is excluded, and bank account enters B only. Agreement of ranks does not remove these measurement differences. Missing pooled scores reflect item nonresponse and remain missing.
+
+```{r}
+#| label: integrate-wealth-alternatives
+source("utils/jde_attach_wealth.R")
+wealth_score_path <- "data/derived/wealth_indices/WI03_household_scores_export.csv"
+if (!file.exists(wealth_score_path)) {
+  source("utils/jde_generate_wealth.R", local = new.env())
+}
+wealth_scores <- read_csv(wealth_score_path, show_col_types = FALSE)
+wealth_years <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
+for (yr in wealth_years) {
+  path <- sprintf("data/derived/hh_%d_rural_simpler.rds", yr)
+  d <- read_rds(path) %>%
+    select(-any_of(c("recon_rural_centile", "published_rural_centile",
+                    "score_A", "score_B", "wealth_centile_rural_pap")))
+  d <- attach_wealth_indices(d, yr, wealth_scores)
+  write_rds(d, path)
+}
+wealth_missingness <- wealth_scores %>%
+  group_by(wave) %>%
+  summarise(n_reference = n(),
+            n_missing_A = sum(is.na(score_A)),
+            n_missing_B = sum(is.na(score_B)), .groups = "drop")
+wealth_missingness
 ```
 
 ## Supplementary cluster-level dispersion diagnostics

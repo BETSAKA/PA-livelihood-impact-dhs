@@ -5,7 +5,7 @@ options(mc.cores = 2)
 suppressPackageStartupMessages({library(tidyverse); library(haven); library(sf)})
 args <- commandArgs(TRUE)
 stage <- if (length(args)) args[1] else "completion"
-stopifnot(stage %in% c("completion", "final", "validate-completion"))
+stopifnot(stage %in% c("completion", "final", "validate-completion", "wealth"))
 private <- "documentation/jde_revision/private_A"
 dir.create(private, recursive = TRUE, showWarnings = FALSE)
 waves <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
@@ -42,12 +42,13 @@ eval(
   ),
   env
 )
-for (code in chunks03[-1]) {
+selected03 <- if (stage == "wealth") chunks03[grepl("#\\| label: integrate-wealth-alternatives", chunks03)] else chunks03[-1]
+for (code in selected03) {
   eval(parse(text = code), env)
 }
 chunks04 <- qmd_chunks("04-variable-consolidation.qmd")
 # First three chunks build, write and validate; the fourth is reporting only.
-for (code in chunks04[1:3]) {
+for (code in if (stage == "wealth") list() else chunks04[1:3]) {
   eval(parse(text = code), env)
 }
 }
