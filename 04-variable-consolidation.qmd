@@ -19,6 +19,7 @@ library(sf)
 library(haven)
 library(lubridate)
 library(gt)
+source("utils/jde_upstream_checks.R")
 
 # Covariates spatio-temporelles + classification de traitement
 spatial_covars_spei <- readRDS("data/derived/spatial_covars_spei_staggered.rds")
@@ -55,6 +56,9 @@ build_year <- function(hr_object,
   
   hh_rural <- read_rds(hh_rural_path) # contient hv001/hv002 + wealth_* déjà prêts
   
+  assert_household_qc(hh_rural, hh_rural$hv015)
+  stopifnot(anyDuplicated(hr[c("hv001", "hv002")]) == 0L,
+            nrow(anti_join(hh_rural, hr, by = c("hv001", "hv002"))) == 0L)
   # Joindre covariates spatiaux + classification de groupes
   base <- hh_rural %>%
     left_join(hr, by = c("hv001", "hv002")) %>%
@@ -69,6 +73,8 @@ build_year <- function(hr_object,
     mutate(DHSYEAR = year) %>%
     relocate(DHSYEAR, .before = everything())
   
+  stopifnot(nrow(base) == nrow(hh_rural))
+  assert_household_qc(base, base$hv015)
   # Désimbriquer les covars imbriquées et appliquer la fenêtre temporelle SPEI
   #    moyenne par (hv001, hv002) pour chaque indicateur_année
   df_long <- base %>%
@@ -102,6 +108,8 @@ build_year <- function(hr_object,
     distinct(hv001, hv002, .keep_all = TRUE) %>%
     left_join(df_wide, by = c("hv001", "hv002"))
   
+  assert_household_qc(out, out$hv015)
+  stopifnot(nrow(out) == nrow(hh_rural))
   out
 }
 
@@ -138,6 +146,7 @@ hr_2021_final <- read_dta("data/raw/dhs/DHS_2021/MDHR81DT/MDHR81FL.DTA") %>%
   spei_years = 2019:2021)
 
 hr_2018_final <- read_spss("data/raw/mics/2018/SPSS datasets/hh.sav") %>%
+  completed_mics() %>%
   select(hv001 = HH1,# cluter number,
          hv002 = HH2,# household number,
          hv219 = HHSEX,# sex of hhh: 1: Masculin, 2: féminin
@@ -331,4 +340,3 @@ out %>%
   gt() %>%
   gtsave("output/obs_by_year.png")
 ```
-
