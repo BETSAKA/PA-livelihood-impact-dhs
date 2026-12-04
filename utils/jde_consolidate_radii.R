@@ -1,6 +1,10 @@
 # Reuse chapter 04 consolidation with the existing radius-specific inputs.
 # No geographic reclassification, matching or effect estimation.
-consolidate_radius_inputs <- function(build_year, allow_incomplete = FALSE) {
+consolidate_radius_inputs <- function(
+  build_year,
+  allow_incomplete = FALSE,
+  radii = names(covar_paths)
+) {
   paths <- c(
     "1997" = "data/raw/dhs/DHS_1997/MDHR31DT/MDHR31FL.DTA",
     "2008" = "data/raw/dhs/DHS_2008/MDHR51DT/MDHR51FL.DTA",
@@ -15,7 +19,7 @@ consolidate_radius_inputs <- function(build_year, allow_incomplete = FALSE) {
     "15" = "data/derived/spatial_covars_spei_staggered_15km.rds"
   )
   status <- list()
-  for (radius in names(covar_paths)) {
+  for (radius in radii) {
     e <- new.env(parent = environment(build_year))
     e$all_covars <- readRDS(covar_paths[[radius]]) %>%
       dplyr::select(
@@ -110,6 +114,15 @@ consolidate_radius_inputs <- function(build_year, allow_incomplete = FALSE) {
     )
   }
   status <- dplyr::bind_rows(status)
-  readr::write_csv(status, "data/derived/radius_upstream_status.csv")
+  status_path <- "data/derived/radius_upstream_status.csv"
+  # Partial rerun (radii subset): merge with the recorded rows of the other
+  # arms instead of replacing the whole manifest.
+  if (length(radii) < length(names(covar_paths)) && file.exists(status_path)) {
+    prev <- read.csv(status_path)
+    prev <- prev[!prev$radius_km %in% as.integer(radii), , drop = FALSE]
+    status <- dplyr::bind_rows(prev, status)
+    status <- status[order(status$radius_km, status$wave), ]
+  }
+  readr::write_csv(status, status_path)
   status
 }
