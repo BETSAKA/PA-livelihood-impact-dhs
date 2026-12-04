@@ -501,8 +501,8 @@ tc_classification_invariants <- function(
   universe_ids = state$pa_universe_ids_main,
   extra_excl_ids = state$pa_extra_excl_main
 ) {
-  # Variantes à 6 vagues (15 km, hors MICS 2018) : ne tester que les
-  # vagues présentes dans la classification.
+  # Ne tester que les vagues présentes dans la classification
+  # (les armes 5 km et 15 km passent désormais les sept vagues).
   purrr::map_dfr(
     intersect(state$survey_years, unique(class_df$DHSYEAR)),
     function(y) {
