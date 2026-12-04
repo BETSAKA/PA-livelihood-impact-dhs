@@ -587,22 +587,44 @@ event_support <- dat2 %>%
     .groups = "drop"
   )
 
+# Re-insert the omitted reference bin (-2:-1): estimate is 0 by construction
+# (no CI to draw), but its dot size reports how much treated support sits in
+# the reference period.
+ref_bin <- event_support %>%
+  filter(k == "-1") %>%
+  mutate(
+    term = "rel_year_2yr2::-1",
+    estimate = 0,
+    std.error = NA_real_, statistic = NA_real_, p.value = NA_real_,
+    conf.low = NA_real_, conf.high = NA_real_
+  )
+
 plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
   filter(grepl("^rel_year_2yr2::", term)) %>%          # <- fix
   mutate(k = sub("^rel_year_2yr2::", "", term)) %>%    # keep as string (includes "never")
   left_join(event_support, by = "k") %>%
-  mutate(k = factor(k, levels = c("-5","-4","-3","-2","0","1","2","3","4","5","never"))) %>%
+  bind_rows(ref_bin) %>%
+  mutate(
+    k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")),
+    is_ref = k == "-1",
+    label_y = ifelse(is_ref, estimate, conf.low)
+  ) %>%
   arrange(k)
 
 h1_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
   geom_hline(yintercept = 0, colour = "grey45", linewidth = .4) +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .12,
-                colour = "#315A7D", linewidth = .55) +
+  geom_errorbar(
+    data = filter(plot_did2s_2yr, !is_ref),
+    aes(ymin = conf.low, ymax = conf.high), width = .12,
+    colour = "#315A7D", linewidth = .55
+  ) +
   geom_point(aes(size = n_clusters), shape = 21, fill = "#E69F00",
              colour = "#315A7D", stroke = .45) +
-  geom_text(aes(y = conf.low, label = paste0("N=", n_households,
-                                             "; clusters=", n_clusters,
-                                             "; PAs=", n_pas)),
+  geom_text(aes(y = label_y,
+                label = paste0("N=", n_households,
+                               "; clusters=", n_clusters,
+                               "; PAs=", n_pas,
+                               ifelse(is_ref, " (ref.)", ""))),
             vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
   scale_size_area(name = "Treated survey clusters", max_size = 7) +
   labs(
@@ -610,9 +632,9 @@ h1_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
     y = "Estimated effect on wealth centile",
     title = "Impact on well-being: event study with 2-year bins",
     subtitle = "Point area shows treated-cluster support; labels report households, survey clusters and protected areas",
-    caption = "The omitted reference bin is -2 to -1 years. Error bars are 95% confidence intervals."
+    caption = "The reference bin (-2 to -1 years) is 0 by construction: no CI, its dot size shows the treated support in the reference period. Error bars are 95% confidence intervals."
   ) + 
-  scale_x_discrete(labels = bin_label) +
+  scale_x_discrete(limits = levels(droplevels(plot_did2s_2yr$k)), labels = bin_label) +
   scale_y_continuous(expand = expansion(mult = c(.30, .08))) +
   theme_minimal(base_size = 11) +
   theme(legend.position = "top", panel.grid.minor = element_blank())
@@ -812,21 +834,43 @@ etable(did2s_es_2yr, headers = "did2s event-study (2-yr bins ±10)")
 
 saveRDS(did2s_es_2yr, "paper/tables/did2s_es_2yr_zscore.rds")
 
+# Re-insert the omitted reference bin (-2:-1): estimate is 0 by construction
+# (no CI to draw), but its dot size reports how much treated support sits in
+# the reference period.
+ref_bin <- event_support %>%
+  filter(k == "-1") %>%
+  mutate(
+    term = "rel_year_2yr2::-1",
+    estimate = 0,
+    std.error = NA_real_, statistic = NA_real_, p.value = NA_real_,
+    conf.low = NA_real_, conf.high = NA_real_
+  )
+
 plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
   filter(grepl("^rel_year_2yr2::", term)) %>%          # <- fix
   mutate(k = sub("^rel_year_2yr2::", "", term)) %>%    # keep as string (includes "never")
   left_join(event_support, by = "k") %>%
-  mutate(k = factor(k, levels = c("-5","-4","-3","-2","0","1","2","3","4","5","never"))) %>%
+  bind_rows(ref_bin) %>%
+  mutate(
+    k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")),
+    is_ref = k == "-1",
+    label_y = ifelse(is_ref, estimate, conf.low)
+  ) %>%
   arrange(k)
 
 h2_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
   geom_hline(yintercept = 0, colour = "grey45", linewidth = .4) +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .12,
-                colour = "#315A7D", linewidth = .55) +
+  geom_errorbar(
+    data = filter(plot_did2s_2yr, !is_ref),
+    aes(ymin = conf.low, ymax = conf.high), width = .12,
+    colour = "#315A7D", linewidth = .55
+  ) +
   geom_point(aes(size = n_clusters), shape = 21, fill = "#E69F00",
              colour = "#315A7D", stroke = .45) +
-  geom_text(aes(y = conf.low, label = paste0("n=", n_households,
-                                             "; ", n_clusters, " sites")),
+  geom_text(aes(y = label_y,
+                label = paste0("n=", n_households,
+                               "; ", n_clusters, " sites",
+                               ifelse(is_ref, " (ref.)", ""))),
             vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
   scale_size_area(name = "Treated survey clusters", max_size = 7) +
   labs(
@@ -834,9 +878,9 @@ h2_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
     y = "Estimated effect on z-score of wealth centile",
     title = "Impact on inequalities: event study with 2-year bins",
     subtitle = "Point area shows treated-site support; labels report treated households and survey clusters",
-    caption = "The omitted reference bin is −2 to −1 years. Error bars are 95% confidence intervals."
+    caption = "The reference bin (−2 to −1 years) is 0 by construction: no CI, its dot size shows the treated support in the reference period. Error bars are 95% confidence intervals."
   ) + 
-  scale_x_discrete(labels = bin_label) +
+  scale_x_discrete(limits = levels(droplevels(plot_did2s_2yr$k)), labels = bin_label) +
   theme_minimal(base_size = 11) +
   theme(legend.position = "top", panel.grid.minor = element_blank())
 
@@ -1068,16 +1112,29 @@ tidy_es <- function(mod, type){
     filter(grepl("^rel_year_2yr2::", term)) |>
     mutate(
       k = sub("^rel_year_2yr2::", "", term),
-      k = factor(k, levels = c("-5","-4","-3","-2","0","1","2","3","4","5","never")),
+      k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")),
       type = type
     ) |>
     arrange(k)
 }
 
+# Re-insert the omitted reference bin (-2:-1) for each model: 0 by construction,
+# no CI to draw.
+es_k_levels <- c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")
+ref_rows <- tibble::tibble(
+  type = c("strict", "multi", "both"),
+  k = factor("-1", levels = es_k_levels),
+  estimate = 0,
+  std.error = NA_real_,
+  conf.low = NA_real_,
+  conf.high = NA_real_
+)
+
 es_all <- bind_rows(
   tidy_es(did2s_es_2yr_strict, "strict"),
   tidy_es(did2s_es_2yr_multi,  "multi"),
-  tidy_es(did2s_es_2yr_both,   "both")
+  tidy_es(did2s_es_2yr_both,   "both"),
+  ref_rows
 )
 
 pd <- position_dodge(width = 0.3)
@@ -1085,13 +1142,17 @@ pd <- position_dodge(width = 0.3)
 h3_event_study_plot <- ggplot(es_all, aes(k, estimate, colour = type)) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   geom_point(position = pd) +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2, position = pd) +
+  geom_errorbar(
+    data = filter(es_all, !is.na(conf.low)),
+    aes(ymin = conf.low, ymax = conf.high), width = .2, position = pd
+  ) +
   labs(
     x = "Year-to-treatment (2-year bins, ±10)",
     y = "Estimated effect on wealth centile",
-    title = "Event-study (did2s): strict vs multi vs pooled"
+    title = "Event-study (did2s): strict vs multi vs pooled",
+    subtitle = "Reference bin (-2 to -1 years) fixed at 0 by construction"
   ) +
-  scale_x_discrete(labels = bin_label)
+  scale_x_discrete(limits = levels(droplevels(es_all$k)), labels = bin_label)
 
 write_rds(h3_event_study_plot, "paper/figures/h3_event_study_plot.rds")
 
