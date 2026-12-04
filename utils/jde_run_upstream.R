@@ -47,8 +47,9 @@ for (code in selected03) {
   eval(parse(text = code), env)
 }
 chunks04 <- qmd_chunks("04-variable-consolidation.qmd")
-# First three chunks build, write and validate; the fourth is reporting only.
-for (code in if (stage == "wealth") list() else chunks04[1:3]) {
+# First three chunks build/write/check the primary arm; fourth builds radius inputs.
+# Reporting is excluded.
+for (code in if (stage == "wealth") list() else chunks04[seq_len(if (stage == "final") 4L else 3L)]) {
   eval(parse(text = code), env)
 }
 }
@@ -136,3 +137,5 @@ print(report)
 cat(
   "PASS: completion, primary invariance, controls/classification and corrected-cache checks\n"
 )
+
+if (stage == "final") source("utils/jde_validate_upstream.R", local = new.env())
