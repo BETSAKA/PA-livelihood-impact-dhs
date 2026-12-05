@@ -36,6 +36,10 @@ Execute only the assignment explicitly authorized in the current conversation. C
 
 Do **not** implement interview-based treatment status, endpoint timing restrictions, common-PA eligibility restrictions, exclusion of the earliest cohort or of PAs lacking PA-specific pretreatment observations. No additional legal-date research, optimization investigation, wealth-index redesign, spatial-inference audit, or new power methodology. Do not promote older common-PA sensitivity results into a required identification check; if existing exploratory code remains, label it accordingly and do not report stale estimates.
 
+### Dated revision decisions
+
+- **2026-12-06 (Assignment D, author decision): child-health outcomes withdrawn from this submission.** For scope, measurement and identification reasons — not significance — chapter `08-child-health-outcomes.qmd` is deleted from the reproduction book and no new child-health estimations are authorized (no HAZ/hemoglobin/mortality specifications). Git history preserves the chapter; the child-health audit remains in `documentation/jde_revision/child_health_audit/`. Manuscript/supplement updates are deferred to Assignment E. Chapter renumbering map: 09-household-deplacement-outcomes → 08, 10-sensitivity-checks → 09, 11-puissance-test → 10, 12-conclusion → 11, 13-references → 12. Historical one-off drivers, dated audits and old commit IDs keep the old chapter numbers. This decision does not modify the frozen executed specification manifest.
+
 ## Local technical references
 
 Read only the references relevant to the authorized assignment. Confirm exact local paths and latest versions rather than assuming old line numbers still apply.
