@@ -47,9 +47,7 @@ var_labels <- c(
   "treat_post" = "Treatment × Post",
   "treat"      = "Treatment",
   "post"       = "Post",
-  "spei_wc_n_2"= "SPEI (t-2)",
   "spei_wc_n_1"= "SPEI (t-1)",
-  "spei_wc_n"  = "SPEI (t)",
   "treecover_area_2000"     = "Tree cover 2000",
   "slope_2000"              = "Slope 2000",
   "elevation_2000"          = "Elevation 2000",
@@ -66,18 +64,20 @@ survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
 }
 
-# Contrôles harmonisés approuvés (révision JDE, spécification figée) : SPEI
-# t-2, t-1 et t, sexe et âge du chef de ménage, et les cinq covariables de
-# matching (millésimes 2000). Écart documenté par rapport au PAP, qui ne
-# prescrivait que le SPEI de l'année précédant l'enquête (t-1) ; voir la
-# spécification CTRL_H1 de documentation/jde_revision/specification_manifest_C.csv.
-controls_h1 <- c(
-  "spei_wc_n_2", "spei_wc_n_1", "spei_wc_n",
-  "hv219", "hv220",
+# Contrôles du PAP : SPEI de l'année précédant l'enquête (t-1 uniquement),
+# sexe et âge du chef de ménage, et les covariables de matching (millésimes 2000).
+# Décision de l'auteur (5 décembre 2026) : l'harmonisation entre les rayons
+# 5/10/15 km suit le PAP — contrôle SPEI t-1 uniquement. Vérification de la
+# référence temporelle : `spei_wc_n_1` = `spei_wc_<vague - 1>` = moyenne
+# annuelle du SPEI (échelle 12) de l'année civile précédant la vague
+# (utils/spei_precompute.R ; fenêtre spei_years dans 04-variable-consolidation.qmd).
+# Cette spécification est identique à celle des bras de rayon du chapitre 10.
+controls_pap <- c(
+  "spei_wc_n_1", "hv219", "hv220",
   "treecover_area_2000", "slope_2000", "elevation_2000",
   "population_count_2000", "traveltime_2000_2000"
 )
-fs_controls <- paste(controls_h1, collapse = " + ")
+fs_controls <- paste(controls_pap, collapse = " + ")
 
 # Chargement des données via le loader JDE (spécification "original", 10 km) :
 # mêmes échantillons appariés en cache, colonnes de poids normalisées
@@ -208,7 +208,7 @@ stopifnot(
 h1_m_main_2x2 <- feols(f_main, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
 
 # Validation C1 : complete-case, effectifs ménages/EA/AP par vague et groupe
-cc_vars <- c(yvar, controls_h1)
+cc_vars <- c(yvar, controls_pap)
 h1_sample_counts <- dat %>%
   st_drop_geometry() %>%
   mutate(complete_case = complete.cases(.[cc_vars])) %>%
@@ -537,7 +537,7 @@ fs_support
 did2s_static <- did2s(
   data        = dat2,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -573,7 +573,7 @@ dat2 <- dat2 |>
 did2s_es_2yr <- did2s(
   data        = dat2,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_2yr2, ref = c("-1", "never")),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
