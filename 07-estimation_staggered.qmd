@@ -1842,9 +1842,12 @@ stopifnot("C3 : ensemble de grappes correctives != ensemble apparié du chapitre
 # famille de révision = les deux tests endpoint correctifs (C16, C17).
 c3_results <- bind_rows(c3_env$fits) |>
   relocate(spec_id, analysis, row_type, term)
+# Famille corrective de révision : les DEUX tests endpoint uniquement
+# (les placebos restent des diagnostics, hors famille substantive — protocole).
 c3_idx <- which(c3_results$spec_id %in% c("C16", "C17") &
                   c3_results$row_type == "effect" &
-                  c3_results$term == "treat_post")
+                  c3_results$term == "treat_post" &
+                  !grepl("placebo", c3_results$analysis))
 c3_results$p_BH <- NA_real_
 c3_results$adjust_family <- NA_character_
 c3_results$adjust_family[c3_idx] <-
