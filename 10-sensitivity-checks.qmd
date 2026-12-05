@@ -4585,16 +4585,60 @@ years_data <- list(
   "2021" = data_matched_2021
 )
 
-results_all <- lapply(names(years_data), function(year) {
-  df <- years_data[[year]]
-  treated <- df$wealth_centile_rural_simple[df$GROUP == "Treatment"]
-  control <- df$wealth_centile_rural_simple[df$GROUP == "Control"]
+# Reconstruction des paires réelles issues de l'allocation d'appariement
+# génétique original (figée en B2) : psens calcule les bornes de Rosenbaum du
+# test de rang signé APPARIÉ — x et y doivent être alignés par paire. Les
+# indices de paires de matching_result_<année> (pair_index_treated[i] <->
+# pair_index_control[i]) désignent les ménages dans la grille d'éligibilité
+# de production, reconstruite ici à partir des intrants hr finalisés
+# (recette build_eligible de production) ; les résultats appariés sont
+# ensuite alignés par identifiant de ménage (vague/EA/ménage).
+MATCHING_VARIABLES <- c("treecover_area_2000", "slope_2000", "elevation_2000",
+                        "population_count_2000", "traveltime_2000_2000")
+hh_key <- function(d) paste(d$DHSYEAR, d$hv001, d$hv002, sep = "_")
 
-  # Test de Wilcoxon pour psens
-  wilcox_test <- wilcox.test(treated, control)
+rebuild_eligible <- function(yr) {
+  readRDS(glue::glue("data/derived/hr_{yr}_final.rds")) |>
+    dplyr::filter(GROUP %in% c("Treatment", "Control")) |>
+    dplyr::mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L)) |>
+    tidyr::drop_na(dplyr::all_of(MATCHING_VARIABLES))
+}
+
+# Paires alignées + vérification de la correspondance par identifiants
+aligned_pairs <- function(year, outcome_var) {
+  df  <- years_data[[year]]
+  mr  <- readRDS(glue::glue("data/derived/matching_result_{year}.rds"))
+  elig <- rebuild_eligible(year)
+  stopifnot(
+    nrow(elig) == mr$meta$n_eligible,
+    nrow(df) == mr$meta$n_matched,
+    nrow(df) == 2 * mr$meta$n_treated,
+    length(mr$pair_index_treated) == length(mr$pair_index_control),
+    all(elig$GROUP[mr$pair_index_treated] == "Treatment"),
+    all(elig$GROUP[mr$pair_index_control] == "Control")
+  )
+  key_t <- hh_key(elig)[mr$pair_index_treated]
+  key_c <- hh_key(elig)[mr$pair_index_control]
+  df_t <- df[df$GROUP == "Treatment", , drop = FALSE]
+  df_c <- df[df$GROUP == "Control", , drop = FALSE]
+  stopifnot(
+    setequal(key_t, hh_key(df_t)),
+    setequal(key_c, hh_key(df_c))
+  )
+  treated <- df_t[[outcome_var]][match(key_t, hh_key(df_t))]
+  control <- df_c[[outcome_var]][match(key_c, hh_key(df_c))]
+  stopifnot(!anyNA(treated), !anyNA(control))
+  list(treated = treated, control = control, n_pairs = length(treated))
+}
+
+results_all <- lapply(names(years_data), function(year) {
+  pairs <- aligned_pairs(year, "wealth_centile_rural_weighted")
+
+  # Test de Wilcoxon apparié (rang signé), cohérent avec la statistique de psens
+  wilcox_test <- wilcox.test(pairs$treated, pairs$control, paired = TRUE)
 
   # Sensibilité sur les p-values
-  res_p <- psens(x = treated, y = control, Gamma = 3, GammaInc = 0.5)
+  res_p <- psens(x = pairs$treated, y = pairs$control, Gamma = 3, GammaInc = 0.5)
 
   list(
     Year = year,
@@ -4605,29 +4649,25 @@ results_all <- lapply(names(years_data), function(year) {
 print(results_all)
 
 # Extraire les résultats dans un tibble
-# NB : les bornes de Hodges-Lehmann (hlsens) exigeaient un appariement 1:1
-# (x et y de même longueur) ; le design final d'appariement par profils ATT
-# équilibrés produit des groupes de tailles inégales avec poids d'appariement,
-# rendant hlsens inapplicable. La sensibilité aux valeurs non observées est
-# conservée via psens (bornes Gamma sur la p-value), compatible avec des
-# groupes inégaux.
+# Les paires 1:1 reconstruites ci-dessus rendent psens applicable tel quel.
+# La borne de Hodges-Lehmann (hlsens) reste hors de la convention de
+# rapportation gelée : seule la sensibilité de la p-value (psens, bornes
+# Gamma) est produite.
 results_tbl <- lapply(names(years_data), function(year) {
-  df <- years_data[[year]]
-  treated <- df$wealth_centile_rural_simple[df$GROUP == "Treatment"]
-  control <- df$wealth_centile_rural_simple[df$GROUP == "Control"]
+  pairs <- aligned_pairs(year, "wealth_centile_rural_weighted")
 
-  # Test de Wilcoxon
-  wilcox_test <- wilcox.test(treated, control)
+  # Test de Wilcoxon apparié
+  wilcox_test <- wilcox.test(pairs$treated, pairs$control, paired = TRUE)
 
   # Sensibilité
-  res_p <- psens(x = treated, y = control, Gamma = 3, GammaInc = 0.5)
+  res_p <- psens(x = pairs$treated, y = pairs$control, Gamma = 3, GammaInc = 0.5)
 
   # Extraire les bornes min/max pour p-value
   tibble(
     Year = year,
     Wilcoxon_p = wilcox_test$p.value,
-    Gamma_p_min = min(res_p$bounds$Upper, res_p$bounds$Lower),
-    Gamma_p_max = max(res_p$bounds$Upper, res_p$bounds$Lower)
+    Gamma_p_min = min(res_p$bounds[["Lower bound"]], res_p$bounds[["Upper bound"]]),
+    Gamma_p_max = max(res_p$bounds[["Lower bound"]], res_p$bounds[["Upper bound"]])
   )
 }) %>%
   bind_rows()
@@ -4644,14 +4684,16 @@ tbl_gt <- results_tbl %>%
   ) %>%
   cols_label(
     Year = "Survey Year",
-    Wilcoxon_p = "Wilcoxon p-value",
+    Wilcoxon_p = "Wilcoxon paired p-value",
     Gamma_p_min = "Gamma p min",
     Gamma_p_max = "Gamma p max"
   )
 
 ```
 
-Le résultat montre que les effets estimés diffèrent selon les années, mais restent globablement peu robustes face à l'hypothèse d'un biais non observé. En 2008, 2011 et 2016, les tests suggèrent un effet significatif lorsqu'on suppose l'absence de biais ( Γ = 1). cependant, cet effet disparaît rapidement dès qu'un faible déséquilibre non mesuré est introduit ( Γ \> 1). Les bornes de p-values dépassent le seuil de 0.05, remettant en question la significativité. Pour les années 1997, 2013 et 2021, aucun effet significatif n'est détecté et les bornes de sensibilité montrent qu'un biais très faible suffit à rendre les conclusions incertaines. (Les bornes de Hodges-Lehmann, qui exigent un appariement 1:1, ne sont plus calculées avec le design final d'appariement par profils ATT — cf. note du chunk.)
+Le résultat montre que les effets estimés diffèrent selon les années, mais restent globablement peu robustes face à l'hypothèse d'un biais non observé. Les bornes sont calculées sur les paires appariées réelles de l'allocation d'appariement génétique originale (revérifiée par identifiants de ménage) et sur le résultat de richesse pondéré produit. À Γ = 1 (aucun biais caché), la différence appariée est significative en 2008 (p apparié bilatéral = 0,0001 ; différence négative), en 2011 (p \< 0,0001 ; différence positive) et en 2021 (p \< 0,0001 ; différence positive) ; elle ne l'est pas en 1997, 2013, 2016 et 2018. La robustesse à un biais caché reste faible : pour 2011, la significativité tient encore à Γ = 1,5 (borne supérieure 0,026) mais disparaît à Γ = 2 (borne supérieure 0,67) ; pour 2021, elle disparaît dès Γ = 1,5 (borne supérieure 0,116) ; pour 2008, l'intervalle des p-values possibles inclut déjà, à Γ = 1,5, des valeurs de part et d'autre de 0,05. Pour les vagues sans différence significative à Γ = 1, l'intervalle s'élargit immédiatement au-delà de Γ \> 1. (La borne de Hodges-Lehmann, hlsens, reste hors de la convention de rapportation gelée ; seule la sensibilité de la p-value appariée, psens, est produite — cf. note du chunk.)
+
+**Limites de cette analyse de sensibilité appariée non pondérée.** psens évalue la sensibilité de la différence appariée intra-vague, sans pondération d'enquête : les poids hv005 utilisés par l'estimateur DID pondéré ne sont pas pris en compte (les poids d'appariement originaux valent exactement 1, seule la pondération d'enquête différencie les ménages appariés). L'analyse porte sur le niveau du résultat dans chaque vague, et non sur la différence double (post − pré) du DID ; ses bornes Γ concernent l'assignation du traitement au sein des paires appariées, et non la structure en grappes (EA × vague) de l'inférence DID. Il s'agit donc d'un diagnostic complémentaire de sensibilité aux confondeurs non observés au niveau du ménage, et non d'une sensibilité de l'estimation DID elle-même.
 
 ## Effets hétérogènes
 
