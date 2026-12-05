@@ -2,7 +2,7 @@
 
 Date: 2026-12-05. Branch: `jde-submission-revision`. Starting HEAD: `a4995dc0018735ec0c6bac8e87b4ff699ac15aff`; clean initial working tree.
 
-**Status: C18–C20 executed and validated; C21 numerical implementation complete, chapter 10 integration blocked by automatic approval review. C4 is not claimed fully complete.** The explicitly authorized chapter 10 replacement is prepared in `documentation/jde_revision/chapter10_C4_multiple_testing_proposed.qmd`; the original chapter 10 remains unchanged. No full rendering or manuscript revision was attempted.
+**Status: C18–C21 complete.** On 2026-12-05 the user explicitly authorized the prepared chapter 10 multiple-testing replacement. It was applied as a targeted section edit and committed separately as `395e223`. Only the modified section was validated; no further analysis, estimation rerun or book rendering was performed.
 
 ## Commits
 
@@ -12,7 +12,9 @@ Date: 2026-12-05. Branch: `jde-submission-revision`. Starting HEAD: `a4995dc0018
 - `3d8392c`: exact BH families, membership/exclusion exports, chapter 07 integration and reviewable chapter 10 replacement.
 - `86c8dbd`: targeted C3 covariance-repair diagnostic and final C4 export validation.
 - `701a0a1`: validated aggregate outputs, model-generated tables/figures and provenance.
-- This handover/manifest commit records executed C18–C20 and `computed_C4_chapter10_blocked` for C21.
+- `bc935c5`: initial handover and manifest, with chapter 10 integration then blocked.
+- `395e223`: explicitly approved chapter 10 multiple-testing replacement, validated and committed separately.
+- Completion documentation commit: manifest C18–C21 all `executed_C4`; handover and local progress updated.
 
 All work stayed serially on the revision branch, with private intermediates/logs isolated in the ignored `documentation/jde_revision/private_C4/`. Nothing was pushed. No raw or derived household records, household/EA/PA identifiers, coordinates, private logs, credentials or private absolute paths are committed.
 
@@ -120,7 +122,7 @@ The supported second-stage design has 15/15 rank. Export: 15 category-specific c
 
 C3 model-object exports are reused; the corrective adjustment reproduces C3 exactly. No H2 specification or production output was changed. Raw/adjusted p-values, family size, exact test names, outcome, units and inference are exported. The 48-row membership ledger includes exactly four endpoint-family members; placebos, all staggered/dynamic estimates and individual H3 category effects are explicitly excluded.
 
-The pre-existing exploratory eleven-test H2 static/dynamic family was regenerated from C3 exports, separately labelled `exploratory_H2_static_plus_dynamic_11_tests`. No new exploratory models were fitted. The proposed chapter 10 correction removes duplicate model estimation and stale numerical prose, reads the frozen families and separately labelled existing exploratory table, and replaces the old H3 four-test subgroup/placebo FDR presentation. **This replacement remains unapplied because of the block described below; the live chapter's old FDR prose/code is therefore still stale.**
+The pre-existing exploratory eleven-test H2 static/dynamic family was regenerated from C3 exports, separately labelled `exploratory_H2_static_plus_dynamic_11_tests`. No new exploratory models were fitted. The proposed chapter 10 correction removes duplicate model estimation and stale numerical prose, reads the frozen families and separately labelled existing exploratory table, and replaces the old H3 four-test subgroup/placebo FDR presentation. **Applied in `395e223`: the live chapter now presents the frozen endpoint families and the separate exploratory H2 table.**
 
 ## Validation and C3 covariance warning
 
@@ -132,7 +134,7 @@ The pre-existing exploratory eleven-test H2 static/dynamic family was regenerate
 - Every reported linear contrast uses the full covariance and agrees with the independent scalar variance identity. All 33 endpoint/static export rows reproduce fitted coefficients, SEs, CIs and p-values exactly.
 - All unsupported dynamic/reference entries are NA, not zero; 20 dynamic estimates/contrasts are finite.
 - BH independently reproduced with ordered reverse cumulative minima; exact four-member inclusion ledger verified.
-- Chapter 07 source before H3 is identical to starting HEAD; H1/H2 outputs, upstream inputs and manuscript/supplementary sources unchanged. Chapter 10 remains unchanged after its rejected write.
+- Chapter 07 source before H3 is identical to starting HEAD; H1/H2 outputs, upstream inputs and manuscript/supplementary sources unchanged. At the initial validation checkpoint, chapter 10 was still unchanged after its rejected write; the subsequent authorized section-only validation is recorded below.
 - Final CSV/manifest parsing, reviewed Git diff, aggregate-only output content and figure visual inspection completed. No full book render.
 
 **C3 warning attribution corrected:** targeted checks of the identical existing 16 endpoint/placebo fits identify repairs in **C15 endpoint/placebo, C17 endpoint/placebo, and supplementary Gini endpoint/placebo**. **C16 endpoint/placebo are unaffected**, as are the other eight supplementary dispersion fits. C15–C17 treatment estimates/SEs reproduce the prior export. Repeated warning messages can arise when the same model covariance is recomputed for printing.
@@ -153,7 +155,7 @@ Rscript --vanilla utils/check_C3_covariance_C4.R
 Rscript --vanilla utils/validate_assignment_C4.R
 ```
 
-The driver executes only the exact existing chapter data-setup expressions, then the H3 helpers; it does not refit H1/H2 or regenerate upstream files. The targeted covariance diagnostic refits the existing H2 endpoint models solely to quantify their repair, without changing any specification or writing H2 production artifacts. It uses the private C4 fitted bundle. The final validation is adapted to the present blocked chapter 10 status and must be updated after approval/application of that edit.
+The driver executes only the exact existing chapter data-setup expressions, then the H3 helpers; it does not refit H1/H2 or regenerate upstream files. The targeted covariance diagnostic refits the existing H2 endpoint models solely to quantify their repair, without changing any specification or writing H2 production artifacts. It uses the private C4 fitted bundle. The original full C4 validation script records the pre-integration chapter 10 state and was not rerun during the final section-only edit. The completion check used only `documentation/jde_revision/private_C4/validate_chapter10_section.R`; its successful log is `chapter10_section_validation.log`.
 
 Principal nonconfidential exports:
 
@@ -174,12 +176,20 @@ Private bundle/logs (ignored): `private_C4/models.rds`, `c3_covariance_models.rd
 
 Versions: R 4.5.1, fixest 0.13.2, did2s 1.2.0, dplyr 1.2.1, readr 2.1.5, ggplot2 4.0.0, sf 1.0.21, gt 1.1.0. At most two numerical threads, no interactive-session mutation, package upgrade or remote delegation.
 
-## Remaining blocker and safe resume
+## Final chapter 10 integration — complete
 
-Automatic approval review rejected the PA write to `10-sensitivity-checks.qmd`, stating: **“This overwrites the whole manuscript chapter … which the user excluded”**, and citing possible uncommitted changes. This conflicts with the user's explicit authorization of relevant H3/multiple-testing sections of that reproduction-book chapter; its initial and current working tree are clean. The rejection was respected and no alternative tool was used to bypass it. The permitted safe alternative—a concrete reviewable replacement—was prepared. The asynchronous question tool was itself unavailable in Posit Assistant.
+The initial automatic review blocked a whole-file write. Following the user's explicit authorization on 2026-12-05, the edit was applied as a targeted replacement from **“## Test pour l'hypothèse multiple”** to immediately before **“## Pseudo Panel”**. The replacement exactly matches `chapter10_C4_multiple_testing_proposed.qmd`; that file is retained as the approved source text.
 
-Approval needed only for replacing the section from **“## Test pour l'hypothèse multiple”** up to, but excluding, **“## Pseudo Panel”** with `chapter10_C4_multiple_testing_proposed.qmd`. Apply no other chapter 10 edits. Inspect its current Git state again first. Then validate the replacement's two read-only table chunks, update the final validation to check the applied block, mark C21 executed, update this handover and progress log, commit, and stop. No effect re-estimation is needed; no full rendering or manuscript revision.
+Section-only validation passed in an independent Rscript process:
 
-The untouched historical H3 radius sensitivity blocks in chapter 10 also contain the inspected invalid IUCN/control filtering. They were not executed as C4 (10 km only), and their stale numbers are not C4 results. Their future book disposition must not silently launch new H3 radius specifications.
+- Exact match to the prepared replacement.
+- All chapter content before and after the section unchanged from `bc935c5`.
+- Both modified R chunks execute successfully and return `gt_tbl` objects.
+- Endpoint table: four rows, two members per family. Separate exploratory table: eleven rows.
+- No estimation, recalculation of results, further analysis or book render. The only process warnings were inherited Windows locale startup notices.
 
-Until the approved replacement is applied, **C4 remains incomplete only for chapter 10 integration**. The completed estimates, validations and outputs are ready for author review; no next assignment has begun.
+Validation command: `Rscript --vanilla documentation/jde_revision/private_C4/validate_chapter10_section.R`.
+Private log: `documentation/jde_revision/private_C4/chapter10_section_validation.log` (exit 0).
+Separate chapter commit: **`395e223`**.
+
+C21 is now `executed_C4` in the manifest. All C4 work is complete; no approval blocker remains. Existing results and scientific limitations above are unchanged. Historical H3 radius blocks and all other chapter sections were left untouched under the user's section-only instruction. No subsequent assignment has begun.
