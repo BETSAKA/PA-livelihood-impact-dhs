@@ -692,6 +692,448 @@ list(
 )
 ```
 
+## Robustesse H1 (C2a) : mesures alternatives, pondérations alternatives et sensibilité à l'ajustement
+
+Trois blocs de robustesse H1 (10 km) sont ajoutés à cette étape :
+
+1. **Mesures alternatives de richesse** (C05–C08) : centiles ruraux « PAP »
+   (reconstruits pour 1997–2013, publiés pour 2016–2021), Index A regroupé à
+   échelle fixe (34 indicateurs, 1997–2021) et Index B regroupé à échelle fixe
+   (72 indicateurs, 2008–2021 ; intentionnellement absent en 1997), puis
+   exclusion de la seule vague MICS 2018 pour les estimations statiques
+   échelonnées des deux indices. Les échelles regroupées fixes sont préservées :
+   aucune normalisation ni re-classification intra-vague n'est appliquée. La
+   disponibilité des résultats est exportée et, lorsque des observations sont
+   manquantes, le résultat principal est ré-estimé sur l'échantillon
+   complete-case correspondant (comparaison à échantillon commun) afin de
+   distinguer les effets de mesure des effets de composition d'échantillon.
+2. **Pondérations alternatives** (C09–C10) : poids de matching fractionnaires
+   et recalibration approximative par entropie après appariement, via le
+   chargeur validé (`jde_matched_weights`) et le poids d'estimation `w_all`
+   directement, sur le résultat principal (endpoint, placebo, statique
+   échelonnée). Le solde agrégé, le support et l'équilibre des covariables sont
+   préservés par construction (validation B3) ; les checks sont réassertés ici.
+3. **Sensibilité à l'ajustement par régression** (C22–C25) : analyse
+   explicitement **non préenregistrée** (instruction de l'auteur du
+   5 décembre 2026, enregistrée au protocole et au manifeste de
+   spécifications avant l'estimation) : spécifications endpoint, placebo,
+   statique échelonnée et event study **sans aucun covariable de régression**
+   (ni SPEI, ni caractéristiques du chef de ménage, ni covariables de
+   matching). Appariement d'origine, poids combinés, échantillons
+   d'estimation, définitions du traitement, effets fixes, conventions
+   d'event-time et regroupements conservés. Coefficients de pré-traitement
+   individuels, intervalles de confiance et test conjoint de pré-tendance
+   reportés lorsque estimables. Cette analyse ne modifie pas la hiérarchie
+   des spécifications primaires, quel que soit le résultat.
+
+```{r}
+#| label: c2a-helpers
+# =====================================================================
+# C2a — helpers réutilisant la structure d'estimation C1 : mêmes formules
+# (controls_pap / spei_wc_n_1), poids w_all, clustering EA x vague,
+# conventions de cohorte et d'event-time inchangées.
+# =====================================================================
+c2a_cc <- function(d, vars) {
+  vars <- trimws(unlist(strsplit(unlist(vars), "+", fixed = TRUE)))
+  vars <- vars[nzchar(vars)]
+  if (length(vars) == 0) return(d)
+  d[stats::complete.cases(d[, vars, drop = FALSE]), , drop = FALSE]
+}
+c2a_has <- function(controls) !is.null(controls) && nzchar(controls)
+
+# Endpoint / placebo : structure C1 (treat + post + treat_post + contrôles)
+c2a_endpoint <- function(d, y, waves = c(2008, 2021), post_wave = 2021,
+                         controls = fs_controls, cc_extra = NULL) {
+  m <- d |>
+    filter(DHSYEAR %in% waves) |>
+    mutate(post = as.integer(DHSYEAR == post_wave), treat_post = treat * post)
+  m <- c2a_cc(m, c(y, if (c2a_has(controls)) controls, cc_extra))
+  rhs <- "treat + post + treat_post"
+  if (c2a_has(controls)) rhs <- paste(rhs, "+", controls)
+  list(
+    model = feols(as.formula(paste(y, "~", rhs)), data = m,
+                  weights = ~ w_all, cluster = ~ cluster_uid),
+    data = m
+  )
+}
+c2a_placebo <- function(d, y, controls = fs_controls, cc_extra = NULL) {
+  c2a_endpoint(d, y, waves = c(1997, 2008), post_wave = 2008,
+               controls = controls, cc_extra = cc_extra)
+}
+
+# Staggered did2s : structure C1 (premier stage contrôles + cohortes + vague)
+c2a_did2s <- function(d2, y, controls = fs_controls, cc_extra = NULL,
+                      exclude_waves = NULL, event_study = FALSE) {
+  m <- if (length(exclude_waves)) filter(d2, !DHSYEAR %in% exclude_waves) else d2
+  m <- c2a_cc(m, c(y, if (c2a_has(controls)) controls, cc_extra))
+  fs <- if (c2a_has(controls))
+    as.formula(paste("~", controls, "| treatment_cohort + DHSYEAR"))
+  else ~ 0 | treatment_cohort + DHSYEAR
+  ss <- if (event_study) ~ i(rel_year_2yr2, ref = c("-1", "never"))
+        else ~ i(treat_on, ref = FALSE)
+  list(
+    model = did2s(data = m, yname = y, first_stage = fs, second_stage = ss,
+                  treatment = "treat_on", cluster_var = "cluster_uid",
+                  weights = "w_all"),
+    data = m
+  )
+}
+
+# Construction staggered (copie conforme du pipeline dat2 du chapitre ;
+# l'équivalence avec dat2 est assertée ci-dessous)
+c2a_build_dat2 <- function(d) {
+  d <- d |>
+    mutate(
+      treat_on = as.integer(GROUP == "Treatment" & survey_ref_date >= treatment_date),
+      g_eff = {
+        ty <- as.integer(format(treatment_date, "%Y"))
+        ty[is.na(ty)] <- 2000L
+        if_else(
+          treat == 1L,
+          ty + as.integer(treatment_date > survey_reference_date(ty)),
+          NA_integer_
+        )
+      },
+      treatment_cohort = factor(if_else(treat == 1L, as.character(g_eff), "never")),
+      rel_year_frac = as.numeric(survey_ref_date - treatment_date) / 365.25,
+      rel_year = case_when(
+        treat == 1L & !is.na(treatment_date) ~ floor(rel_year_frac),
+        TRUE                                 ~ Inf
+      ),
+      rel_year_clipped = case_when(
+        is.infinite(rel_year) ~ NA_real_,
+        TRUE ~ pmax(pmin(rel_year, 10), -10)
+      ),
+      rel_year_2yr = case_when(
+        is.na(rel_year_clipped) ~ NA_integer_,
+        rel_year_clipped <= -9  ~ -5,
+        rel_year_clipped <= -7  ~ -4,
+        rel_year_clipped <= -5  ~ -3,
+        rel_year_clipped <= -3  ~ -2,
+        rel_year_clipped <= -1  ~ -1,
+        rel_year_clipped <=  1  ~  0,
+        rel_year_clipped <=  3  ~  1,
+        rel_year_clipped <=  5  ~  2,
+        rel_year_clipped <=  7  ~  3,
+        rel_year_clipped <=  9  ~  4,
+        TRUE                    ~  5
+      ),
+      GROUP2 = case_when(GROUP == "Treatment" ~ "Treat.",
+                         GROUP == "Control"   ~ "Ctrl.")
+    )
+  d |>
+    mutate(
+      rel_year_2yr2 = case_when(
+        is.na(rel_year_2yr) ~ "never",
+        TRUE ~ as.character(rel_year_2yr)
+      ),
+      rel_year_2yr2 = factor(
+        rel_year_2yr2,
+        levels = c("-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "never")
+      )
+    )
+}
+c2a_chk2 <- c2a_build_dat2(dat)
+stopifnot(
+  "C2a : dat2 reconstruit diverge (treat_on)" =
+    isTRUE(all.equal(c2a_chk2$treat_on, dat2$treat_on)),
+  "C2a : dat2 reconstruit diverge (g_eff)" =
+    isTRUE(all.equal(c2a_chk2$g_eff, dat2$g_eff)),
+  "C2a : dat2 reconstruit diverge (cohortes)" =
+    isTRUE(all.equal(as.character(c2a_chk2$treatment_cohort),
+                     as.character(dat2$treatment_cohort))),
+  "C2a : dat2 reconstruit diverge (bins)" =
+    isTRUE(all.equal(as.character(c2a_chk2$rel_year_2yr2),
+                     as.character(dat2$rel_year_2yr2)))
+)
+rm(c2a_chk2)
+
+# Collecteur de résultats : tidy export direct depuis les objets ajustés
+c2a_env <- new.env()
+c2a_env$fits <- list()
+c2a_env$counts <- list()
+c2a_add <- function(spec_id, analysis, fit, outcome, units, weight_scheme,
+                    estimator, inference, row_type = "effect") {
+  i <- length(c2a_env$fits) + 1L
+  md <- fit$model; dd <- fit$data
+  if (!"WDPAID" %in% names(dd)) dd$WDPAID <- NA
+  c2a_env$fits[[i]] <- broom::tidy(md, conf.int = TRUE) |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis,
+           row_type = .env$row_type, outcome = .env$outcome,
+           outcome_units = .env$units, weight_scheme = .env$weight_scheme,
+           estimator = .env$estimator, inference = .env$inference,
+           n_obs = nobs(md), n_clusters = n_distinct(dd$cluster_uid))
+  c2a_env$counts[[i]] <- st_drop_geometry(dd) |>
+    group_by(DHSYEAR, GROUP) |>
+    summarise(n_households = n(), n_eas = n_distinct(hv001),
+              n_pas = n_distinct(WDPAID[!is.na(WDPAID)]), .groups = "drop") |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis,
+           row_type = .env$row_type)
+  invisible(NULL)
+}
+
+# Validation de réutilisation : les helpers doivent reproduire exactement
+# les estimations C1 (C01, C02, C03) sur les mêmes données
+stopifnot(
+  "C2a : helper endpoint ne reproduit pas C01" = isTRUE(all.equal(
+    coef(c2a_endpoint(dat, yvar)$model)["treat_post"],
+    coef(h1_m_main_2x2)["treat_post"])),
+  "C2a : helper placebo ne reproduit pas C02" = isTRUE(all.equal(
+    coef(c2a_placebo(dat, yvar)$model)["treat_post"],
+    coef(h1_m_pre_2x2)["treat_post"])),
+  "C2a : helper statique ne reproduit pas C03" = isTRUE(all.equal(
+    coef(c2a_did2s(dat2, yvar)$model)["treat_on::1"],
+    coef(did2s_static)["treat_on::1"]))
+)
+```
+
+```{r}
+#| label: c2a-alt-wealth
+# ---- C05–C08 : mesures alternatives de richesse ----
+c2a_missingness <- st_drop_geometry(dat) |>
+  group_by(DHSYEAR, GROUP) |>
+  summarise(
+    n_households = n(),
+    n_missing_primary = sum(is.na(wealth_centile_rural_weighted)),
+    n_missing_pap     = sum(is.na(wealth_centile_rural_pap)),
+    n_missing_A       = sum(is.na(score_A)),
+    n_missing_B       = sum(is.na(score_B)),
+    .groups = "drop"
+  ) |>
+  mutate(share_missing_pap = n_missing_pap / n_households,
+         share_missing_A   = n_missing_A / n_households,
+         share_missing_B   = n_missing_B / n_households)
+write_csv(c2a_missingness, "output/h1_c2a_outcome_missingness.csv")
+c2a_missingness
+
+units_cent <- "wealth centile 0-100"
+units_A <- "Index A fixed scale (pooled mean 0, SD 1)"
+units_B <- "Index B fixed scale (pooled mean 0, SD 1)"
+ws_orig <- "original (w_all = survey x matching)"
+est_2x2 <- "WLS feols 2x2 (controls_pap)"
+est_d2s <- "Gardner did2s two-stage (controls_pap)"
+inf_lab <- "EA x survey-wave clusters; did2s two-stage-corrected variance"
+
+# C05 : centiles ruraux PAP (reconstruits 1997-2013, publiés 2016-2021)
+c2a_add("C05", "PAP rural centile - endpoint DID",
+        c2a_endpoint(dat, "wealth_centile_rural_pap"),
+        "wealth_centile_rural_pap", units_cent, ws_orig, est_2x2, inf_lab)
+c2a_add("C05", "PAP rural centile - placebo DID",
+        c2a_placebo(dat, "wealth_centile_rural_pap"),
+        "wealth_centile_rural_pap", units_cent, ws_orig, est_2x2, inf_lab)
+c2a_add("C05", "PAP rural centile - staggered static did2s",
+        c2a_did2s(dat2, "wealth_centile_rural_pap"),
+        "wealth_centile_rural_pap", units_cent, ws_orig, est_d2s, inf_lab)
+
+# C06 : Index A regroupé (échelle fixe) + benchmarks à échantillon commun
+c2a_add("C06", "Pooled Index A - endpoint DID",
+        c2a_endpoint(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_lab)
+c2a_add("C06", "Pooled Index A - placebo DID",
+        c2a_placebo(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_lab)
+c2a_add("C06", "Pooled Index A - staggered static did2s",
+        c2a_did2s(dat2, "score_A"), "score_A", units_A, ws_orig, est_d2s, inf_lab)
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (endpoint)",
+        c2a_endpoint(dat, yvar, cc_extra = "score_A"),
+        yvar, units_cent, ws_orig, est_2x2, inf_lab, row_type = "benchmark")
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (placebo)",
+        c2a_placebo(dat, yvar, cc_extra = "score_A"),
+        yvar, units_cent, ws_orig, est_2x2, inf_lab, row_type = "benchmark")
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (static)",
+        c2a_did2s(dat2, yvar, cc_extra = "score_A"),
+        yvar, units_cent, ws_orig, est_d2s, inf_lab, row_type = "benchmark")
+
+# C07 : Index B regroupé (échelle fixe ; pas de placebo, absent en 1997)
+c2a_add("C07", "Pooled Index B - endpoint DID",
+        c2a_endpoint(dat, "score_B"), "score_B", units_B, ws_orig, est_2x2, inf_lab)
+c2a_add("C07", "Pooled Index B - staggered static did2s",
+        c2a_did2s(dat2, "score_B"), "score_B", units_B, ws_orig, est_d2s, inf_lab)
+c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (endpoint)",
+        c2a_endpoint(dat, yvar, cc_extra = "score_B"),
+        yvar, units_cent, ws_orig, est_2x2, inf_lab, row_type = "benchmark")
+c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (static)",
+        c2a_did2s(dat2, yvar, cc_extra = "score_B"),
+        yvar, units_cent, ws_orig, est_d2s, inf_lab, row_type = "benchmark")
+
+# C08 : exclusion de la seule vague MICS 2018 (statique échelonnée, A et B)
+c2a_add("C08", "Pooled Index A - staggered static excluding MICS 2018",
+        c2a_did2s(dat2, "score_A", exclude_waves = 2018),
+        "score_A", units_A, ws_orig, est_d2s, inf_lab)
+c2a_add("C08", "Pooled Index B - staggered static excluding MICS 2018",
+        c2a_did2s(dat2, "score_B", exclude_waves = 2018),
+        "score_B", units_B, ws_orig, est_d2s, inf_lab)
+c2a_add("C08", "Benchmark: primary centile on Index A complete-case sample excluding MICS 2018 (static)",
+        c2a_did2s(dat2, yvar, cc_extra = "score_A", exclude_waves = 2018),
+        yvar, units_cent, ws_orig, est_d2s, inf_lab, row_type = "benchmark")
+c2a_add("C08", "Benchmark: primary centile on Index B complete-case sample excluding MICS 2018 (static)",
+        c2a_did2s(dat2, yvar, cc_extra = "score_B", exclude_waves = 2018),
+        yvar, units_cent, ws_orig, est_d2s, inf_lab, row_type = "benchmark")
+```
+
+```{r}
+#| label: c2a-alt-weights
+# ---- C09–C10 : pondérations alternatives (chargeur validé, w_all) ----
+c2a_build_dat <- function(weighting) {
+  d_list <- list(); cal_diag <- list()
+  for (yr in JDE_WAVES) {
+    x <- jde_matched_weights(yr, radius = "10km", weighting = weighting,
+                             check_dual = FALSE) |>
+      rename(!!!spei_rename(yr)) |>
+      mutate(hv219 = zap_labels(hv219), hv220 = zap_labels(hv220))
+    if (weighting == "approx_calibrated") {
+      dg <- attr(x, "cal_diagnostics")
+      cal_diag[[as.character(yr)]] <- data.frame(
+        wave = yr, feasible_original = dg$feasible_original,
+        max_abs_smd_original = dg$max_abs_smd_original,
+        max_abs_smd_calibrated = dg$max_abs_smd,
+        kl = dg$kl, solver_status = dg$solver_status)
+    }
+    d_list[[as.character(yr)]] <- x
+  }
+  out <- bind_rows(d_list) |>
+    filter(GROUP %in% c("Treatment", "Control")) |>
+    mutate(
+      hv219   = factor(hv219, levels = c(1, 2), labels = c("Homme", "Femme")),
+      hv220   = as.numeric(hv220),
+      treat   = as.integer(GROUP == "Treatment"),
+      treatment_date = as.Date(treatment_date),
+      survey_ref_date = survey_reference_date(DHSYEAR),
+      w_svy   = hv005 / 1e6,
+      w_all   = w_svy * weights,
+      id      = row_number(),
+      cluster_uid = interaction(DHSYEAR, hv001, drop = TRUE)
+    )
+  if (weighting == "approx_calibrated") {
+    attr(out, "cal_diagnostics") <- bind_rows(cal_diag)
+  }
+  out
+}
+
+dat_f <- c2a_build_dat("fractional")
+dat_c <- c2a_build_dat("approx_calibrated")
+
+# Validation : identité des poids, poids des traités inchangés et poids de
+# contrôle total préservé (calibré), poids traités = w_svy (fractionnaire),
+# ensembles de grappes identiques
+c2a_weight_checks <- bind_rows(lapply(JDE_WAVES, function(yr) {
+  o <- st_drop_geometry(dat   |> filter(DHSYEAR == yr))
+  f <- st_drop_geometry(dat_f |> filter(DHSYEAR == yr))
+  c <- st_drop_geometry(dat_c |> filter(DHSYEAR == yr))
+  tro <- o$GROUP == "Treatment"; trc <- c$GROUP == "Treatment"
+  data.frame(
+    wave = yr,
+    n_original = nrow(o), n_fractional = nrow(f), n_calibrated = nrow(c),
+    treated_w_all_identical_cal = isTRUE(all.equal(sort(c$w_all[trc]), sort(o$w_all[tro]))),
+    control_total_w_rel_diff_cal = abs(sum(c$w_all[!trc]) - sum(o$w_all[!tro])) / sum(o$w_all[!tro]),
+    treated_w_all_equals_w_svy_frac = isTRUE(all.equal(
+      f$w_all[f$GROUP == "Treatment"], f$w_svy[f$GROUP == "Treatment"])),
+    cluster_sets_identical = setequal(unique(o$hv001), unique(c$hv001))
+  )
+}))
+stopifnot(
+  "C2a : identité w_all = w_svy * weights violée (fractionnaire)" =
+    isTRUE(all.equal(dat_f$w_all, dat_f$w_svy * as.numeric(dat_f$weights))),
+  "C2a : identité w_all = w_svy * weights violée (calibré)" =
+    isTRUE(all.equal(dat_c$w_all, dat_c$w_svy * as.numeric(dat_c$weights))),
+  "C2a : poids des traités modifiés (calibré)" =
+    all(c2a_weight_checks$treated_w_all_identical_cal),
+  "C2a : poids de contrôle total non préservé (calibré)" =
+    max(c2a_weight_checks$control_total_w_rel_diff_cal) < 1e-10,
+  "C2a : poids des traités != w_svy (fractionnaire)" =
+    all(c2a_weight_checks$treated_w_all_equals_w_svy_frac),
+  "C2a : ensemble de grappes modifié (calibré)" =
+    all(c2a_weight_checks$cluster_sets_identical)
+)
+c2a_weight_checks
+
+ws_frac <- "fractional (cluster matching weight redistributed uniformly over eligible households of retained clusters; treated weight 1)"
+ws_cal <- "approx_calibrated (control combined weights recalibrated by approximate entropy balancing; treated combined weights fixed)"
+for (wsp in list(
+    list(tag = "C09", w = "fractional", label = ws_frac),
+    list(tag = "C10", w = "approx_calibrated", label = ws_cal))) {
+  dw <- if (wsp$w == "fractional") dat_f else dat_c
+  d2w <- c2a_build_dat2(dw)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- endpoint DID"),
+          c2a_endpoint(dw, yvar), yvar, units_cent, wsp$label, est_2x2, inf_lab)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- placebo DID"),
+          c2a_endpoint(dw, yvar, waves = c(1997, 2008), post_wave = 2008),
+          yvar, units_cent, wsp$label, est_2x2, inf_lab)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- staggered static did2s"),
+          c2a_did2s(d2w, yvar), yvar, units_cent, wsp$label, est_d2s, inf_lab)
+}
+
+# Diagnostics de calibration exportés (validation par vague)
+c2a_weighting_diagnostics <- left_join(attr(dat_c, "cal_diagnostics"),
+                                       c2a_weight_checks, by = "wave")
+write_csv(c2a_weighting_diagnostics, "output/h1_c2a_weighting_diagnostics.csv")
+c2a_weighting_diagnostics
+```
+
+```{r}
+#| label: c2a-nocov
+# ---- C22–C25 : sensibilité à l'ajustement par régression — analyse
+# explicitement NON préenregistrée (instruction de l'auteur du 5 décembre
+# 2026, enregistrée au protocole et au manifeste avant l'estimation) ----
+ws_nc <- "original (w_all = survey x matching)"
+est_nc_2x2 <- "WLS feols 2x2 (no covariates)"
+est_nc_d2s <- "Gardner did2s two-stage (no covariates)"
+c2a_add("C22", "No-covariate endpoint DID",
+        c2a_endpoint(dat, yvar, controls = ""),
+        yvar, units_cent, ws_nc, est_nc_2x2, inf_lab)
+c2a_add("C23", "No-covariate placebo DID",
+        c2a_endpoint(dat, yvar, waves = c(1997, 2008), post_wave = 2008, controls = ""),
+        yvar, units_cent, ws_nc, est_nc_2x2, inf_lab)
+c2a_add("C24", "No-covariate staggered static did2s",
+        c2a_did2s(dat2, yvar, controls = ""),
+        yvar, units_cent, ws_nc, est_nc_d2s, inf_lab)
+c2a_nc_es <- c2a_did2s(dat2, yvar, controls = "", event_study = TRUE)
+c2a_add("C25", "No-covariate staggered event study (2-yr bins)",
+        c2a_nc_es, yvar, units_cent, ws_nc, est_nc_d2s, inf_lab)
+
+# Coefficients de pré-traitement individuels (bins -5 à -2) avec IC
+c2a_nc_pretrends <- broom::tidy(c2a_nc_es$model, conf.int = TRUE) |>
+  filter(grepl("^rel_year_2yr2::-[2345]$", term)) |>
+  mutate(spec_id = "C25",
+         analysis = "No-covariate event study: pretreatment bins (-5 to -2)")
+c2a_nc_pretrends
+
+# Test conjoint de pré-tendance (Wald sur les bins de pré-traitement)
+c2a_nc_wald <- wald(c2a_nc_es$model, keep = "^rel_year_2yr2::-[2345]$")
+c2a_nc_wald
+
+c2a_wald_row <- data.frame(
+  term = "joint_pretrend_bins_-5_to_-2",
+  estimate = NA_real_, std.error = NA_real_,
+  statistic = as.numeric(c2a_nc_wald$stat),
+  p.value = as.numeric(c2a_nc_wald$p),
+  conf.low = NA_real_, conf.high = NA_real_
+) |>
+  mutate(spec_id = "C25",
+         analysis = "No-covariate event study: joint pretrend test (Wald, bins -5 to -2)",
+         row_type = "wald_test", outcome = .env$yvar, outcome_units = units_cent,
+         weight_scheme = ws_nc, estimator = est_nc_d2s, inference = inf_lab,
+         n_obs = nobs(c2a_nc_es$model),
+         n_clusters = n_distinct(c2a_nc_es$data$cluster_uid))
+c2a_env$fits[[length(c2a_env$fits) + 1L]] <- c2a_wald_row
+```
+
+```{r}
+#| label: c2a-exports
+# Export C2a : table tidy complète, directement depuis les objets ajustés
+c2a_results <- bind_rows(c2a_env$fits) |>
+  relocate(spec_id, analysis, row_type, term)
+write_csv(c2a_results, "output/h1_c2a_results.csv")
+c2a_sample_counts <- bind_rows(c2a_env$counts) |>
+  relocate(spec_id, analysis, row_type, DHSYEAR, GROUP)
+write_csv(c2a_sample_counts, "output/h1_c2a_sample_counts.csv")
+
+# Résumé compact : termes de traitement (effets) et benchmarks
+c2a_results |>
+  filter(row_type %in% c("effect", "benchmark"),
+         term %in% c("treat_post", "treat_on::1")) |>
+  transmute(spec_id, analysis, row_type, term, estimate, std.error,
+            conf.low, conf.high, p.value, n_obs, n_clusters)
+```
+
 ## Effect on inequalities
 
 ### Estimation en 2x2 DiD
