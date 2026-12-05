@@ -1601,15 +1601,11 @@ c3_checks$weighted_balance_identity <- all(vapply(
 stopifnot("C3 : identité d'équilibre pondérée violée (covariables cluster-constantes)" =
             c3_checks$weighted_balance_identity)
 
-# (c) Jointure de la dispersion full-cluster de l'Affectation A (source
-# faisant foi), par clés uniques (vague, EA)
+# (c) Dispersion full-cluster de l'Affectation A (source faisant foi)
 c3_disp <- readRDS("data/derived/wealth_dispersion_clusters.rds") |>
   transmute(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001),
             sd_cent_f = wealth_sd_cluster, sd_A_f = wealth_index_A_sd_cluster,
             n_wealth_valid, n_index_A_valid, n_hh_cluster)
-c3_cl <- c3_cl |> left_join(c3_disp, by = c("DHSYEAR", "hv001"))
-stopifnot("C3 : grappes appariées absentes de l'export full-cluster A" =
-            !anyNA(c3_cl$sd_cent_f), !anyNA(c3_cl$sd_A_f))
 
 # Cohérence avec les colonnes de dispersion portées par les données appariées (04)
 c3_carry <- dat |>
@@ -1627,7 +1623,7 @@ stopifnot("C3 : dispersion portée par les données appariées != export A" =
 # depuis les fichiers ruraux complets (SD d'échantillon, >= 2 scores valides)
 c3_rechk <- bind_rows(lapply(sort(unique(c3_disp$DHSYEAR)), function(yr) {
   hh <- readRDS(paste0("data/derived/hh_", yr, "_rural_simpler.rds"))
-  base <- c3_disp |> filter(DHSYEAR == yr) |> select(hv001, n_hh_cluster)
+  base <- c3_disp |> filter(DHSYEAR == yr) |> select(hv001)
   s1 <- hh |> filter(!is.na(wealth_centile_rural_weighted)) |>
     group_by(hv001) |>
     summarise(sd = sd(wealth_centile_rural_weighted), n_v = n(), .groups = "drop") |>
@@ -1655,6 +1651,15 @@ stopifnot("C3 : recalcul full-cluster divergent (centiles de production)" =
             c3_checks$A_recompute_centile,
           "C3 : recalcul full-cluster divergent (Index A regroupé)" =
             c3_checks$A_recompute_indexA)
+
+# (c') Jointure dans le cadre de grappes, avec les noms canoniques des résultats
+c3_cl <- c3_cl |>
+  left_join(c3_disp, by = c("DHSYEAR", "hv001")) |>
+  rename(wealth_sd_cluster = sd_cent_f,
+         wealth_index_A_sd_cluster = sd_A_f)
+stopifnot("C3 : grappes appariées absentes de l'export full-cluster A" =
+            !anyNA(c3_cl$wealth_sd_cluster),
+          !anyNA(c3_cl$wealth_index_A_sd_cluster))
 
 # (e) Traitement, cohortes et statut au niveau grappe — équivalence stricte
 # avec la construction ménage du chapitre (dat2) ; conventions inchangées
