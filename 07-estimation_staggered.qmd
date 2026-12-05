@@ -1588,9 +1588,12 @@ c3_bal <- dat |> c3_nogeo() |>
   rename_with(function(x) paste0(x, "_whh"), !c(DHSYEAR, hv001)) |>
   mutate(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001))
 c3_balchk <- c3_cl |> left_join(c3_bal, by = c("DHSYEAR", "hv001"))
+# Tolérance relative : sum(x*w)/sum(w) accumule une erreur d'arrondi
+# proportionnelle à la magnitude de x (p. ex. treecover ~ 3e4)
 c3_checks$weighted_balance_identity <- all(vapply(
   c("spei_wc_n_1", c3_static_covs),
-  function(v) max(abs(c3_balchk[[v]] - c3_balchk[[paste0(v, "_whh")]])) < 1e-12,
+  function(v) max(abs(c3_balchk[[v]] - c3_balchk[[paste0(v, "_whh")]]) /
+                    (abs(c3_balchk[[v]]) + 1)) < 1e-10,
   logical(1)))
 stopifnot("C3 : identité d'équilibre pondérée violée (covariables cluster-constantes)" =
             c3_checks$weighted_balance_identity)
