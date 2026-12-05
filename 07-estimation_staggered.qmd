@@ -47,7 +47,9 @@ var_labels <- c(
   "treat_post" = "Treatment × Post",
   "treat"      = "Treatment",
   "post"       = "Post",
+  "spei_wc_n_2"= "SPEI (t-2)",
   "spei_wc_n_1"= "SPEI (t-1)",
+  "spei_wc_n"  = "SPEI (t)",
   "treecover_area_2000"     = "Tree cover 2000",
   "slope_2000"              = "Slope 2000",
   "elevation_2000"          = "Elevation 2000",
@@ -64,64 +66,46 @@ survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
 }
 
-# Contrôles du PAP : SPEI de l'année précédant l'enquête (t-1 uniquement),
-# sexe et âge du chef de ménage, et les covariables de matching (millésimes 2000).
-controls_pap <- c(
-  "spei_wc_n_1", "hv219", "hv220",
+# Contrôles harmonisés approuvés (révision JDE, spécification figée) : SPEI
+# t-2, t-1 et t, sexe et âge du chef de ménage, et les cinq covariables de
+# matching (millésimes 2000). Écart documenté par rapport au PAP, qui ne
+# prescrivait que le SPEI de l'année précédant l'enquête (t-1) ; voir la
+# spécification CTRL_H1 de documentation/jde_revision/specification_manifest_C.csv.
+controls_h1 <- c(
+  "spei_wc_n_2", "spei_wc_n_1", "spei_wc_n",
+  "hv219", "hv220",
   "treecover_area_2000", "slope_2000", "elevation_2000",
   "population_count_2000", "traveltime_2000_2000"
 )
-fs_controls <- paste(controls_pap, collapse = " + ")
+fs_controls <- paste(controls_h1, collapse = " + ")
 
-# Chargement des données
-d97 <- read_rds("data/derived/data_matched_1997.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_1995,
-         spei_wc_n_1 = spei_wc_1996,
-         spei_wc_n   = spei_wc_1997) %>%
-  mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
-         hv220 = zap_labels(hv220)) # hhh age (num)
+# Chargement des données via le loader JDE (spécification "original", 10 km) :
+# mêmes échantillons appariés en cache, colonnes de poids normalisées
+# w_svy / w_match / w_all (cf. utils/jde_matched_weights.R, Assignments B2–B3).
+source("utils/jde_matched_weights.R")
 
-d08 <- read_rds("data/derived/data_matched_2008.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2006,
-         spei_wc_n_1 = spei_wc_2007,
-         spei_wc_n   = spei_wc_2008) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
+spei_rename <- function(yr) {
+  # c(spei_wc_n_2 = "spei_wc_<yr-2>", spei_wc_n_1 = "spei_wc_<yr-1>",
+  #   spei_wc_n = "spei_wc_<yr>")
+  setNames(
+    sprintf("spei_wc_%d", c(yr - 2, yr - 1, yr)),
+    c("spei_wc_n_2", "spei_wc_n_1", "spei_wc_n")
+  )
+}
+load_wave <- function(yr) {
+  jde_matched_weights(yr, radius = "10km", weighting = "original") %>%
+    rename(!!!spei_rename(yr)) %>%
+    mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
+           hv220 = zap_labels(hv220)) # hhh age (num)
+}
 
-d11 <- read_rds("data/derived/data_matched_2011.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2009,
-         spei_wc_n_1 = spei_wc_2010,
-         spei_wc_n   = spei_wc_2011) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d13 <- read_rds("data/derived/data_matched_2013.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2011,
-         spei_wc_n_1 = spei_wc_2012,
-         spei_wc_n   = spei_wc_2013) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d16 <- read_rds("data/derived/data_matched_2016.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2014,
-         spei_wc_n_1 = spei_wc_2015,
-         spei_wc_n   = spei_wc_2016) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d18 <- read_rds("data/derived/data_matched_2018.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2016,
-         spei_wc_n_1 = spei_wc_2017,
-         spei_wc_n   = spei_wc_2018) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d21 <- read_rds("data/derived/data_matched_2021.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2019,
-         spei_wc_n_1 = spei_wc_2020,
-         spei_wc_n   = spei_wc_2021) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
+d97 <- load_wave(1997)
+d08 <- load_wave(2008)
+d11 <- load_wave(2011)
+d13 <- load_wave(2013)
+d16 <- load_wave(2016)
+d18 <- load_wave(2018)
+d21 <- load_wave(2021)
 
 # Préparation des données
 dat <- bind_rows(d97, d08, d11, d13, d16, d18, d21) %>%
@@ -144,6 +128,16 @@ stopifnot(
     all(!is.na(dat$treatment_date[dat$treat == 1])),
   "07 : date de traitement présente pour des observations Control" =
     all(is.na(dat$treatment_date[dat$treat == 0]))
+)
+
+# Validation C1 : poids du loader et clés uniques (spécification "original")
+stopifnot(
+  "07 : poids de matching différent de 1 (spécification originale)" =
+    all(as.numeric(dat$weights) == 1),
+  "07 : identité w_all = w_svy * weights violée" =
+    isTRUE(all.equal(dat$w_all, dat$w_svy * as.numeric(dat$weights))),
+  "07 : clés ménage (vague/EA/ménage) en double" =
+    anyDuplicated(dat[c("DHSYEAR", "hv001", "hv002")]) == 0L
 )
 
 # Outcome h
@@ -212,6 +206,24 @@ stopifnot(
 )
 
 h1_m_main_2x2 <- feols(f_main, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
+
+# Validation C1 : complete-case, effectifs ménages/EA/AP par vague et groupe
+cc_vars <- c(yvar, controls_h1)
+h1_sample_counts <- dat %>%
+  st_drop_geometry() %>%
+  mutate(complete_case = complete.cases(.[cc_vars])) %>%
+  group_by(DHSYEAR, GROUP) %>%
+  summarise(
+    n_households    = n(),
+    n_complete_case = sum(complete_case),
+    n_excluded      = sum(!complete_case),
+    n_eas           = n_distinct(hv001),
+    n_pas           = n_distinct(WDPAID[!is.na(WDPAID)]),
+    sum_w_all       = sum(w_all),
+    .groups = "drop"
+  )
+print(h1_sample_counts)
+write_csv(h1_sample_counts, "output/h1_c1_sample_counts.csv")
 
 etable(h1_m_pre_2x2, h1_m_main_2x2, 
   headers = c("Placebo 97–08", "Traitement 08–21"))
@@ -520,11 +532,12 @@ fs_support
 ## Estimation statique
 
 ```{r}
+#| label: h1-staggered-static
 # Statique (traitement "on/off")
 did2s_static <- did2s(
   data        = dat2,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(treat_on, ref = FALSE),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -543,6 +556,7 @@ write_rds(h1_staggered_static_tb, "paper/tables/h1_staggered_static_tb.rds")
 Now the event study
 
 ```{r}
+#| label: h1-event-study
 
 dat2 <- dat2 |>
   mutate(
@@ -559,7 +573,7 @@ dat2 <- dat2 |>
 did2s_es_2yr <- did2s(
   data        = dat2,
   yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
+  first_stage = ~ spei_wc_n_2 + spei_wc_n_1 + spei_wc_n + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
   second_stage= ~ i(rel_year_2yr2, ref = c("-1", "never")),
   treatment   = "treat_on",
   cluster_var = "cluster_uid",
@@ -640,6 +654,36 @@ h1_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
   theme(legend.position = "top", panel.grid.minor = element_blank())
 
 write_rds(h1_event_study_plot, "paper/figures/h1_event_study_plot.rds")
+
+# Export C1 : tableau tidy des quatre spécifications H1 primaires, extrait
+# directement des objets ajustés (variance did2s corrigée à deux étapes
+# conservée ; SE groupés EA × vague pour les feols). Coefficients d'intérêt :
+# treat_post (C01/C02), i(treat_on) (C03), bins rel_year_2yr2:: (C04).
+h1_primary_results <- bind_rows(
+  broom::tidy(h1_m_pre_2x2, conf.int = TRUE) %>%
+    mutate(spec_id = "C02", analysis = "Endpoint placebo DID (1997-2008)",
+           n_obs = nobs(h1_m_pre_2x2),
+           n_clusters = n_distinct(pre$cluster_uid)),
+  broom::tidy(h1_m_main_2x2, conf.int = TRUE) %>%
+    mutate(spec_id = "C01", analysis = "Main endpoint DID (2008-2021)",
+           n_obs = nobs(h1_m_main_2x2),
+           n_clusters = n_distinct(main$cluster_uid)),
+  broom::tidy(did2s_static, conf.int = TRUE) %>%
+    mutate(spec_id = "C03", analysis = "Staggered static did2s (7 waves)",
+           n_obs = nobs(did2s_static),
+           n_clusters = n_distinct(dat2$cluster_uid)),
+  broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
+    mutate(spec_id = "C04", analysis = "Staggered event study (2-yr bins)",
+           n_obs = nobs(did2s_es_2yr),
+           n_clusters = n_distinct(dat2$cluster_uid))
+) %>%
+  mutate(
+    outcome = yvar,
+    outcome_units = "wealth centile 0-100",
+    weight_scheme = "original (w_all = survey x matching)",
+    inference = "EA x survey-wave clusters; did2s two-stage-corrected variance"
+  )
+write_csv(h1_primary_results, "output/h1_primary_results_C1.csv")
 
 # Return relevant objects
 list(
