@@ -1540,8 +1540,11 @@ c3_nogeo <- function(x) if (inherits(x, "sf")) st_drop_geometry(x) else x
 c3_static_covs <- c("treecover_area_2000", "slope_2000", "elevation_2000",
                     "population_count_2000", "traveltime_2000_2000")
 c3_ctrl <- c("spei_wc_n_1", "age_w", "sex_f_w", c3_static_covs)
+# NB : les colonnes de dispersion ne figurent pas dans c3_const_cols (elles
+# sont vérifiées constantes en (a) sur dat, puis jointes depuis le fichier A
+# en (c) ; les inclure ici créerait des doublons de noms au moment des jointures).
 c3_const_cols <- c("GROUP", "treat", "WDPAID", "treatment_date", "spei_wc_n_1",
-                   c3_static_covs, "wealth_sd_cluster", "wealth_index_A_sd_cluster")
+                   c3_static_covs)
 c3_checks <- list()
 
 # (a) Covariables et dispersion constants au sein de chaque grappe vague
@@ -1612,8 +1615,8 @@ stopifnot("C3 : grappes appariées absentes de l'export full-cluster A" =
 c3_carry <- dat |>
   distinct(DHSYEAR, hv001, wealth_sd_cluster, wealth_index_A_sd_cluster) |>
   mutate(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001))
-c3_carrychk <- c3_cl |>
-  left_join(c3_carry, by = c("DHSYEAR", "hv001"))
+c3_carrychk <- c3_carry |>
+  left_join(c3_disp, by = c("DHSYEAR", "hv001"))
 c3_checks$carried_matches_file <-
   isTRUE(all.equal(c3_carrychk$sd_cent_f, c3_carrychk$wealth_sd_cluster)) &&
   isTRUE(all.equal(c3_carrychk$sd_A_f, c3_carrychk$wealth_index_A_sd_cluster))
