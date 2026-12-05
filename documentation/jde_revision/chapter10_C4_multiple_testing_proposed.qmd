@@ -1,0 +1,37 @@
+## Tests multiples : familles endpoint figées
+
+La convention BH de la révision distingue exactement deux familles de deux tests :
+
+- Famille secondaire enregistrée : endpoint H2 signé (C15, position relative intra-grappe, sans interprétation en termes d'inégalité) et contraste endpoint H3 strict moins multi-usages (C18).
+- Famille corrective de révision : endpoint H2 écart-type des centiles (C16) et endpoint H2 écart-type de l'Index A (C17).
+
+Les placebos sont des diagnostics. Les effets propres à chaque catégorie H3 et les estimations échelonnées/dynamiques sont supplémentaires et ne font partie d'aucune de ces familles endpoint. Le PAP demande une correction des hypothèses secondaires mais ne définit pas de façon unique la famille exacte ; cette convention opérationnelle a été figée dans le protocole de révision, sans prétendre à un préenregistrement rétrospectif.
+
+Les tableaux ci-dessous lisent les exports issus des objets modèles des chapitres C3/C4. Aucun modèle H2 ou H3 n'est réestimé ici. Les p-values brutes et ajustées ainsi que la composition exacte sont exportées dans `output/secondary_endpoint_families_C4.csv` ; le registre des exclusions figure dans `output/secondary_test_membership_C4.csv`.
+
+```{r}
+#| label: tbl-secondary-endpoint-bh
+#| tbl-cap: "Frozen endpoint families: raw and separately BH-adjusted p-values."
+#| error: false
+bh_c4 <- readr::read_csv("output/secondary_endpoint_families_C4.csv", show_col_types = FALSE)
+stopifnot(nrow(bh_c4) == 4L, all(table(bh_c4$family) == 2L))
+gt::gt(bh_c4 |> dplyr::select(family, spec_id, test, estimate, std.error,
+  conf.low, conf.high, p.value, p_BH))
+```
+
+La mise en commun de H3 corrige le groupe de comparaison et permet le test direct de différence. Elle ne garantit pas les tendances parallèles et ne corrige pas la rareté des grappes strictes. Le placebo strict et le contraste placebo sont rapportés au chapitre 07 avec leurs p-values brutes ; ils ne sont pas inclus dans la correction endpoint.
+
+### Ancienne famille exploratoire H2 : explicitement distincte
+
+Le tableau exploratoire déjà présent (statique H2 signé et dix coefficients dynamiques, onze tests) est conservé séparément, alimenté par l'export C3 régénéré. Sa correction ne couvre ni les endpoints enregistrés ni les résultats correctifs de dispersion. Une absence de significativité du z-score signé ne constitue pas une preuve d'absence d'effet sur les inégalités.
+
+```{r}
+#| label: tbl-exploratory-h2-fdr
+#| tbl-cap: "Existing exploratory H2 static/dynamic family (11 tests); separate from both endpoint families."
+exploratory_h2 <- readr::read_csv("output/exploratory_h2_fdr_C4.csv", show_col_types = FALSE)
+stopifnot(nrow(exploratory_h2) == 11L)
+gt::gt(exploratory_h2 |> dplyr::select(analysis, term, estimate, std.error,
+  p.value, p_BH_exploratory))
+```
+
+L'ancien tableau H3 qui ajustait ensemble quatre effets de sous-groupe (dont deux placebos) est remplacé par le contraste endpoint groupé de la famille enregistrée ci-dessus. Il ne représente pas une famille enregistrée supplémentaire.
