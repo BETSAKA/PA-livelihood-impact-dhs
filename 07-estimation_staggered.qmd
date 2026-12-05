@@ -1548,7 +1548,8 @@ c3_checks <- list()
 c3_k <- dat |> c3_nogeo() |>
   group_by(DHSYEAR, hv001) |>
   summarise(across(all_of(c3_const_cols), n_distinct), .groups = "drop")
-c3_checks$cluster_constant_covariates <- all(unlist(c3_k) == 1L)
+c3_checks$cluster_constant_covariates <- all(vapply(
+  c3_const_cols, function(v) all(c3_k[[v]] == 1L), logical(1)))
 stopifnot("C3 : variable cluster-constante non constante au sein d'une grappe vague" =
             c3_checks$cluster_constant_covariates)
 
