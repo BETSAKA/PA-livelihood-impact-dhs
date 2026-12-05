@@ -54,6 +54,21 @@ robust_path <- function(name, required = TRUE) {
   p
 }
 
+# Helper : le test de Wald joint exige une covariance inversible pour les
+# binnnes retenues ; quand une interaction est vide ou non estimable
+# (p. ex. AP strictes au tampon de 5 km), le test n'est pas défini —
+# on le signale au lieu d'interrompre le rendu.
+wald_safe <- function(model, keep) {
+  tryCatch(
+    fixest::wald(model, keep = keep),
+    error = function(e) {
+      cat("Test de pré-tendances (Wald joint) non calculable : matrice de ",
+          "covariance singulière (interactions non estimables, cf. texte).\n")
+      invisible(NULL)
+    }
+  )
+}
+
 
 # Systèmes de coordonnées de référence 
 standard_crs <- 4326
@@ -1727,20 +1742,7 @@ ggplot(plot_did2s_5km, aes(k, estimate)) +
 
 # Test joint de pré-tendances (tous les leads k < 0)
 # On construit un motif regex pour k = -5..-1 présents dans le modèle
-# Helper : le test de Wald joint exige une covariance inversible pour les
-# binnnes retenues ; quand une interaction est vide ou non estimable
-# (p. ex. AP strictes au tampon de 5 km), le test n'est pas défini —
-# on le signale au lieu d'interrompre le rendu.
-wald_safe <- function(model, keep) {
-  tryCatch(
-    fixest::wald(model, keep = keep),
-    error = function(e) {
-      cat("Test de pré-tendances (Wald joint) non calculable : matrice de ",
-          "covariance singulière (interactions non estimables, cf. texte).\n")
-      invisible(NULL)
-    }
-  )
-}
+# (wald_safe est défini dans le chunk de setup du chapitre)
 leads_present_5km <- plot_did2s_5km$k[plot_did2s_5km$k < 0]
 c2b_wald_5km <- NULL
 if(length(leads_present_5km) > 0){
@@ -4194,16 +4196,20 @@ c2b_matching_vars <- c(
 )
 
 # Population éligible 10 km des vagues endpoint (comme jde_diagnostics.R :
-# SPEI t-1 reconstruit depuis spei_wc_<vague - 1>).
+# SPEI t-1 reconstruit depuis spei_wc_<vague - 1>, cf. add_spei).
 c2b_yrs_ep <- c(2008, 2021)
-c2b_elig <- purrr::map2_dfr(c2b_yrs_ep, c2b_yrs_ep, function(y, yr) {
+c2b_add_spei <- function(y) {
   d <- readRDS(glue("data/derived/hr_{y}_final.rds")) |>
-    dplyr::filter(GROUP %in% c("Treatment", "Control")) |>
-    dplyr::mutate(spei_wc_n_1 = .[[paste0("spei_wc_", y - 1L)]])
+    dplyr::filter(GROUP %in% c("Treatment", "Control"))
+  d$spei_wc_n_1 <- d[[paste0("spei_wc_", y - 1L)]]
   d
-}) |>
+}
+c2b_elig <- purrr::map2_dfr(c2b_yrs_ep, c2b_yrs_ep, ~ c2b_add_spei(.x)) |>
   dplyr::mutate(
     treat = as.integer(GROUP == "Treatment"),
+    # DID endpoint comme jde_diagnostics.R : vague 2008 = pré, 2021 = post
+    post = as.integer(DHSYEAR == 2021),
+    treat_post = treat * post,
     hv219 = factor(haven::zap_labels(hv219)),
     hv220 = as.numeric(haven::zap_labels(hv220)),
     w_svy = hv005 / 1e6,
