@@ -22,6 +22,8 @@ suppressPackageStartupMessages({
   library(glue)
   library(haven)
   library(gt)
+  library(ggplot2)
+  library(sf)
   library(qte)
   library(rbounds)
 })

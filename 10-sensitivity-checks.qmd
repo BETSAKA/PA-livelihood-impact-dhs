@@ -1890,7 +1890,7 @@ dat_placebo <- dat_5km %>%
 # with(dat_placebo, table(DHSYEAR, treat))
 
 cic_pre <-  suppressWarnings(CiC(
-  formla = wealth_centile_rural_simple ~ treat,
+  formla = wealth_centile_rural_weighted ~ treat,
   t = 2008, tmin1 = 1997, tname = "DHSYEAR",
   data = dat_placebo,
   panel = FALSE, # repeated cross-sections
@@ -1906,9 +1906,11 @@ ggqte(cic_pre) +
        title = "Placebo CiC QTET: 1997-2008")
 ```
 
-Pour l'estimation principale (2008-2021), les résultats de QTE indiquent un effet négatif et significatif sur l'ensemble de la distribution de la richesse des ménages. Toutefois, l'impact du traitement n'est pas homogène pour toutes les classes. Il est plus marqué pour les quantiles intermédiaires (Q35 à Q55, avec des effets entre -45 et -46) et un peu plus modéré aux extrémités de la distribution (Q5 : -17.4 ; Q95 : -24.9). L'effet moyen du traitement (ATE = -36.03 ; SE = 2.74) confirme une baisse significative du niveau de richesse associée à la proximité des aires protégées créées après 2008. Ces résultats suggèrent un appauvrissement généralisé des ménages situés à proximité immédiate des aires protégées, davantage concentré sur les quantiles intermédiaires de la distribution.
+Pour l'estimation principale (2008-2021), le QTET CiC est positif et significatif de Q5 à Q70, avec des effets compris entre environ 11 et 18 points (Q10 : 11.7, SE = 2.1 ; Q30 : 17.8, SE = 4.1 ; Q70 : 15.6, SE = 6.0) ; il n'est plus significatif au-delà de Q75 (Q90 : −1.0, SE = 9.3 ; Q95 : −2.8, SE = 11.9). L'effet moyen (ATE = 12.44 ; SE = 3.32 ; IC à 95 % \[5.92 ; 18.95\]) indique que, sur cette analyse complémentaire non pondérée, les ménages des grappes traitées présentent des centiles de richesse supérieurs à leur contrefactuelle CiC sur la majorité de la distribution.
 
-Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE = 7.68 ; SE = 9.76). Les ménages les plus pauvres semblent peu affectés, voire légèrement bénéficiaires, avec des QTE positifs mais non significatifs (de l'ordre de +19 à +29 aux premiers quantiles).
+Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE = 3.15 ; SE = 10.31). Tous les QTE restent non significatifs (entre −6.8 et +7.9 de Q30 à Q80 ; de +10.7 à +22.6 aux quantiles élevés Q85–Q95, avec des SE \> 13.7).
+
+**Convention de pondération de l'estimateur CiC.** L'estimateur `qte::CiC` (coupes transversales répétées, `panel = FALSE`) n'admet pas de pondération : les QTET CiC sont non pondérés, sur les échantillons appariés dont les poids d'appariement originaux valent exactement 1 ; les poids d'enquête `hv005` utilisés par l'estimateur DID principal ne sont donc pas pris en compte dans cette analyse complémentaire. Les erreurs-types sont obtenues par bootstrap (200 réplications pour le principal, 100 pour le placebo, graine 123).
 
 ##### Heterogeneity
 
@@ -3627,7 +3629,7 @@ dat_placebo <- dat_15km %>%
 # with(dat_placebo, table(DHSYEAR, treat))
 
 cic_pre <-  suppressWarnings(CiC(
-  formla = wealth_centile_rural_simple ~ treat,
+  formla = wealth_centile_rural_weighted ~ treat,
   t = 2008, tmin1 = 1997, tname = "DHSYEAR",
   data = dat_placebo,
   panel = FALSE, # repeated cross-sections
@@ -3644,9 +3646,9 @@ ggqte(cic_pre) +
 
 ```
 
-Pour l'estimation principale (2008-2021), les résultats de QTE indiquent un effet négatif sur l'ensemble de la distribution de la richesse des ménages. Toutefois, l'impact du traitement n'est pas homogène pour toutes les classes. Il est plus marqué pour les classes moyennes (quantile variant de 0.30 à 0.60 avec des effets entre -20 et -23), tandis qu'il est plus faible ches les ménages les plus pauvres et les plus riches. L'effet moyen du traitement (ATE = -16.36) confirme une baisse significative du niveau de richesse associée à la proximité des aires protégées créées après 2008. Ces résultats suggèrent que la mise en place des aires protégées renforcent les inégalités.
+Pour l'estimation principale (2008-2021), le QTET CiC est positif et significatif de Q5 à Q65, avec des effets compris entre environ 10 et 12 points (Q5 : 10.0, SE = 2.6 ; Q35 : 12.4, SE = 2.2 ; Q65 : 5.7, SE = 2.8), puis non significatif au-delà de Q70. L'effet moyen (ATE = 6.73 ; SE = 1.31 ; IC à 95 % \[4.17 ; 9.30\]) indique que, sur cette analyse complémentaire non pondérée, les ménages des grappes traitées présentent des centiles de richesse supérieurs à leur contrefactuelle CiC sur la majorité de la distribution.
 
-Pour le placebo (1997-2008), Les ménages les plus pauvres semblent peu affectés, voire légèrement bénéficiaires de la mise en place des aires protégées, avec des QTE positifs.
+Pour le placebo (1997-2008), le QTET CiC est positif sur l'ensemble de la distribution et significatif (ATE = 19.47 ; SE = 1.88 ; IC à 95 % \[15.79 ; 23.15\]) ; ce placebo significatif constitue un signal de diagnostic défavorable pour cette analyse complémentaire non pondérée du bras 15 km (cf. convention de pondération notée dans la section 5 km).
 
 ##### Effect on inequalities
 
