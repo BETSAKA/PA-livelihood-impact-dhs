@@ -1876,274 +1876,31 @@ c3_results |>
 
 ## Heterogeneity
 
-L’étude des effets hétérogènes vise à déterminer quelles catégories de ménages bénéficient davantage – ou moins – de la création des aires protégées, et sous quelles conditions. Pour cela, nous analysons l'influence de la gouvernance en distinguant les aires protégées dites « strictes » (statuts IUCN I-IV) et les aires « multi-usages » (statuts IUCN V-VI).
+H3 compare les catégories de restriction IUCN : strictes (Ia, Ib, II, III, IV) et multi-usages (V, VI), selon la classification existante. Ces catégories ne décrivent pas directement la gouvernance ni la participation communautaire. Les ménages traités non classifiés sont recensés et exclus de H3, jamais reclassés comme contrôles. L'échantillon apparié à 10 km et les poids combinés originaux sont conservés.
 
-### 2x2 DiD par type d’aire protégée
+### DID endpoint et placebo : comparaison commune
+
+Une seule régression par période utilise les contrôles jamais traités comme référence : `Y ~ category * post + controls`. Les effets principaux de catégorie et de période ainsi que les deux interactions sont inclus. Les contrôles sont le SPEI de l'année précédente, le sexe et l'âge du chef de ménage et les cinq covariables statiques de 2000. Le contraste strict moins multi-usages utilise la covariance complète des coefficients, avec clustering EA × vague et correction de petit échantillon de fixest. L'appartenance éventuelle à la catégorie reste fixe pendant le placebo 1997–2008.
 
 ```{r}
 #| label: fig-h3-2x2-did
-#| fig-cap: "2×2 DiD estimates by protected area type (strict vs multi-use)"
-yvar <- "wealth_centile_rural_weighted"
-
-# Classification stricte (IUCN I-IV) vs multi-usage (IUCN V-VI) : définition
-# partagée avec 01-treatment-assignation.qmd (cf. utils/iucn_sets.R)
-source("utils/iucn_sets.R")
-
-
-dat3 <- dat %>%
-  mutate(
-    treat_strict = as.integer(GROUP == "Treatment" & IUCN_CAT %in% c("Ia","Ib",
-                                                                     "II","III",
-                                                                     "IV")),
-    treat_multi  = as.integer(GROUP == "Treatment" & IUCN_CAT %in% c("V","VI"))
-  )
-
-
-# Placebo -----------------------------------------------------------------
-
-
-pre <- dat3 %>%
-  filter(DHSYEAR %in% c(1997, 2008)) %>%
-  mutate(post = as.integer(DHSYEAR == 2008))
-
-# Strict
-f_pre_strict <- as.formula(paste(
-  yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Multi
-f_pre_multi <- as.formula(paste(
-  yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_multi <- feols(f_pre_multi, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Main estimation ---------------------------
-
-main <- dat3 %>%
-  filter(DHSYEAR %in% c(2008, 2021)) %>%
-  mutate(post = as.integer(DHSYEAR == 2021))
-
-m_main_strict <- feols(f_pre_strict, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-m_main_multi  <- feols(f_pre_multi, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-
-
-did_row <- function(model, year_post, term){
-  summary(model) %>% broom::tidy() %>%
-    filter(term == !!term) %>%
-    transmute(year = year_post, estimate, se = std.error)
-}
-
-did_df <- bind_rows(
-  did_row(m_pre_strict, 2008, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_main_strict, 2021, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_pre_multi, 2008, "treat_multi:post") %>% mutate(type = "multi"),
-  did_row(m_main_multi, 2021, "treat_multi:post") %>% mutate(type = "multi")
-) %>%
-  mutate(
-    period = factor(ifelse(year == 2008, "1997–2008", "2008–2021"),
-                    levels = c("1997–2008","2008–2021")),
-    lo = estimate - 1.96*se,
-    hi = estimate + 1.96*se
-  )
-
-
-pd <- position_dodge(width = 0.2)
-
-h3_2x2_plot <- ggplot(did_df, aes(x = period, y = estimate, colour = type)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point(size = 3, position = pd) +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = .2, position = pd) +
-  labs(x = NULL, y = "DID Effect (Wealth Percentile)",
-       title = "DID 2×2 by AP Type (strict vs multi-use)")
-
-
-write_rds(h3_2x2_plot, "paper/figures/h3_2x2_plot.rds")
-
-h3_2x2_plot 
+#| fig-cap: "Pooled H3 endpoint and placebo estimates against common never-treated controls, and their direct contrast (95% confidence intervals)."
+#| error: false
+source("utils/jde_h3_C4.R")
+h3_c4 <- c4_endpoint(dat2, controls_pap)
+readRDS("paper/figures/h3_2x2_plot.rds")
 ```
-
-### Estimation statique par type d’aire protégée
 
 ```{r}
-# Strict only : on conserve la géographie de traitement stricte dans son
-# ensemble (y compris les ménages pas encore en vigueur, pré-traitement),
-# l'activation définissant treat_on — même principe que le design principal.
-# Sans cela, les cohortes sans observation non traitée dans le sous-échantillon
-# n'ont pas d'effet fixe estimable au premier stage et leurs observations
-# traitées ne peuvent pas être résidualisées.
-d_strict <- dat2 %>%
-  mutate(
-    grp_strict = as.integer(GROUP == "Treatment" & is_strict(IUCN_CAT)),
-    treat_on   = as.integer(grp_strict == 1 & survey_ref_date >= treatment_date)
-  ) %>%
-  filter(grp_strict == 1 | GROUP == "Control")
-
-did2s_static_strict <- did2s(
-  data         = d_strict,
-  yname        = yvar,
-  first_stage  = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(treat_on, ref = FALSE),
-  treatment    = "treat_on",
-  cluster_var  = "cluster_uid",
-  weights      = "w_all"
-)
-
-# Multi only : même principe
-d_multi <- dat2 %>%
-  mutate(
-    grp_multi = as.integer(GROUP == "Treatment" & is_multi(IUCN_CAT)),
-    treat_on  = as.integer(grp_multi == 1 & survey_ref_date >= treatment_date)
-  ) %>%
-  filter(grp_multi == 1 | GROUP == "Control")
-
-did2s_static_multi <- did2s(
-  data         = d_multi,
-  yname        = yvar,
-  first_stage  = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(treat_on, ref = FALSE),
-  treatment    = "treat_on",
-  cluster_var  = "cluster_uid",
-  weights      = "w_all"
-)
-
-h3_staggered_static_tb <- modelsummary(list(
-  "Strict only" = did2s_static_strict,
-  "Multi only"  = did2s_static_multi,
-  "Both"        = did2s_static
-  )
-)
-write_rds(h3_staggered_static_tb, "paper/tables/h3_staggered_static_tb.rds")
-h3_staggered_static_tb
+#| label: tbl-h3-pooled-endpoint
+#| tbl-cap: "Pooled H3 endpoint and placebo coefficients and contrast."
+readRDS("paper/tables/h3_2x2_table.rds")
 ```
-
-Sous le design final (effets fixes de cohorte de traitement + année), le sous-échantillon strict ne comporte que la cohorte 2015 (4 AP), qui dispose d'observations non traitées avant son entrée en vigueur (vagues 1997–2013) : son effet fixe de cohorte est estimable. L'estimation multi-usages, mieux soutenue, couvre les cohortes 2009, 2014, 2015 et 2020. Les points estimates sont à lire avec cette limite de support à l'esprit.
-
-### Estimation en event-study par type d’aire protégée
 
 ```{r}
-
-dat2 <- dat2 |>
-  mutate(
-    rel_year_2yr2 = case_when(is.na(rel_year_2yr) ~ "never", TRUE ~ as.character(rel_year_2yr)),
-    rel_year_2yr2 = factor(rel_year_2yr2, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never"))
-  )
-
-# Baseline 
-did2s_es_2yr_both <- did2s(
-  data         = dat2,
-  yname        = yvar,
-  first_stage  = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1","never")),
-  treatment    = "treat_on",
-  cluster_var  = "cluster_uid",
-  weights      = "w_all"
-)
-
-# Strict only (géographie conservée, activation = treat_on, cf. statique)
-d_strict_es <- dat2 |>
-  mutate(
-    grp_strict = as.integer(GROUP == "Treatment" & is_strict(IUCN_CAT)),
-    treat_on   = as.integer(grp_strict == 1 & survey_ref_date >= treatment_date)
-  ) %>%
-  filter(grp_strict == 1 | GROUP == "Control")
-
-did2s_es_2yr_strict <- did2s(
-  data         = d_strict_es,
-  yname        = yvar,
-  first_stage  = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1","never")),
-  treatment    = "treat_on",
-  cluster_var  = "cluster_uid",
-  weights      = "w_all"
-)
-
-# Multi only (même principe)
-d_multi_es <- dat2 |>
-  mutate(
-    grp_multi = as.integer(GROUP == "Treatment" & is_multi(IUCN_CAT)),
-    treat_on  = as.integer(grp_multi == 1 & survey_ref_date >= treatment_date)
-  ) |>
-  filter(grp_multi == 1 | GROUP == "Control")
-
-did2s_es_2yr_multi <- did2s(
-  data         = d_multi_es,
-  yname        = yvar,
-  first_stage  = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1","never")),
-  treatment    = "treat_on",
-  cluster_var  = "cluster_uid",
-  weights      = "w_all"
-)
-
-etable(
-  did2s_es_2yr_strict,
-  did2s_es_2yr_multi,
-  did2s_es_2yr_both,
-  headers = c("Strict only", "Multi only", "Both")
-)
-
-# Tidy + plot helper
-tidy_es <- function(mod, type){
-  broom::tidy(mod, conf.int = TRUE) |>
-    filter(grepl("^rel_year_2yr2::", term)) |>
-    mutate(
-      k = sub("^rel_year_2yr2::", "", term),
-      k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")),
-      type = type
-    ) |>
-    arrange(k)
-}
-
-# Re-insert the omitted reference bin (-2:-1) for each model: 0 by construction,
-# no CI to draw.
-es_k_levels <- c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")
-ref_rows <- tibble::tibble(
-  type = c("strict", "multi", "both"),
-  k = factor("-1", levels = es_k_levels),
-  estimate = 0,
-  std.error = NA_real_,
-  conf.low = NA_real_,
-  conf.high = NA_real_
-)
-
-es_all <- bind_rows(
-  tidy_es(did2s_es_2yr_strict, "strict"),
-  tidy_es(did2s_es_2yr_multi,  "multi"),
-  tidy_es(did2s_es_2yr_both,   "both"),
-  ref_rows
-)
-
-pd <- position_dodge(width = 0.3)
-
-h3_event_study_plot <- ggplot(es_all, aes(k, estimate, colour = type)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point(position = pd) +
-  geom_errorbar(
-    data = filter(es_all, !is.na(conf.low)),
-    aes(ymin = conf.low, ymax = conf.high), width = .2, position = pd
-  ) +
-  labs(
-    x = "Year-to-treatment (2-year bins, ±10)",
-    y = "Estimated effect on wealth centile",
-    title = "Event-study (did2s): strict vs multi vs pooled",
-    subtitle = "Reference bin (-2 to -1 years) fixed at 0 by construction"
-  ) +
-  scale_x_discrete(limits = levels(droplevels(es_all$k)), labels = bin_label)
-
-write_rds(h3_event_study_plot, "paper/figures/h3_event_study_plot.rds")
-
-
-list(
-  models = list(strict = did2s_es_2yr_strict, multi = did2s_es_2yr_multi, both = did2s_es_2yr_both),
-  tidy   = es_all,
-  plot   = h3_event_study_plot
-)
-
+#| label: tbl-h3-category-counts
+#| tbl-cap: "Households, EA × wave clusters and protected areas by eventual category and survey wave."
+gt::gt(h3_c4$raw_counts)
 ```
 
-The event study estimates are highly unstable once the sample is split by protected area type. At most relative time periods, coefficients are imprecisely estimated and vary substantially across horizons, with occasional statistically significant points that do not follow a coherent temporal pattern. This reflects the fact that, after separating strict and multi use protected areas and restricting the control group accordingly, the number of observations contributing to each type–cohort–period cell becomes small, especially at longer leads and lags. As a result, individual coefficients are driven by a limited set of cohorts and are sensitive to reweighting, making them difficult to interpret as meaningful dynamic effects. In this context, the event study mainly illustrates data limitations rather than well identified temporal responses, and does not support a stable or interpretable dynamic pattern by protected area type.
+Le placebo des AP strictes est rapporté avec son incertitude, quelle que soit sa significativité. La mise en commun corrige le groupe de comparaison ; elle ne résout ni le faible nombre de grappes strictes ni les éventuels écarts de tendances préalables. Aucun site ni aucune spécification n'est sélectionné en fonction du placebo.
