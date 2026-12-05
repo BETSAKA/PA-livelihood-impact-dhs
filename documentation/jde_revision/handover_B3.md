@@ -16,8 +16,9 @@ changes, no Assignment C work. B2's matching outputs (21 `data_matched_*` +
 |---|---|---|
 | `utils/fractional_matching_weights.R` | new (commit `68e9cb8`) | Validated fractional redistribution adopted **verbatim** from `documentation/check_naresp_matching/fractional_matching_weights.R` (validated logic unchanged; header adapted to production status). |
 | `utils/entropy_calibration_functions.R` | new (commit `59757b5`) | Validated solver suite adopted **verbatim** from `documentation/check_combined_balance/entropy_calibration_functions.R`: `entropy_balance_approx()` (nloptr SLSQP on the concave dual, CCSAQ fallback), `dual_bound_approx()` (independent duality-gap certificate), `entropy_balance_exact()` (kept for validation comparisons only — exact calibration is **not** a production specification), ESS/concentration helpers. |
-| `utils/jde_matched_weights.R` | new (commits `68e9cb8`, `59757b5`) | Common weighted loader, `jde_matched_weights(year, radius, weighting, ...)` with explicit `weighting` argument (`"original"` default / `"fractional"` / `"approx_calibrated"`) and `radius` (`"10km"`/`"15km"`/`"5km"`); plus `jde_smd_denominator(year, radius)` (production treated-eligible-SD denominator, fixed across specifications) and the constants `JDE_MATCHING_VARIABLES`, `JDE_WAVES`, `JDE_SVY_SCALE`. |
-| `utils/jde_validate_weighting.R` | new (commit `7fe2682`) | Read-only validation of all applicable combinations + consolidated diagnostic table. |
+| `utils/jde_matched_weights.R` | new (commits `68e9cb8`, `59757b5`; corrected in the final B3 commit) | Common weighted loader, `jde_matched_weights(year, radius, weighting, ...)` with explicit `weighting` argument (`"original"` default / `"fractional"` / `"approx_calibrated"`) and `radius` (`"10km"`/`"15km"`/`"5km"`); plus `jde_smd_denominator(year, radius)` (production treated-eligible-SD denominator, fixed across specifications) and the constants `JDE_MATCHING_VARIABLES`, `JDE_WAVES`, `JDE_SVY_SCALE`. Final correction: the calibrated control weights are assigned **positionally** (`out$w_all[!tr] <- as.numeric(w_cal)`) instead of through `ifelse()`, whose recycling/length semantics were fragile. |
+| `utils/jde_validate_weighting.R` | new (commit `7fe2682`; strengthened in the final B3 commit) | Read-only validation of all applicable combinations + consolidated diagnostic table. Final addition: an elementwise correspondence check of the returned control weights against an independent solver run on the same inputs (diff must be exactly 0 for solved waves; ≤ 1e-6 where the original weights were kept exactly), folded into `solver_ok`. |
+| `utils/jde_test_matched_weights.R` | new (final B3 commit) | Lightweight regression test (`Rscript --vanilla utils/jde_test_matched_weights.R`): sources the loader into a private environment, overrides `jde_matching_arms()` to point at synthetic data in a temp directory (no production data read/written), and exercises `approx_calibrated` with **interleaved treated and control rows** — solver path (band violated) and exact-keep path. Verifies, recomputed from the returned dataset: elementwise correspondence of returned control weights with an independent solver run (by household key), `w_all == w_svy × weights` exactly, treated weights unchanged, total control weight preserved, \|SMD\| ≤ 0.1, and ESS agreement. |
 | `05-matching.qmd` | appended section (docs commit) | New section "Variantes de pondération du matching (spécifications alternatives)": the three specifications, loader usage, weight-column conventions, double-multiplication warning, pair-based caveat, and two rendered consolidated diagnostic tables (fractional ×21, calibration ×7; chunk code tested standalone, ~8 s total). No other chapter or section touched. |
 | `documentation/jde_revision/handover_B2.md` | wording correction (docs commit) | Survey-weight explanation fixed: survey weights are **constant within** survey clusters in the validated inputs and vary **between** clusters (previously implied the opposite); the residual combined-weight imbalance arises because combined weighting reweights clusters relative to each other. |
 
@@ -65,7 +66,13 @@ changes, no Assignment C work. B2's matching outputs (21 `data_matched_*` +
 Run: `Rscript --vanilla utils/jde_validate_weighting.R` (read-only; log and
 full CSVs in `documentation/jde_revision/private_B/`:
 `validate_weighting_B3.log`, `weighting_validation_B3.csv`,
-`calib_validation_B3.csv`, `consolidated_B3.csv`).
+`calib_validation_B3.csv`, `consolidated_B3.csv`). After the final
+positional-assignment correction the validator was rerun against the
+pre-correction CSVs: the fractional and consolidated results are
+byte-identical, and the calibration results are identical except for the two
+new elementwise-correspondence columns (`elementwise_solver_diff` = 0 and
+`elementwise_ok` = TRUE in all seven waves). The regression test
+(`utils/jde_test_matched_weights.R`) passes in both of its cases.
 
 **Fractional matching — 21/21 combinations PASS.** Independent checks: the
 retained-cluster set is identical to the matched-cluster set in every
@@ -111,7 +118,12 @@ waves solved (SLSQP status 3, FTOL reached) with max |SMD| ≤ 0.1, total
 control combined weight preserved (max relative deviation 1.7e-16), treated
 combined weights identical (exact), all weights finite and positive, cluster
 support unchanged, and duality gaps ≤ 4.385e-06 (criterion 5e-6, consistent
-with the audit's ≤ 4.4e-6). The recomputed diagnostics **reproduce the audit
+with the audit's ≤ 4.4e-6). After the final positional-assignment correction,
+the returned control weights correspond **elementwise** to an independent
+solver run on the same inputs (max |difference| = 0 in every wave, including
+2018 on the kept-exact path), and all SMDs, total weights and ESS values
+reported below are recomputed from the returned datasets, not from the solver
+diagnostics. The recomputed diagnostics **reproduce the audit
 results (`c1`/`c3`) exactly** to floating-point precision (reproduction
 errors ≤ 1.2e-16 on max|SMD|, ESS, factor max, cluster share; KL and duality
 gaps identical):
@@ -157,7 +169,8 @@ invariant passed at machine precision.
 - `68e9cb8` feat: fractional matching weight utility and common weighted loader (B3)
 - `59757b5` feat: approximate entropy calibration utility (B3)
 - `7fe2682` test: consolidated weighting validation across all radius-wave-specification combinations (B3)
-- docs commit (QMD section + handover_B2 wording fix + handover_B3): see `git log` (recorded in the progress file when created)
+- `727c4df` docs: weighting-variant section in the matching chapter, B2 wording fix, B3 handover
+- final correction commit(s): positional assignment of the calibrated control weights + interleaved regression test + validator elementwise check; handover update — see `git log` (exact hashes recorded in the progress file when created)
 
 No household data, identifiers, private logs or diagnostic caches committed
 (`data/*`, `documentation/*` and `*.md` are ignored; the only force-added
