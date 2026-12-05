@@ -259,6 +259,17 @@ validate_calibration <- function(yr) {
   w_ct_o <- o$w_all[o$GROUP == "Control"]
   w_ct_a <- a$w_all[!tr]
   rel_tot <- abs(sum(w_ct_a) - sum(w_ct_o)) / sum(w_ct_o)
+
+  # elementwise correspondence of the returned control weights with an
+  # independent solver run on the same inputs (positional: both datasets
+  # derive from the same matched frame in the same row order)
+  w_ref <- entropy_balance_approx(w_ct_o, Xc, targets, den, tol = 0.1)$w
+  elementwise_solver_diff <- max(abs(w_ct_a - w_ref))
+  elementwise_ok <- if (isTRUE(d$feasible_original)) {
+    elementwise_solver_diff <= 1e-6 # weights kept exactly; solver must agree
+  } else {
+    elementwise_solver_diff <= 1e-12 # deterministic solver: must match exactly
+  }
   positive <- all(is.finite(a$w_all)) && all(a$w_all > 0)
   support_ok <- setequal(
     unique(cl),
@@ -271,6 +282,7 @@ validate_calibration <- function(yr) {
     treated_unchanged &&
     positive &&
     support_ok &&
+    elementwise_ok &&
     (is.na(d$dual_gap) || abs(d$dual_gap) <= 5e-6) &&
     (is.na(d$max_constraint_violation) || d$max_constraint_violation <= 1e-6)
 
@@ -334,6 +346,8 @@ validate_calibration <- function(yr) {
     solver_iterations = d$solver_iterations,
     max_constraint_violation = d$max_constraint_violation,
     total_control_weight_rel_diff = rel_tot,
+    elementwise_solver_diff = elementwise_solver_diff,
+    elementwise_ok = elementwise_ok,
     treated_weights_unchanged = treated_unchanged,
     positivity = positive,
     support_ok = support_ok,
@@ -485,6 +499,8 @@ print(
       solver_status,
       max_constraint_violation,
       total_control_weight_rel_diff,
+      elementwise_solver_diff,
+      elementwise_ok,
       treated_weights_unchanged,
       kl,
       dual_gap,

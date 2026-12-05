@@ -341,7 +341,10 @@ jde_matched_weights <- function(
       }
     }
 
-    out$w_all <- as.numeric(ifelse(tr, out$w_all, w_cal))
+    # positional assignment: w_cal corresponds elementwise to the control
+    # rows in stored order (q was taken from out$w_all[!tr]); avoid ifelse,
+    # whose recycling/length semantics are fragile here
+    out$w_all[!tr] <- as.numeric(w_cal)
     out$w_match <- out$w_all / out$w_svy
     out$weights <- out$w_match
     out$cal_factor <- out$w_all / (out$w_svy * as.numeric(dm$weights))
