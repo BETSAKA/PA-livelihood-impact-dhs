@@ -1904,3 +1904,32 @@ gt::gt(h3_c4$raw_counts)
 ```
 
 Le placebo des AP strictes est rapporté avec son incertitude, quelle que soit sa significativité. La mise en commun corrige le groupe de comparaison ; elle ne résout ni le faible nombre de grappes strictes ni les éventuels écarts de tendances préalables. Aucun site ni aucune spécification n'est sélectionné en fonction du placebo.
+
+### H3 échelonné : estimation groupée
+
+Le premier stage conserve les effets fixes de cohorte et de vague et ajoute `strict_base` aux contrôles. Les effets de cohorte couvrent déjà la différence de niveau entre la géographie de traitement éventuel et les contrôles ; `strict_base` identifie la différence stricte/multi-usages dans la cohorte 2015, seule cohorte stricte observée. Cette paramétrisation couvre l'espace identifié des effets de catégorie, cohorte et vague. Son rang et les prédictions sont vérifiés avant estimation.
+
+Le second stage contient `on_strict + on_multi`, deux indicatrices nulles pour les contrôles et les ménages pas encore traités. Le contraste utilise la covariance corrigée des deux stages de `did2s`, vérifiée indépendamment par les fonctions d'influence. Aucune covariance limitée au second stage n'est substituée.
+
+```{r}
+#| label: h3-staggered-pooled
+#| error: false
+h3_c4 <- c4_staggered(h3_c4)
+readRDS("paper/tables/h3_staggered_static_tb.rds")
+```
+
+### Dynamique et limites du support
+
+Les interactions catégorie × binne utilisent le même premier stage groupé, les binnes de deux ans existantes et la référence −1 (−2 à −1 ans), avec les jamais-traités comme référence commune. Les deux catégories ont un support de référence, mais les AP strictes n'ont que 1 à 3 grappes EA × vague dans chaque binne observée. Les binnes strictes −3, −2, 2, 4 et 5 sont sans observations : elles ne sont ni estimées ni remplacées par zéro. Les contrastes ne sont rapportés que lorsque les deux catégories sont estimables. Le tableau exporté distingue les références, les cellules creuses et les cellules non estimables.
+
+```{r}
+#| label: fig-h3-pooled-event-study
+#| fig-cap: "Pooled H3 dynamics and strict-minus-multiple-use contrasts. Sparse strict-category support limits interpretation; unsupported bins are omitted."
+readRDS("paper/figures/h3_event_study_plot.rds")
+```
+
+```{r}
+#| label: tbl-h3-pooled-dynamic
+#| tbl-cap: "H3 dynamics, direct contrasts and explicit estimability status."
+readRDS("paper/tables/h3_event_study_table.rds")
+```

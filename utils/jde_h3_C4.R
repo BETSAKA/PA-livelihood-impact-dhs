@@ -48,6 +48,8 @@ c4_export <- function(m, d, spec, analysis, terms, estimator, formula_text) {
   b <- coef(m)
   V <- vcov(m)
   df <- fixest::degrees_freedom(m, "t")
+  # Match fixest_pvalue/fixest_CI_factor for a supplied did2s covariance.
+  if (!length(df)) df <- max(nobs(m) - attr(m$cov.scaled, "df.K"), 1)
   stopifnot(length(df) == 1, all(terms %in% names(b)), all(is.finite(V)))
   base <- data.frame(
     term = names(b),
@@ -287,4 +289,148 @@ c4_write_endpoint <- function(x) {
     height = 5,
     dpi = 180
   )
+}
+
+# Independent dense two-stage influence-function check; no second-stage-only VCOV.
+c4_two_stage_check <- function(d, X1, X2, m) {
+  w <- d$w_all; y <- d$wealth_centile_rural_weighted; u <- d$treat_on == 0
+  X1 <- sweep(X1, 2, sqrt(colSums(X1[u, , drop = FALSE]^2 * w[u])), "/")
+  b1 <- lm.wfit(X1[u, , drop = FALSE], y[u], w[u])$coefficients
+  e1 <- y - drop(X1 %*% b1)
+  b2 <- lm.wfit(X2, e1, w)$coefficients
+  e2 <- e1 - drop(X2 %*% b2)
+  A <- solve(crossprod(X2 * sqrt(w)))
+  C <- crossprod(X2 * w, X1) %*% solve(crossprod(X1[u, , drop = FALSE] * sqrt(w[u])))
+  S <- X2 * (w * e2) - (X1 %*% t(C)) * (w * e1 * u)
+  Sg <- rowsum(S, d$cluster_uid, reorder = FALSE)
+  Vind <- A %*% crossprod(Sg) %*% A
+  errb <- max(abs(b2 - coef(m))); errv <- max(abs(Vind - vcov(m)))
+  stopifnot(errb < 1e-6, errv < 1e-5)
+  data.frame(max_coef_error = errb, max_two_stage_vcov_error = errv,
+    covariance = "cluster sums of full two-stage influence functions; no added SSC")
+}
+c4_staggered <- function(x) {
+  d <- x$data
+  d$strict_base <- as.integer(d$category == "Strict")
+  d$on_strict <- as.integer(d$treat_on == 1 & d$category == "Strict")
+  d$on_multi <- as.integer(d$treat_on == 1 & d$category == "Multi")
+  x$checks <- bind_rows(x$checks,
+    c4_check(all(d$on_strict[d$treat_on == 0] == 0 & d$on_multi[d$treat_on == 0] == 0),
+      "both treatment indicators zero for never and not-yet treated"),
+    c4_check(all(d$on_strict + d$on_multi == d$treat_on), "exclusive category treatment indicators"),
+    c4_check(all(d$treated_now == d$treat_on), "unchanged nominal treatment status"))
+  # Cohort FE already span eventual treated vs never membership. The extra strict
+  # indicator identifies the strict/multi baseline difference within cohort 2015.
+  # This is the full identified span of category + cohort + wave, not a dropped FE.
+  fs <- as.formula(paste("~", paste(c(x$controls, "strict_base"), collapse = " + "),
+    "| treatment_cohort + DHSYEAR"))
+  f1 <- as.formula(paste("wealth_centile_rural_weighted", paste(deparse(fs), collapse = " ")))
+  X1 <- model.matrix(as.formula(paste("~",
+    paste(c(x$controls, "strict_base", "treatment_cohort", "factor(DHSYEAR)"), collapse = " + "))), d)
+  u <- d$treat_on == 0
+  X0 <- X1[u, , drop = FALSE]
+  rank <- qr(sweep(X0, 2, sqrt(colSums(X0^2)), "/"))$rank
+  stopifnot(rank == ncol(X0))
+  m1 <- feols(f1, data = d[u, ], weights = ~w_all)
+  pred <- predict(m1, newdata = d)
+  stopifnot(is.null(m1$collin.var), all(is.finite(pred)), nobs(m1) == sum(u))
+  # All cohort and survey-wave FE levels used for prediction occur untreated.
+  stopifnot(setequal(d$treatment_cohort, d$treatment_cohort[u]),
+    setequal(d$DHSYEAR, d$DHSYEAR[u]),
+    setequal(d$category, d$category[u]))
+  fs_support <- c4_counts(d, c("category", "treatment_cohort", "DHSYEAR", "treat_on"))
+  write_csv(fs_support, "output/h3_c4_first_stage_support.csv")
+  rank_report <- data.frame(n_first_stage = sum(u), n_first_stage_eas = n_distinct(d$cluster_uid[u]),
+    rank = rank, columns = ncol(X0), n_predictions = sum(is.finite(pred)),
+    n_missing_predictions = sum(!is.finite(pred)), formula = paste(deparse(fs), collapse = " "))
+  write_csv(rank_report, "output/h3_c4_first_stage_rank.csv")
+  m <- did2s(data = d, yname = "wealth_centile_rural_weighted",
+    first_stage = fs, second_stage = ~ on_strict + on_multi,
+    treatment = "treat_on", cluster_var = "cluster_uid", weights = "w_all")
+  stopifnot(nobs(m) == nrow(d), identical(names(coef(m)), c("on_strict", "on_multi")))
+  validation <- c4_two_stage_check(d, X1, as.matrix(d[c("on_strict", "on_multi")]), m)
+  validation$analysis <- "staggered static"
+  r <- c4_export(m, d, "C20", "staggered static", c("on_strict", "on_multi"),
+    "pooled did2s", paste("first:", paste(deparse(fs), collapse = " "),
+      "; second:", paste(deparse(formula(m)), collapse = " ")))
+  x$models$static <- m; x$models$first_stage <- m1; x$samples$static <- d
+  x$results <- bind_rows(x$results, r)
+  x$checks <- bind_rows(x$checks, c4_check(TRUE, "first stage full rank with category baseline adjustment"),
+    c4_check(TRUE, "all first-stage predictions available"),
+    c4_check(TRUE, "static full two-stage covariance independently reproduced"))
+
+  # Existing two-year dynamic analysis retained only on supported category/bin cells.
+  support <- c4_counts(d[d$category != "Control", ], c("category", "rel_year_2yr")) |>
+    mutate(category = as.character(category)) |>
+    tidyr::complete(category = c("Strict", "Multi"), rel_year_2yr = -5:5,
+      fill = list(n_households = 0L, n_eas = 0L, n_pas = 0L, sum_w_all = 0, n_complete = 0L)) |>
+    mutate(status = case_when(n_households == 0 ~ "unestimable: no observations",
+      rel_year_2yr == -1 ~ "reference: omitted",
+      n_eas < 5 ~ "estimable: sparse (<5 EA-wave clusters)",
+      TRUE ~ "estimable"))
+  ref <- support |> filter(rel_year_2yr == -1)
+  stopifnot(all(ref$n_households > 0), nrow(ref) == 2)
+  supported <- support |> filter(n_households > 0, rel_year_2yr != -1) |>
+    mutate(term = paste0("es_", category, "_", ifelse(rel_year_2yr < 0, "m", "p"), abs(rel_year_2yr)))
+  for (j in seq_len(nrow(supported))) {
+    d[[supported$term[j]]] <- as.integer(d$category == supported$category[j] &
+      !is.na(d$rel_year_2yr) & d$rel_year_2yr == supported$rel_year_2yr[j])
+  }
+  X2 <- as.matrix(d[supported$term])
+  stopifnot(qr(X2)$rank == ncol(X2), all(X2[d$category == "Control", ] == 0))
+  ss <- reformulate(supported$term, intercept = FALSE)
+  es <- did2s(data = d, yname = "wealth_centile_rural_weighted", first_stage = fs,
+    second_stage = ss, treatment = "treat_on", cluster_var = "cluster_uid", weights = "w_all")
+  stopifnot(nobs(es) == nrow(d), setequal(names(coef(es)), supported$term))
+  ve <- c4_two_stage_check(d, X1, X2, es); ve$analysis <- "staggered dynamic"
+  validation <- bind_rows(validation, ve)
+  # Export every cell, including missing bins as NA and reference bins as NA,
+  # so neither a missing bin nor an omitted reference is portrayed as an estimate.
+  td <- broom::tidy(es, conf.int = TRUE)
+  dynamic <- support |> left_join(supported |> select(category, rel_year_2yr, term),
+    by = c("category", "rel_year_2yr")) |> left_join(td, by = "term")
+  contrast_rows <- lapply(setdiff(-5:5, -1), function(k) {
+    tt <- supported$term[match(paste(c("Strict","Multi"), k),
+      paste(supported$category, supported$rel_year_2yr))]
+    if (anyNA(tt)) return(data.frame(category = "Strict - Multi", rel_year_2yr = k,
+      status = "unestimable: at least one category has no observations", estimate = NA_real_,
+      std.error = NA_real_, conf.low = NA_real_, conf.high = NA_real_, p.value = NA_real_))
+    rr <- c4_export(es, d, "C20", "dynamic", tt, "pooled did2s", paste(deparse(ss), collapse = " "))
+    rr <- rr[rr$row_type == "contrast", ]
+    data.frame(category = "Strict - Multi", rel_year_2yr = k,
+      status = if (any(support$n_eas[support$rel_year_2yr == k] < 5)) "estimable: sparse (<5 EA-wave clusters)" else "estimable",
+      estimate = rr$estimate, std.error = rr$std.error, conf.low = rr$conf.low,
+      conf.high = rr$conf.high, p.value = rr$p.value)
+  })
+  dynamic <- bind_rows(dynamic, bind_rows(contrast_rows))
+  dynamic$spec_id <- "C20"; dynamic$analysis <- "supplementary dynamic"
+  dynamic$p_BH <- NA_real_; dynamic$adjust_family <- "outside endpoint families"
+  dynamic$first_stage <- paste(deparse(fs), collapse = " ")
+  dynamic$second_stage <- paste(deparse(formula(es)), collapse = " ")
+  dynamic$n_obs <- nobs(es); dynamic$n_clusters <- n_distinct(d$cluster_uid)
+  dynamic$weight_scheme <- "original w_all"; dynamic$inference <- "did2s two-stage-adjusted EA x wave covariance"
+  x$models$dynamic <- es; x$dynamic <- dynamic; x$staggered_validation <- validation
+  x$checks <- bind_rows(x$checks, c4_check(TRUE, "dynamic reference support in both categories"),
+    c4_check(TRUE, "dynamic two-stage covariance independently reproduced"),
+    c4_check(TRUE, "all reported contrasts use full covariance"))
+  write_csv(x$checks, "output/h3_c4_validation.csv")
+  write_csv(validation, "output/h3_c4_staggered_validation.csv")
+  write_csv(x$results, "output/h3_c4_results.csv")
+  write_csv(support, "output/h3_c4_dynamic_support.csv")
+  write_csv(dynamic, "output/h3_c4_dynamic_results.csv")
+  saveRDS(gt::gt(r |> select(effect, estimate, std.error, conf.low, conf.high, p.value, n_obs, n_clusters)),
+    "paper/tables/h3_staggered_static_tb.rds")
+  saveRDS(gt::gt(dynamic |> select(category, rel_year_2yr, status, estimate, std.error, conf.low, conf.high, p.value)),
+    "paper/tables/h3_event_study_table.rds")
+  p <- ggplot(filter(dynamic, is.finite(estimate)), aes(rel_year_2yr, estimate, colour = category)) +
+    geom_hline(yintercept = 0, linetype = "dashed") +
+    geom_point(position = position_dodge(.3)) +
+    geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .15, position = position_dodge(.3)) +
+    scale_x_continuous(breaks = -5:5) +
+    labs(x = "Two-year event-time bin (reference -1 omitted)", y = "Rural wealth-centile points",
+      title = "Pooled H3 event study", colour = NULL,
+      subtitle = "Missing bins omitted; every strict bin has only 1-3 EA-wave clusters") + theme_minimal()
+  saveRDS(p, "paper/figures/h3_event_study_plot.rds")
+  ggsave("output/h3_c4_event_study.png", p, width = 11, height = 6, dpi = 180)
+  x
 }
