@@ -770,3 +770,104 @@ tab_smd
 saveRDS(tab_smd, "paper/tables/tab_smd.rds")
 
 ```
+
+## Variantes de pondération du matching (spécifications alternatives)
+
+En complément de l'appariement génétique original (spécification de référence), deux variantes de pondération approuvées sont disponibles (protocole de révision, décisions figées) :
+
+- **`fractional`** — pour chaque grappe retenue par l'appariement, le poids d'appariement total de la grappe est redistribué uniformément sur **tous** les ménages éligibles interrogés de la grappe (`utils/fractional_matching_weights.R`). Le poids combiné et le support géographique de chaque grappe sont préservés ; les ménages traités conservent un poids d'appariement de 1. Les données appariées originales et l'allocation par paires restent inchangées.
+- **`approx_calibrated`** (bras 10 km uniquement) — échantillon apparié original dont les poids combinés des contrôles sont recalibrés par entropie relative approchée : minimisation de l'entropie KL sous contraintes \|SMD\| ≤ 0,1 pour les cinq covariables d'appariement, poids combinés des traités et poids de contrôle total inchangés (`utils/entropy_calibration_functions.R`). Le dénominateur SMD est celui de la production (écart-type non pondéré du groupe traité dans l'échantillon éligible, fixé entre spécifications). Si les poids originaux satisfont déjà la bande, ils sont conservés à l'identique. La calibration exacte (contraintes d'égalité) est archivée et n'est pas une spécification de production.
+
+Les trois spécifications sont accessibles par un chargeur unique avec un argument explicite, sans commutateur global :
+
+````{r}
+#| eval: false
+source("utils/jde_matched_weights.R")
+d <- jde_matched_weights(2011, "10km", "original")          # défaut
+d <- jde_matched_weights(2011, "10km", "fractional")
+d <- jde_matched_weights(2011, "10km", "approx_calibrated") # 10 km uniquement
+````
+
+Conventions de colonnes (identiques pour les trois spécifications) : `w_svy` = poids d'enquête (`hv005 / 1e6`), `weights` = poids côté appariement (dépendant de la spécification), et `w_all = w_svy × weights` = **poids d'estimation**. Les régressions pondérées doivent utiliser `w_all` (ou l'identité `w_svy * weights`) et ne jamais re-multiplier `w_all` par le poids d'enquête. Les analyses fondées sur les paires (sensibilité de Rosenbaum au chapitre 10, diagnostics d'appariement de ce chapitre) continuent d'utiliser l'allocation originale des paires (`matching_result_<année>.rds`), que ces variantes ne modifient pas. Les poids alternatifs sont régénérés de façon déterministe à partir des données amont finalisées — aucune copie de cache supplémentaire n'est stockée.
+
+### Diagnostics consolidés des variantes de pondération
+
+Le tableau suivant compare la spécification originale et la pondération fractionnaire pour les 21 combinaisons rayon × vague : effectifs, rétention des traités, déséquilibre maximal \|SMD\| sous les poids d'estimation finaux (identique entre les deux conventions, les totaux de poids par grappe étant préservés) et tailles effectives (ESS) des ménages et grappes de contrôle.
+
+````{r}
+source("utils/jde_matched_weights.R")
+
+ess_w <- function(w) sum(w)^2 / sum(w^2)
+drop_sfc <- function(d) {
+  geo <- vapply(d, function(c) inherits(c, "sfc") || inherits(c, "sf"), logical(1))
+  if (any(geo)) d[, !geo, drop = FALSE] else d
+}
+wmean_w <- function(x, w) sum(x * w) / sum(w)
+max_smd_w <- function(d, den) {
+  tr <- d$GROUP == "Treatment"
+  m_t <- apply(as.matrix(d[tr, JDE_MATCHING_VARIABLES]), 2, wmean_w, w = d$w_all[tr])
+  m_c <- apply(as.matrix(d[!tr, JDE_MATCHING_VARIABLES]), 2, wmean_w, w = d$w_all[!tr])
+  max(abs((m_t - m_c) / den))
+}
+
+frac_rows <- list()
+for (r in c("10km", "15km", "5km")) {
+  for (y in yrs) {
+    o <- drop_sfc(jde_matched_weights(y, r, "original"))
+    f <- jde_matched_weights(y, r, "fractional")
+    den <- jde_smd_denominator(y, r)
+    o_cl <- paste(o$DHSYEAR, o$hv001)
+    f_cl <- paste(f$DHSYEAR, f$hv001)
+    oc <- o$GROUP == "Control"
+    fc <- f$GROUP == "Control"
+    frac_rows[[length(frac_rows) + 1]] <- tibble::tibble(
+      Bras = r, Année = y,
+      `Ménages appariés` = nrow(o),
+      `Ménages fractionnaires` = nrow(f),
+      `Grappes retenues` = length(unique(f_cl)),
+      `Traités retenus` = sum(f$GROUP == "Treatment") == sum(o$GROUP == "Treatment"),
+      `max|SMD|` = max_smd_w(f, den),
+      `ESS ménages (contrôles, original)` = ess_w(o$w_all[oc]),
+      `ESS ménages (contrôles, fractionnaire)` = ess_w(f$w_all[fc]),
+      `ESS grappes (contrôles, original)` = ess_w(tapply(o$w_all[oc], o_cl[oc], sum)),
+      `ESS grappes (contrôles, fractionnaire)` = ess_w(tapply(f$w_all[fc], f_cl[fc], sum))
+    )
+  }
+}
+tab_frac <- bind_rows(frac_rows)
+tab_frac
+````
+
+L'ESS des grappes de contrôle est inchangé (les totaux de poids par grappe sont préservés) ; l'ESS des ménages augmente avec la représentation de tous les ménages éligibles des grappes retenues.
+
+Le tableau suivant rapporte la calibration par entropie approchée pour les sept vagues du bras 10 km (spécification de base : appariement génétique original × poids d'enquête) : faisabilité des poids originaux, déséquilibre maximal avant/après calibration, ESS des contrôles, facteur de recalibrage maximal, part de poids maximale d'une grappe de contrôle, entropie KL et écart de dualité (certificat d'optimalité globale indépendant du solveur).
+
+````{r}
+cal_rows <- list()
+for (y in yrs) {
+  o <- jde_matched_weights(y, "10km", "original")
+  a <- jde_matched_weights(y, "10km", "approx_calibrated")
+  d <- attr(a, "cal_diagnostics")
+  den <- jde_smd_denominator(y, "10km")
+  tr <- a$GROUP == "Treatment"
+  oc <- o$GROUP == "Control"
+  ct <- a$w_all[!tr]
+  cl_a <- paste(a$DHSYEAR, a$hv001)
+  cal_rows[[length(cal_rows) + 1]] <- tibble::tibble(
+    Année = y,
+    `Faisable à l'origine` = d$feasible_original,
+    `max|SMD| original` = max_smd_w(o, den),
+    `max|SMD| calibré` = max_smd_w(a, den),
+    `ESS ménages contrôles (original)` = ess_w(o$w_all[oc]),
+    `ESS ménages contrôles (calibré)` = ess_w(ct),
+    `Facteur max` = max(a$cal_factor[!tr]),
+    `Part grappe max (contrôles)` = max(tapply(ct, cl_a[!tr], sum)) / sum(ct),
+    KL = d$kl,
+    `Écart de dualité` = d$dual_gap
+  )
+}
+tab_cal <- bind_rows(cal_rows)
+tab_cal
+````
+
+En 2018, les poids originaux satisfont déjà la bande et sont conservés à l'identique. La calibration est réalisable dans les sept vagues ; **2011 reste la vague la plus contraignante** (quatre contraintes actives, ESS des ménages de contrôle réduit d'environ 40 %, facteur maximal ×6,6 et concentration géographique accrue : ~34 % du poids de contrôle dans une seule grappe) — documentée telle quelle, sans modification de la tolérance ni troncature des poids.

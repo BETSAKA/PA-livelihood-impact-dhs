@@ -79,11 +79,14 @@ frames household by household).
   15 km-2013 (0.130), 5 km-2011 (0.105).
 - Balance, combined survey × matching weights, same denominator: residual combined-weight
   imbalance is material in several combinations (table below) — reported honestly as
-  instructed; NOT corrected here. This is a property of survey weighting within retained
-  clusters, not a matching failure, and is the input to the later approximate-calibration
-  component of Assignment B.
+  instructed; NOT corrected here. This is a property of survey weighting across
+  clusters — in the validated inputs survey weights are constant within survey
+  clusters but vary between clusters — so combined weighting reweights clusters
+  relative to each other; it is not a matching failure, and is the input to the
+  later approximate-calibration component of Assignment B.
 - Household and cluster ESS under both weightings (table below). Cluster ESS falls under
-  combined weights because survey weights vary within clusters; not interpreted as power.
+  combined weights because survey weights vary between clusters (they are constant within
+  clusters); not interpreted as power.
 
 | combo | eligible | treated | matched | max\|SMD\| match | max\|SMD\| comb. | ESS hh match | ESS hh comb. | ESS cl match | ESS cl comb. |
 |---|---|---|---|---|---|---|---|---|---|

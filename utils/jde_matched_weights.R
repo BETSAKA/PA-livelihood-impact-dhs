@@ -138,6 +138,11 @@ jde_matching_arms <- function() {
 #'   "fractional"; cal_factor for "approx_calibrated"). Attributes:
 #'   `weighting_spec`, `meta` (counts, radius, wave) and, for
 #'   "approx_calibrated", `cal_diagnostics`.
+#'
+#' Balance diagnostics under any specification must use the production SMD
+#' denominator, fixed within wave/arm across weighting specifications:
+#' unweighted SD of the treated group in the eligible sample
+#' (matching_v2_smd convention) — see jde_smd_denominator().
 jde_matched_weights <- function(
   year,
   radius = c("10km", "15km", "5km"),
@@ -357,4 +362,22 @@ jde_matched_weights <- function(
     attr(out, "cal_diagnostics") <- diag
   }
   out
+}
+
+#' Production SMD standardization denominator for one wave/arm
+#'
+#' Unweighted SD of the treated group in the eligible sample
+#' (matching_v2_smd convention), held fixed across all weighting
+#' specifications. Use it for any balance diagnostic comparing weighting
+#' specifications so the SMDs remain comparable.
+jde_smd_denominator <- function(
+  year,
+  radius = c("10km", "15km", "5km")
+) {
+  radius <- match.arg(radius)
+  arm <- jde_matching_arms()[[radius]]
+  hr <- arm$load_hr(year)
+  el <- hr[hr$GROUP == "Treatment", JDE_MATCHING_VARIABLES]
+  el <- el[stats::complete.cases(el), , drop = FALSE]
+  apply(as.matrix(el), 2, stats::sd)
 }
