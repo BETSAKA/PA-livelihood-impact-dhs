@@ -19,17 +19,19 @@ Cette partie vérifie la robustesse des conclusions des estimations effectuées 
 ```{r}
 #| label: ch10-setup
 # Library
-library(tidyverse) 
-library(haven) 
-library(sf) 
-library(tmap) 
-library(gt)  
-library(geodata) 
-library(writexl)
-library(units) 
-library(leaflet) 
-library(readxl) 
-library(glue)
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(haven)
+  library(sf)
+  library(tmap)
+  library(gt)
+  library(geodata)
+  library(writexl)
+  library(units)
+  library(leaflet)
+  library(readxl)
+  library(glue)
+})
 
 # Date de référence des vagues (même définition que 01-treatment-assignation :
 # 1er juin, un seul point de définition)
@@ -81,7 +83,7 @@ gps_2011_initial <- st_read("data/raw/dhs/DHS_2011/MDGE61FL/MDGE61FL.shp", quiet
 gps_2013_initial <- st_read("data/raw/dhs/DHS_2013/MDGE6AFL/MDGE6AFL.shp", quiet = TRUE) 
 gps_2016_initial <- st_read("data/raw/dhs/DHS_2016/MDGE71FL/MDGE71FL.shp", quiet = TRUE)
 gps_2021_initial <- st_read("data/raw/dhs/DHS_2021/MDGE81FL/MDGE81FL.shp", quiet = TRUE)
-gps_2018_initial <- st_read("data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp")  %>%
+gps_2018_initial <- st_read("data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp", quiet = TRUE)  %>%
   select(DHSYEAR = SVYYEARS,
          DHSCLUST = HH1,
          URBAN_RURA = HH6,
@@ -187,9 +189,9 @@ c2b_fs <- as.formula(paste("~", c2b_controls, "| treatment_cohort + DHSYEAR"))
 library(wdpar)
 
 # Load WDPA data
-dynamic_wdpa_metadata <- st_read("data/PA_creation/wdpa_data/dynamic_wdpa_metadata.csv")
+dynamic_wdpa_metadata <- st_read("data/PA_creation/wdpa_data/dynamic_wdpa_metadata.csv", quiet = TRUE)
 
-dynamic_pa_last <- st_read("data/PA_creation/wdpa_data/dynamic_pa_fixed_last.gpkg")
+dynamic_pa_last <- st_read("data/PA_creation/wdpa_data/dynamic_pa_fixed_last.gpkg", quiet = TRUE)
 
 # Convertir en sf (dynamic_pa_last est un SpatVector terra)
 pa_sf <- sf::st_as_sf(dynamic_pa_last) %>%
@@ -333,13 +335,13 @@ map_ap_5km <- tm_shape(buffer_5km_from_2008) +
 map_ap_5km
 
 # Enregistrer la carte------------------------------ 
-tmap_save(
+suppressMessages(tmap_save(
   tm       = map_ap_5km,
   filename = "output/map_all_groups_5km.png",
   width    = 12,       # largeur en pouces
   height   = 8,        # hauteur en pouces
-  dpi      = 300       # résolution 
-)
+  dpi      = 300       # résolution
+))
 
 # Tableau récapitulatif du nombre de grappes d'enquête classées dans chaque groupe-----
 treated_sub_clusters <- gps_all_class_5km %>%
