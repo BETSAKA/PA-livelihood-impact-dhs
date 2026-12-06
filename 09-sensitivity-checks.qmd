@@ -2084,11 +2084,22 @@ dhs_folder <- "data/raw/dhs"
 # Années disponibles
 years_all <- sort(unique(gps_all_class_15km$DHSYEAR))
 
-# Compte ménages (toutes observations) 
+# Compte ménages (toutes observations)
 households_counts_all <- map_dfr(years_all, function(y) {
+  # MICS 2018 : pas de HR DHS ; identifiants depuis hh.sav (même branche
+  # que le bras 5 km)
+  if (y == 2018) {
+    hr <- read_spss("data/raw/mics/2018/SPSS datasets/hh.sav") %>%
+      dplyr::transmute(
+        hv001 = HH1,
+        hv002 = HH2,
+        DHSYEAR = y
+      )
+  } else {
   # HR de l'année
   hr <- load_dhs_data(dhs_folder, y, "HR") %>%
     dplyr::mutate(DHSYEAR = y)  # pour la jointure avec la classification
+  }
 
   # Classification des grappes de l'année
   cl_y <- gps_all_class_15km %>%
