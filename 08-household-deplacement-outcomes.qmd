@@ -35,13 +35,13 @@ Because repeated cross-sectional DHS, MIS, and MICS surveys do not follow househ
 
 - **Individual-level sample (`IR` + `wm.sav`):** Restricted strictly to **women aged 15–49** across all waves to preserve intertemporal comparability; men and women are **not** pooled (1997 DHS-III has no men's file; 2008 and 2021 `MR` cover ages 15–59 whereas MICS `mn.sav` covers 15–49; `MR` subsamples roughly half of households). In MICS 2018, only completed individual interviews (`WM17 == 1`) within completed household interviews (`HH46 == 1`, enforced upstream in the matched spine) are retained.
 - **Cross-wave wording and eligibility differences:** Duration of residence uses `v104` in DHS (1997, 2008, 2021) and `WB15` in MICS 2018 (absent in MIS 2011, 2013, 2016). DHS `v104` distinguishes visitors (`96`) from usual residents, whereas MICS `WB15` has no visitor code (`0.0%` visitors vs. `0.24%–1.20%` in DHS) and yields a lower share reporting lifelong residence (`59.5%` in 2018 vs. `70.8%` in 2008 and `70.5%` in 2021). For previous place of residence, 1997 DHS-III populates `s104` (while `v105` is `NA`), 2008 and 2021 DHS populate `v105`, and MICS 2018 separates urban/rural type (`WB16A`) from region/abroad (`WB17 == 96`). In household rosters, DHS/MIS `PR` records both usual (*de jure*, `hv102 == 1`) and *de facto* (`hv103 == 1`) members, whereas MICS `hl.sav` enumerates usual household members only and records overnight absence via `HL7 == 2`.
-- **Weights:** Individual-level outcomes (`IR`, `wm.sav`, `BR`, `bh.sav`) use individual survey weights multiplied by household matching weights (`w_ind = w_ind_svy * w_match`, where `w_ind_svy = v005 / 1e6` in DHS/MIS and `wmweight` in MICS 2018), without sex-specific renormalization. Birth-history records inherit the mother's individual survey weight (verified identical to `IR` `v005` and `wm.sav` `wmweight` with zero discrepancy) multiplied by `w_match`. Household-level outcomes (`PR`, `hl.sav`, and H1 stayer-sensitivity indicators) use household survey weights multiplied by matching weights (`w_all = w_svy * w_match`) from `utils/jde_matched_weights.R` (`10km`, `original`).
+- **Weights:** Individual-level outcomes (`IR`, `wm.sav`, `BR`, `bh.sav`) use individual survey weights multiplied by household matching weights (`w_ind = w_ind_svy * w_match`, where `w_ind_svy = v005 / 1e6` in DHS/MIS and `wmweight` in MICS 2018), without sex-specific renormalization. Birth-history records inherit the mother's individual survey weight (verified identical to `IR` `v005` and `wm.sav` `wmweight` with zero discrepancy) multiplied by `w_match`. Household-level outcomes (`PR`, `hl.sav`, and H1 stayer-sensitivity indicators) use household survey weights multiplied by matching weights (`w_all = w_svy * w_match`) from `utils/weights_load_matched.R` (`10km`, `original`).
 - **Regression covariates:** All C5b-2 regressions follow the PAP control specification with prior-year SPEI only (`spei_wc_n_1`), household-head sex (`hv219`) and age (`hv220`), and the five static 2000 matching covariates (`treecover_area_2000`, `slope_2000`, `elevation_2000`, `population_count_2000`, `traveltime_2000_2000`), plus respondent age (`v012`) for individual-level regressions. Respondent education is excluded.
 
 
 ## Data construction and validation (C5b-1)
 
-All data loading, variable recoding, weighting, and integrity checks are centralized in `utils/jde_migration_helpers.R` (validated independently via `utils/validate_migration_C5b_1.R`), and all C5b-2 econometric estimation and multiple-testing helpers are centralized in `utils/jde_migration_estimation.R`.
+All data loading, variable recoding, weighting, and integrity checks are centralized in `utils/migration_build_outcomes.R`, and all econometric estimation and multiple-testing helpers are centralized in `utils/migration_estimate_models.R`.
 
 ```{r}
 #| label: setup
@@ -57,8 +57,8 @@ library(did2s)
 library(broom)
 
 options(scipen = 999)
-source("utils/jde_migration_helpers.R")
-source("utils/jde_migration_estimation.R")
+source("utils/migration_build_outcomes.R")
+source("utils/migration_estimate_models.R")
 ```
 
 ```{r}
@@ -84,14 +84,14 @@ stopifnot(
 )
 
 # 2. Women 15-49 eligibility, weights, origin missingness, and exact CEB identity
-mw4_chk <- mig_women |> filter(DHSYEAR %in% JDE_MIGRATION_DIRECT_WAVES)
+mw4_chk <- mig_women |> filter(DHSYEAR %in% MIGRATION_DIRECT_WAVES)
 stopifnot(
   all(mig_women$v012 >= 15 & mig_women$v012 <= 49),
   all(is.finite(mig_women$w_ind) & mig_women$w_ind > 0),
   all(mig_women$ceb == mig_women$n_ch_home + mig_women$n_ch_else + mig_women$n_ch_dead),
   all(mig_women$n_ch_else[mig_women$ceb == 0] == 0),
   all(!is.na(mig_women$n_ch_else)),
-  all(is.na(mig_women$migrant_recent[!(mig_women$DHSYEAR %in% JDE_MIGRATION_DIRECT_WAVES)])),
+  all(is.na(mig_women$migrant_recent[!(mig_women$DHSYEAR %in% MIGRATION_DIRECT_WAVES)])),
   all(is.na(mw4_chk$migrant_recent_urban[mw4_chk$migrant_recent == 1L & is.na(mw4_chk$prev_type)])),
   all(mw4_chk$migrant_recent_urban[mw4_chk$migrant_recent == 0L] == 0L, na.rm = TRUE)
 )
@@ -275,7 +275,7 @@ In 2008 and 2021, **1,110** (52.2%) and **1,481** (49.3%) matched households con
 
 ### Estimation design and multiple-testing convention
 
-All econometric specifications below are **nonregistered exploratory analyses** frozen in `documentation/jde_revision/specification_manifest_C.csv` (`C26`–`C35`) and `documentation/jde_revision/implementation_protocol_jde_v2.md` (dated decision of 5 December 2026) prior to estimation. Superseded legacy chunks from earlier drafts (pooled-sex lifetime migration, education controls, three-term SPEI lags, and dropped H3 migration heterogeneity) were removed in Assignment C5b-2 and remain preserved in Git history (`9f52abc`).
+All econometric specifications below are **nonregistered exploratory analyses** documented in `output/specification_manifest.csv` (`C26`–`C35`). Superseded legacy chunks from earlier drafts (pooled-sex lifetime migration, education controls, three-term SPEI lags, and dropped H3 migration heterogeneity) were removed and remain preserved in Git history (`9f52abc`).
 
 - **Approved outcome family (`C26`–`C32`, $m = 7$ outcomes):**
   - *Individual level (women aged 15–49, weight `w_ind`, PAP controls + `v012`, education excluded):* recent in-migration (`migrant_recent`, 4 waves), recent urban-origin in-migration (`migrant_recent_urban`, 4 waves), and number of surviving children living elsewhere (`n_ch_else`, 7 waves).

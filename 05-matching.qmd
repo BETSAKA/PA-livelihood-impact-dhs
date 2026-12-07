@@ -12,7 +12,7 @@ En effet, si les deux groupes sont très différents avant le traitement, il est
 
 ## Méthodes
 
-Nous réalisons le matching en deux étapes, selon une implémentation transparente du genetic matching décrit dans le plan de pré-analyse (script `utils/matching_v2.R`). Dans un premier temps, un algorithme génétique (fonction `genoud()` du package `rgenoud`) recherche la combinaison de poids attribués à chaque covariable qui minimise le déséquilibre maximal de l'échantillon apparié, mesuré par l'écart réduit moyen standardisé maximal (max |SMD|) entre le groupe de traitement et le groupe de contrôle — ce qui opérationnalise directement la cible de calibrage préenregistrée (max |SMD| ≤ 0,1). Concrètement, pour chaque vecteur de poids candidat, la fonction objectif construit un appariement 1:1 sans remise par plus proche voisin (méthode gloutonne : chaque ménage traité est apparié au contrôle disponible le plus proche) sur la distance de Mahalanobis généralisée pondérée, $d^2(i,j) = \sum_k w_k (x_{ik} - x_{jk})^2$, et renvoie le max |SMD| de l'échantillon ainsi apparié. Les SMD sont standardisés sur l'écart-type du groupe traité (convention de `cobalt` pour l'estimande ATT). La recherche est paramétrée avec pop.size = 200, max.generations = 50 et wait.generations = 5, sur un domaine de poids compris entre 0,01 et 1 000 ; chaque vague est exécutée avec une graine fixe (20260301 + année), ce qui rend le résultat déterministe et reproductible. À l'issue de cette étape, nous disposons d'un vecteur de poids optimal, mais aucune paire n'est encore retenue.
+Nous réalisons le matching en deux étapes, selon une implémentation transparente du genetic matching décrit dans le plan de pré-analyse (script `utils/matching_genetic.R`). Dans un premier temps, un algorithme génétique (fonction `genoud()` du package `rgenoud`) recherche la combinaison de poids attribués à chaque covariable qui minimise le déséquilibre maximal de l'échantillon apparié, mesuré par l'écart réduit moyen standardisé maximal (max |SMD|) entre le groupe de traitement et le groupe de contrôle — ce qui opérationnalise directement la cible de calibrage préenregistrée (max |SMD| ≤ 0,1). Concrètement, pour chaque vecteur de poids candidat, la fonction objectif construit un appariement 1:1 sans remise par plus proche voisin (méthode gloutonne : chaque ménage traité est apparié au contrôle disponible le plus proche) sur la distance de Mahalanobis généralisée pondérée, $d^2(i,j) = \sum_k w_k (x_{ik} - x_{jk})^2$, et renvoie le max |SMD| de l'échantillon ainsi apparié. Les SMD sont standardisés sur l'écart-type du groupe traité (convention de `cobalt` pour l'estimande ATT). La recherche est paramétrée avec pop.size = 200, max.generations = 50 et wait.generations = 5, sur un domaine de poids compris entre 0,01 et 1 000 ; chaque vague est exécutée avec une graine fixe (20260301 + année), ce qui rend le résultat déterministe et reproductible. À l'issue de cette étape, nous disposons d'un vecteur de poids optimal, mais aucune paire n'est encore retenue.
 
 Dans un second temps, nous constituons les paires définitives par assignation gloutonne 1:1 sans remise, sur la même distance pondérée, en imposant un caliper de 0,25 écart-type de la distance d'appariement (l'écart-type étant calculé sur l'ensemble des distances entre paires traités-contrôles possibles), conformément à la spécification préenregistrée. Lorsque le max |SMD| de l'échantillon apparié dépasse encore 0,1, le remède préenregistré est appliqué : le caliper est élargi par facteurs de 1,5 successifs (plafonnés à un facteur 10) jusqu'à atteindre la cible d'équilibre. Les poids, la graine, les paramètres et les SMD obtenus sont archivés dans `data/derived/matching_result_<année>.rds` ; les effectifs appariés et l'équilibre obtenu sont présentés dans les sections suivantes.
 
@@ -49,8 +49,8 @@ matching_variables <- c(
 )
 
 # source: implémentation v2 du matching (optimisation génétique des poids
-# + assignation optimale 1:1 sous caliper de distance) — voir utils/matching_v2.R
-source("utils/matching_v2.R")
+# + assignation optimale 1:1 sous caliper de distance) — voir utils/matching_genetic.R
+source("utils/matching_genetic.R")
 
 # supprimer toute ancienne version pour éviter le masquage
 if (exists("run_matching_year")) rm(run_matching_year)
@@ -670,10 +670,10 @@ make_balance_table <- function(data, year, csv_path = NULL, folder = "data/deriv
   return(tab)
 }
 
-# Générer les tableaux pour 1997, 2008 et 2021
-tab_1997 <- make_balance_table(balance_long, 1997, "balance_long_1997.csv")
-tab_2008 <- make_balance_table(balance_long, 2008, "balance_long_2008.csv")
-tab_2021 <- make_balance_table(balance_long, 2021, "balance_long_2021.csv")
+# Générer les tableaux pour 1997, 2008 et 2021 (export vers data/derived/ plutôt que la racine)
+tab_1997 <- make_balance_table(balance_long, 1997, "data/derived/balance_long_1997.csv")
+tab_2008 <- make_balance_table(balance_long, 2008, "data/derived/balance_long_2008.csv")
+tab_2021 <- make_balance_table(balance_long, 2021, "data/derived/balance_long_2021.csv")
 
 # Afficher les tableaux
 tab_1997
@@ -775,17 +775,17 @@ saveRDS(tab_smd, "paper/tables/tab_smd.rds")
 
 En complément de l'appariement génétique original (spécification de référence), deux variantes de pondération approuvées sont disponibles (protocole de révision, décisions figées) :
 
-- **`fractional`** — pour chaque grappe retenue par l'appariement, le poids d'appariement total de la grappe est redistribué uniformément sur **tous** les ménages éligibles interrogés de la grappe (`utils/fractional_matching_weights.R`). Le poids combiné et le support géographique de chaque grappe sont préservés ; les ménages traités conservent un poids d'appariement de 1. Les données appariées originales et l'allocation par paires restent inchangées.
-- **`approx_calibrated`** (bras 10 km uniquement) — échantillon apparié original dont les poids combinés des contrôles sont recalibrés par entropie relative approchée : minimisation de l'entropie KL sous contraintes \|SMD\| ≤ 0,1 pour les cinq covariables d'appariement, poids combinés des traités et poids de contrôle total inchangés (`utils/entropy_calibration_functions.R`). Le dénominateur SMD est celui de la production (écart-type non pondéré du groupe traité dans l'échantillon éligible, fixé entre spécifications). Si les poids originaux satisfont déjà la bande, ils sont conservés à l'identique. La calibration exacte (contraintes d'égalité) est archivée et n'est pas une spécification de production.
+- **`fractional`** — pour chaque grappe retenue par l'appariement, le poids d'appariement total de la grappe est redistribué uniformément sur **tous** les ménages éligibles interrogés de la grappe (`utils/weights_fractional.R`). Le poids combiné et le support géographique de chaque grappe sont préservés ; les ménages traités conservent un poids d'appariement de 1. Les données appariées originales et l'allocation par paires restent inchangées.
+- **`approx_calibrated`** (bras 10 km uniquement) — échantillon apparié original dont les poids combinés des contrôles sont recalibrés par entropie relative approchée : minimisation de l'entropie KL sous contraintes \|SMD\| ≤ 0,1 pour les cinq covariables d'appariement, poids combinés des traités et poids de contrôle total inchangés (`utils/weights_entropy_calibration.R`). Le dénominateur SMD est celui de la production (écart-type non pondéré du groupe traité dans l'échantillon éligible, fixé entre spécifications). Si les poids originaux satisfont déjà la bande, ils sont conservés à l'identique. La calibration exacte (contraintes d'égalité) est archivée et n'est pas une spécification de production.
 
 Les trois spécifications sont accessibles par un chargeur unique avec un argument explicite, sans commutateur global :
 
 ````{r}
 #| eval: false
-source("utils/jde_matched_weights.R")
-d <- jde_matched_weights(2011, "10km", "original")          # défaut
-d <- jde_matched_weights(2011, "10km", "fractional")
-d <- jde_matched_weights(2011, "10km", "approx_calibrated") # 10 km uniquement
+source("utils/weights_load_matched.R")
+d <- load_matched_weights(2011, "10km", "original")          # défaut
+d <- load_matched_weights(2011, "10km", "fractional")
+d <- load_matched_weights(2011, "10km", "approx_calibrated") # 10 km uniquement
 ````
 
 Conventions de colonnes (identiques pour les trois spécifications) : `w_svy` = poids d'enquête (`hv005 / 1e6`), `weights` = poids côté appariement (dépendant de la spécification), et `w_all = w_svy × weights` = **poids d'estimation**. Les régressions pondérées doivent utiliser `w_all` (ou l'identité `w_svy * weights`) et ne jamais re-multiplier `w_all` par le poids d'enquête. Les analyses fondées sur les paires (sensibilité de Rosenbaum au chapitre 09, diagnostics d'appariement de ce chapitre) continuent d'utiliser l'allocation originale des paires (`matching_result_<année>.rds`), que ces variantes ne modifient pas. Les poids alternatifs sont régénérés de façon déterministe à partir des données amont finalisées — aucune copie de cache supplémentaire n'est stockée.
@@ -795,7 +795,7 @@ Conventions de colonnes (identiques pour les trois spécifications) : `w_svy` = 
 Le tableau suivant compare la spécification originale et la pondération fractionnaire pour les 21 combinaisons rayon × vague : effectifs, rétention des traités, déséquilibre maximal \|SMD\| sous les poids d'estimation finaux (identique entre les deux conventions, les totaux de poids par grappe étant préservés) et tailles effectives (ESS) des ménages et grappes de contrôle.
 
 ````{r}
-source("utils/jde_matched_weights.R")
+source("utils/weights_load_matched.R")
 
 ess_w <- function(w) sum(w)^2 / sum(w^2)
 drop_sfc <- function(d) {
@@ -805,17 +805,17 @@ drop_sfc <- function(d) {
 wmean_w <- function(x, w) sum(x * w) / sum(w)
 max_smd_w <- function(d, den) {
   tr <- d$GROUP == "Treatment"
-  m_t <- apply(as.matrix(d[tr, JDE_MATCHING_VARIABLES]), 2, wmean_w, w = d$w_all[tr])
-  m_c <- apply(as.matrix(d[!tr, JDE_MATCHING_VARIABLES]), 2, wmean_w, w = d$w_all[!tr])
+  m_t <- apply(as.matrix(d[tr, MATCHING_COVARIATES]), 2, wmean_w, w = d$w_all[tr])
+  m_c <- apply(as.matrix(d[!tr, MATCHING_COVARIATES]), 2, wmean_w, w = d$w_all[!tr])
   max(abs((m_t - m_c) / den))
 }
 
 frac_rows <- list()
 for (r in c("10km", "15km", "5km")) {
   for (y in yrs) {
-    o <- drop_sfc(jde_matched_weights(y, r, "original"))
-    f <- jde_matched_weights(y, r, "fractional")
-    den <- jde_smd_denominator(y, r)
+    o <- drop_sfc(load_matched_weights(y, r, "original"))
+    f <- load_matched_weights(y, r, "fractional")
+    den <- compute_smd_denominator(y, r)
     o_cl <- paste(o$DHSYEAR, o$hv001)
     f_cl <- paste(f$DHSYEAR, f$hv001)
     oc <- o$GROUP == "Control"
@@ -845,10 +845,10 @@ Le tableau suivant rapporte la calibration par entropie approchée pour les sept
 ````{r}
 cal_rows <- list()
 for (y in yrs) {
-  o <- jde_matched_weights(y, "10km", "original")
-  a <- jde_matched_weights(y, "10km", "approx_calibrated")
+  o <- load_matched_weights(y, "10km", "original")
+  a <- load_matched_weights(y, "10km", "approx_calibrated")
   d <- attr(a, "cal_diagnostics")
-  den <- jde_smd_denominator(y, "10km")
+  den <- compute_smd_denominator(y, "10km")
   tr <- a$GROUP == "Treatment"
   oc <- o$GROUP == "Control"
   ct <- a$w_all[!tr]

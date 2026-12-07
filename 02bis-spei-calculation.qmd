@@ -143,7 +143,7 @@ On observe qu'entre 1980 et 2000, la majorité des années a un SPEI supérieur 
 
 Nous appliquons la même procédure pour l'ensemble des grappes étudiées.
 
-**Important — précalcul SPEI.** Le calcul du SPEI pour l'ensemble des grappes (boucle `pmap()` sur les séries WorldClim, plusieurs heures) a été exécuté une fois pour toutes et sauvegardé dans `data/derived/spatial_covars_spei_staggered.rds` (schéma long `spei_wc` : `{datetime, variable, unit, value}`). Ce produit est **consommé** par le chapitre 04 ; un rendu ordinaire doit le **lire et le valider**, jamais le recalculer. Le bloc historique de régénération est conservé plus bas à titre documentaire, **non exécuté** ; la régénération explicite (si le fichier est absent ou périmé) s'effectue dans la console R avec `source("utils/spei_precompute.R")`.
+**Important — précalcul SPEI.** Le calcul du SPEI pour l'ensemble des grappes (boucle `pmap()` sur les séries WorldClim, plusieurs heures) a été exécuté une fois pour toutes et sauvegardé dans `data/derived/spatial_covars_spei_staggered.rds` (schéma long `spei_wc` : `{datetime, variable, unit, value}`). Ce produit est **consommé** par le chapitre 04 ; un rendu ordinaire doit le **lire et le valider**, jamais le recalculer. Le bloc historique de régénération est conservé plus bas à titre documentaire, **non exécuté** ; la régénération explicite (si le fichier est absent ou périmé) s'effectue dans la console R avec `source("utils/spatial_compute_spei_10km.R")`.
 
 ```{r}
 #| label: spei-load-precomputed
@@ -154,7 +154,7 @@ if (!file.exists(SPEI_COVARS_PATH)) {
     "Fichier SPEI précalculé introuvable : ", SPEI_COVARS_PATH,
     "\nLe calcul du SPEI pour l'ensemble des grappes ne doit PAS être relancé",
     "\npendant un rendu ordinaire. Pour le régénérer explicitement (plusieurs",
-    "\nheures) : source(\"utils/spei_precompute.R\")"
+    "\nheures) : source(\"utils/spatial_compute_spei_10km.R\")"
   )
 }
 spatial_covars_spei <- readRDS(SPEI_COVARS_PATH)
@@ -196,11 +196,11 @@ Chaque ligne bleue correspond à un groupe de ménages différent. On constate q
 
 ## Transformation de la colonne spei_wc en format wide
 
-Le bloc ci-dessous documente le précalcul historique (calcul du SPEI pour toutes les grappes, conversion de `spei_wc` au format long `{datetime, variable, unit, value}` et sauvegarde de l'artefact). Il est très coûteux et **non exécuté** (`eval: false`) : aucun rendu ordinaire ne doit le déclencher. La régénération explicite passe par le script versionné `utils/spei_precompute.R`, qui reproduit exactement cette chaîne :
+Le bloc ci-dessous documente le précalcul historique (calcul du SPEI pour toutes les grappes, conversion de `spei_wc` au format long `{datetime, variable, unit, value}` et sauvegarde de l'artefact). Il est très coûteux et **non exécuté** (`eval: false`) : aucun rendu ordinaire ne doit le déclencher. La régénération explicite passe par le script versionné `utils/spatial_compute_spei_10km.R`, qui reproduit exactement cette chaîne :
 
 ```{r}
 #| label: spei-full-precompute
 #| eval: false
 # Précalcul complet (plusieurs heures) — à n'exécuter qu'explicitement :
-source("utils/spei_precompute.R")
+source("utils/spatial_compute_spei_10km.R")
 ```

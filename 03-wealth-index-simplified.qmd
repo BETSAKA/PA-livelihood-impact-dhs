@@ -20,7 +20,7 @@ We first check whether the centile classification of households is consistent be
 library(tidyverse)
 library(haven)
 library(survey)
-source("utils/jde_upstream_checks.R")
+source("utils/data_validate_upstream.R")
 
 hh21 <- read_dta("data/raw/dhs/DHS_2021/MDHR81DT/MDHR81FL.DTA")
 
@@ -215,16 +215,16 @@ The PAP-oriented robustness variable `wealth_centile_rural_pap` uses reconstruct
 
 Pooled `score_A` (34 indicators, all seven waves) is the principal complementary longitudinal outcome; `score_B` (72 indicators, 2008–2021) is the richer alternative and is intentionally missing in 1997. Complete-case survey weights sum to one per wave. Indicators use pooled weighted means and SDs; PC1 is the leading eigenvector of the weighted correlation matrix, oriented with a positive electricity loading. One pooled score centering and SD normalization gives each index pooled mean zero and SD one. Scores retain their full precision and fixed scale across waves, without within-wave reranking or standardization. Both include continuous persons per sleeping room.
 
-The executable chain and required restricted inputs are documented in [Assignment A wealth provenance](documentation/jde_revision/wealth_generation_A.md). Run `Rscript --vanilla utils/jde_generate_wealth.R` to regenerate the ignored export from raw data. The generator preserves corrected WI_02 reconstruction and final WI_03 rules/PCA; it needs no private score CSV as an upstream dependency. The join below preserves primary outcomes, weights and household keys. MICS export weights are on the original scale; production retains its existing integer truncation after multiplication by one million.
+The executable chain and required restricted inputs are documented in `README.md`. Run `Rscript --vanilla utils/wealth_generate_all.R` to regenerate the ignored export from raw data. The generator preserves within-wave rural-only PCA reconstruction (`utils/wealth_build_rural_pca.R`) and pooled fixed-scale asset indices (`utils/wealth_build_pooled_index.R`); it needs no private score CSV as an upstream dependency. The join below preserves primary outcomes, weights and household keys. MICS export weights are on the original scale; production retains its existing integer truncation after multiplication by one million.
 
 MICS caveats remain: electricity includes off-network sources; pit-latrine categories differ; TV/fridge structural skips are treated as nonownership; and electric/gas cooking uses stove type where actual fuel categories are unavailable. Boat is excluded, and bank account enters B only. Agreement of ranks does not remove these measurement differences. Missing pooled scores reflect item nonresponse and remain missing.
 
 ```{r}
 #| label: integrate-wealth-alternatives
-source("utils/jde_attach_wealth.R")
+source("utils/wealth_attach_scores.R")
 wealth_score_path <- "data/derived/wealth_indices/WI03_household_scores_export.csv"
 if (!file.exists(wealth_score_path)) {
-  source("utils/jde_generate_wealth.R", local = new.env())
+  source("utils/wealth_generate_all.R", local = new.env())
 }
 wealth_scores <- read_csv(wealth_score_path, show_col_types = FALSE)
 wealth_years <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
@@ -250,7 +250,7 @@ Actual dates and completion flags are retained for documentation using the verif
 
 ```{r}
 #| label: retain-interview-metadata
-source("utils/jde_household_metadata.R")
+source("utils/data_extract_household_head.R")
 metadata_paths <- c(
   "1997" = "data/raw/dhs/DHS_1997/MDHR31DT/MDHR31FL.DTA",
   "2008" = "data/raw/dhs/DHS_2008/MDHR51DT/MDHR51FL.DTA",

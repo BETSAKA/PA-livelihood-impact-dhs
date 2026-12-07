@@ -280,7 +280,7 @@ tm_add_legend(type = "polygons", fill = c("blue", "darkgreen"), labels = c("Befo
 # exclus, traités futurs conservés avec treated_now = 0, placebo 1997
 # construit sur la géographie de 2008). Seul le rayon du buffer change
 # (5 km au lieu de 10 km).
-source("utils/treatment_classification_robustness.R")
+source("utils/spatial_classify_radii.R")
 tc_prepare()
 
 gps_all_class_5km <- tc_classify_buffer(
@@ -1162,12 +1162,12 @@ matching_variables <- c(
   "population_count_2000","traveltime_2000_2000"
 )
 
-# Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
+# Appariement v2 (identique au chapitre 5, utils/matching_genetic.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
 # remède d'élargissement préenregistré. Caches suffixés _5km dans
 # data/derived_robustness/.
-source("utils/matching_v2.R")
+source("utils/matching_genetic.R")
 
 need_overwrite <- function(year) {
   match_path <- file.path(ROBUST_DERIVED_DIR, glue("matching_result_{year}_5km.rds"))
@@ -1344,7 +1344,7 @@ Ci-suit le test de l'équilibre après l'appariement pour chaque covariable d'ap
 # Balance test after matching: Quantile- quantile QQ Plot analysis
 library(ggpubr) # ggqqplot
 
-check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
+check_balance_after <- function(data_matched, year, matching_variables, plot_dir = NULL) {
   
   # Balance après appariement
   bal_after <- cobalt::bal.tab(
@@ -1357,30 +1357,31 @@ check_balance_after <- function(data_matched, year, matching_variables, plot_dir
   
   print(bal_after)
   
-  # QQ Plot
-  year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
-  dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  matching_variables %>% walk(function(var){
-  if(!is.numeric(data_matched[[var]])){
-    return(NULL)
+  # QQ Plot (optional disk export disabled by default during book render)
+  if (!is.null(plot_dir)) {
+    year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
+    dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
+    
+    matching_variables %>% walk(function(var){
+      if(!is.numeric(data_matched[[var]])){
+        return(NULL)
+      }
+      
+      p <- ggqqplot(
+        data_matched, x = var, color = "GROUP",
+        palette = c("#1f77b4", "#ff7f0e"),
+        title = glue("QQ Plot - {var} ({year})")
+      ) + 
+        geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
+        theme_minimal() +
+        labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
+        theme(plot.title = element_text(hjust = 0.5))
+      
+      ggsave(
+        filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
+      )
+    })
   }
-    
-    p <- ggqqplot(
-      data_matched, x = var, color = "GROUP",
-      palette = c("#1f77b4", "#ff7f0e"),
-      title = glue("QQ Polt - {var} ({year})")
-    ) + 
-      geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
-      theme_minimal() +
-      labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
-      theme(plot.title = element_text(hjust = 0.5))
-    
-    
-    ggsave(
-      filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
-    )
-  })
   
   return(list(balance = bal_after))
 }
@@ -1851,7 +1852,7 @@ Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE =
 
 ### Test pour une distance de 15km
 
-**Analyse 15 km — produits spatiaux restaurés.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds` : extractions `mapme.biodiversity` long format ; `spatial_covars_spei_staggered_15km.rds` : SPEI annuel 1981–2021) ont été restaurés à partir de l'extraction fournie par la collaboratrice ; le SPEI 15 km a été précalculé hors rendu par `utils/spei_precompute_15km.R` (même recette que le bloc documentaire ci-dessous, reproduisant la valeur de référence documentée, SPEI 2017 = −2,21 pour la grappe témoin). Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les deux blocs d'acquisition/extraction restent **non exécutés** (`eval: false`) et le bloc SPEI lit l'artefact précalculé ; les blocs aval (classification, consolidation, appariement v2, estimations) sont exécutés et consomment ces produits depuis `data/derived/`.
+**Analyse 15 km — produits spatiaux restaurés.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds` : extractions `mapme.biodiversity` long format ; `spatial_covars_spei_staggered_15km.rds` : SPEI annuel 1981–2021) ont été restaurés à partir de l'extraction fournie par la collaboratrice ; le SPEI 15 km a été précalculé hors rendu par `utils/spatial_compute_spei_15km.R` (même recette que le bloc documentaire ci-dessous, reproduisant la valeur de référence documentée, SPEI 2017 = −2,21 pour la grappe témoin). Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les deux blocs d'acquisition/extraction restent **non exécutés** (`eval: false`) et le bloc SPEI lit l'artefact précalculé ; les blocs aval (classification, consolidation, appariement v2, estimations) sont exécutés et consomment ces produits depuis `data/derived/`.
 
 #### Assignation du traitement
 
@@ -2688,7 +2689,7 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 #| label: matching-15km
 #| eval: true
 
-# Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
+# Appariement v2 (identique au chapitre 5, utils/matching_genetic.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
 # remède d'élargissement préenregistré. Les produits hr_<année>_final_15km.rds
@@ -2704,7 +2705,7 @@ matching_variables <- c(
   "population_count_2000","traveltime_2000_2000"
 )
 
-source("utils/matching_v2.R")
+source("utils/matching_genetic.R")
 
 need_overwrite <- function(year) {
   match_path <- glue("data/derived/matching_result_{year}_15km.rds")
@@ -2876,7 +2877,7 @@ L'analyse de l'équilibre avant appariement montre que, pour la plupart des ann�
 #| fig-cap: "Covariate distributions after matching, 15-km buffer"
 
 # Balance test after matching: Quantile- quantile QQ Plot analysis
-check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
+check_balance_after <- function(data_matched, year, matching_variables, plot_dir = NULL) {
   
   # Balance après appariement
   bal_after <- cobalt::bal.tab(
@@ -2889,30 +2890,31 @@ check_balance_after <- function(data_matched, year, matching_variables, plot_dir
   
   print(bal_after)
   
-  # QQ Plot
-  year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
-  dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  matching_variables %>% walk(function(var){
-  if(!is.numeric(data_matched[[var]])){
-    return(NULL)
+  # QQ Plot (optional disk export disabled by default during book render)
+  if (!is.null(plot_dir)) {
+    year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
+    dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
+    
+    matching_variables %>% walk(function(var){
+      if(!is.numeric(data_matched[[var]])){
+        return(NULL)
+      }
+      
+      p <- ggqqplot(
+        data_matched, x = var, color = "GROUP",
+        palette = c("#1f77b4", "#ff7f0e"),
+        title = glue("QQ Plot - {var} ({year})")
+      ) + 
+        geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
+        theme_minimal() +
+        labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
+        theme(plot.title = element_text(hjust = 0.5))
+      
+      ggsave(
+        filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
+      )
+    })
   }
-    
-    p <- ggqqplot(
-      data_matched, x = var, color = "GROUP",
-      palette = c("#1f77b4", "#ff7f0e"),
-      title = glue("QQ Polt - {var} ({year})")
-    ) + 
-      geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
-      theme_minimal() +
-      labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
-      theme(plot.title = element_text(hjust = 0.5))
-    
-    
-    ggsave(
-      filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
-    )
-  })
   
   return(list(balance = bal_after))
 }
@@ -3678,7 +3680,7 @@ L'effet statique conserve le même signe positif (+6,3 centiles ; SE = 4,3) mais
 
 ## Contrefactuels alternatifs H1 (C2b)
 
-Cette section conserve les comparaisons de contrefactuels déjà implémentées pour l'hypothèse H1 (10 km), ré-estimées sur les entrées finalisées (A/B2) avec les conventions de spécification congelées (contrôles du PAP, clustering EA × vague). Deux designs sont ré-estimés ici en réutilisant l'implémentation existante de `paper/jde_diagnostics.R` :
+Cette section conserve les comparaisons de contrefactuels déjà implémentées pour l'hypothèse H1 (10 km), ré-estimées sur les entrées finalisées (A/B2) avec les conventions de spécification congelées (contrôles du PAP, clustering EA × vague). Deux designs sont ré-estimés ici en réutilisant l'implémentation existante de `paper/design_diagnostics.R` :
 
 - **DID ajusté sans appariement (« unmatched adjusted »)** : l'échantillon est la **population rurale éligible complète** (groupes Treatment/Control des fichiers `hr_<année>_final.rds`), pondérée par les **seuls poids d'enquête**, avec le même ajustement par régression. L'estimande est un contraste ajusté sur la population éligible — **pas** l'ATT apparié du chapitre 07 : ni l'échantillon ni la pondération ne sont ceux de la spécification principale.
 - **Entropy balancing sans appariement génétique** : rééquilibrage par entropie de la population éligible (`WeightIt`, méthode `"ebal"`, estimande ATT, poids d'enquête en `s.weights`, factor de vague), regroupé sur les deux vagues de l'endpoint (2008 et 2021) — une règle de pondération unique, comme dans l'implémentation d'origine. L'estimande est un contraste de type ATT sur la population éligible, obtenu sans aucun appariement.
@@ -3689,20 +3691,20 @@ La comparaison avec la **calibration approximative post-appariement** (C10, chap
 #| label: c2b-alt-counterfactuals
 # =====================================================================
 # C13 — contrefactuels alternatifs H1 existants (10 km), réutilisés depuis
-# paper/jde_diagnostics.R (même construction ; entrées finalisées A/B2 ;
+# paper/design_diagnostics.R (même construction ; entrées finalisées A/B2 ;
 # contrôles, clustering et convention 2x2 identiques au chapitre 07).
 # =====================================================================
 library(WeightIt)
-# Dénominateur SMD de production (défini dans utils/jde_matched_weights.R,
+# Dénominateur SMD de production (défini dans utils/weights_load_matched.R,
 # déjà sourcé par le chapitre 07 dans un rendu complet du livre)
-if (!exists("jde_smd_denominator")) source("utils/jde_matched_weights.R")
+if (!exists("compute_smd_denominator")) source("utils/weights_load_matched.R")
 
 c2b_matching_vars <- c(
   "treecover_area_2000", "slope_2000", "elevation_2000",
   "population_count_2000", "traveltime_2000_2000"
 )
 
-# Population éligible 10 km des vagues endpoint (comme jde_diagnostics.R :
+# Population éligible 10 km des vagues endpoint (comme design_diagnostics.R :
 # SPEI t-1 reconstruit depuis spei_wc_<vague - 1>, cf. add_spei).
 c2b_yrs_ep <- c(2008, 2021)
 c2b_add_spei <- function(y) {
@@ -3714,7 +3716,7 @@ c2b_add_spei <- function(y) {
 c2b_elig <- purrr::map2_dfr(c2b_yrs_ep, c2b_yrs_ep, ~ c2b_add_spei(.x)) |>
   dplyr::mutate(
     treat = as.integer(GROUP == "Treatment"),
-    # DID endpoint comme jde_diagnostics.R : vague 2008 = pré, 2021 = post
+    # DID endpoint comme design_diagnostics.R : vague 2008 = pré, 2021 = post
     post = as.integer(DHSYEAR == 2021),
     treat_post = treat * post,
     hv219 = factor(haven::zap_labels(hv219)),
@@ -3760,7 +3762,7 @@ c2b_add("C13", "Entropy balancing without genetic matching - endpoint DID (eligi
 # le dénominateur production (SD des traités éligibles, cf. chapitre 07/B).
 c2b_ebal_diag <- bind_rows(lapply(c2b_yrs_ep, function(yr) {
   dw <- c2b_ep |> filter(DHSYEAR == yr)
-  den <- jde_smd_denominator(yr, radius = "10km")
+  den <- compute_smd_denominator(yr, radius = "10km")
   Xt <- as.matrix(dw[dw$treat == 1L, c2b_matching_vars])
   Xc <- as.matrix(dw[dw$treat == 0L, c2b_matching_vars])
   wc <- dw$w_entropy[dw$treat == 0L]
@@ -4427,7 +4429,7 @@ Cette section évalue la sensibilité des estimations échelonnées du chapitre 
 
 ### Définition et échantillon
 
-L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_v2.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
+L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_genetic.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_decree_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_decree_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
 
 L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est **indépendante de la datation** et s'applique à l'identique dans les deux scénarios ; elle se distingue du statut `Excluded` induit par l'absence de décret résolu (Tsinjoarivo Ambalaomby, Ivohiboro, Kinkony Lake). L'incertitude documentaire restante sur Ankafobe (décret 2021-919 vs texte « PROJET » 2026-1526 non adopté) n'a aucune conséquence ici : aucune grappe assignée, cohorte 2022 postérieure à la fenêtre d'observation.
 
@@ -4437,8 +4439,8 @@ L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est
 #| warning: false
 library(did2s)
 library(broom)
-source("utils/pa_permanent_scenario.R")
-source("utils/iucn_sets.R")
+source("utils/pa_permanent_decree_scenario.R")
+source("utils/pa_iucn_categories.R")
 
 # Cache du scénario permanent validé par empreinte md5 des entrées.
 # Si le cache est absent ou périmé (entrées modifiées), la chaîne

@@ -70,7 +70,7 @@ survey_reference_date <- function(year) {
 # 5/10/15 km suit le PAP — contrôle SPEI t-1 uniquement. Vérification de la
 # référence temporelle : `spei_wc_n_1` = `spei_wc_<vague - 1>` = moyenne
 # annuelle du SPEI (échelle 12) de l'année civile précédant la vague
-# (utils/spei_precompute.R ; fenêtre spei_years dans 04-variable-consolidation.qmd).
+# (utils/spatial_compute_spei_10km.R ; fenêtre spei_years dans 04-variable-consolidation.qmd).
 # Cette spécification est identique à celle des bras de rayon du chapitre 09.
 controls_pap <- c(
   "spei_wc_n_1", "hv219", "hv220",
@@ -79,10 +79,10 @@ controls_pap <- c(
 )
 fs_controls <- paste(controls_pap, collapse = " + ")
 
-# Chargement des données via le loader JDE (spécification "original", 10 km) :
+# Chargement des données via le chargeur commun (spécification "original", 10 km) :
 # mêmes échantillons appariés en cache, colonnes de poids normalisées
-# w_svy / w_match / w_all (cf. utils/jde_matched_weights.R, Assignments B2–B3).
-source("utils/jde_matched_weights.R")
+# w_svy / w_match / w_all (cf. utils/weights_load_matched.R).
+source("utils/weights_load_matched.R")
 
 spei_rename <- function(yr) {
   # c(spei_wc_n_2 = "spei_wc_<yr-2>", spei_wc_n_1 = "spei_wc_<yr-1>",
@@ -93,7 +93,7 @@ spei_rename <- function(yr) {
   )
 }
 load_wave <- function(yr) {
-  jde_matched_weights(yr, radius = "10km", weighting = "original") %>%
+  load_matched_weights(yr, radius = "10km", weighting = "original") %>%
     rename(!!!spei_rename(yr)) %>%
     mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
            hv220 = zap_labels(hv220)) # hhh age (num)
@@ -583,7 +583,8 @@ did2s_es_2yr <- did2s(
 
 etable(did2s_es_2yr, headers = "did2s event-study (2-yr bins ±10)")
 
-saveRDS(did2s_es_2yr, "paper/tables/did2s_es_2yr.rds")
+# Raw fixest model objects are not saved to paper/tables/ because fixest
+# formula environments retain household-level data frames.
 
 # Tidy coefficients and attach the support of each plotted event-time bin.
 # Point area represents the number of distinct treated survey clusters; the
@@ -709,7 +710,7 @@ Trois blocs de robustesse H1 (10 km) sont ajoutés à cette étape :
    distinguer les effets de mesure des effets de composition d'échantillon.
 2. **Pondérations alternatives** (C09–C10) : poids de matching fractionnaires
    et recalibration approximative par entropie après appariement, via le
-   chargeur validé (`jde_matched_weights`) et le poids d'estimation `w_all`
+   chargeur validé (`load_matched_weights`) et le poids d'estimation `w_all`
    directement, sur le résultat principal (endpoint, placebo, statique
    échelonnée). Le solde agrégé, le support et l'équilibre des covariables sont
    préservés par construction (validation B3) ; les checks sont réassertés ici.
@@ -974,8 +975,8 @@ c2a_add("C08", "Benchmark: primary centile on Index B complete-case sample exclu
 # ---- C09–C10 : pondérations alternatives (chargeur validé, w_all) ----
 c2a_build_dat <- function(weighting) {
   d_list <- list(); cal_diag <- list()
-  for (yr in JDE_WAVES) {
-    x <- jde_matched_weights(yr, radius = "10km", weighting = weighting,
+  for (yr in SURVEY_WAVES) {
+    x <- load_matched_weights(yr, radius = "10km", weighting = weighting,
                              check_dual = FALSE) |>
       rename(!!!spei_rename(yr)) |>
       mutate(hv219 = zap_labels(hv219), hv220 = zap_labels(hv220))
@@ -1014,7 +1015,7 @@ dat_c <- c2a_build_dat("approx_calibrated")
 # Validation : identité des poids, poids des traités inchangés et poids de
 # contrôle total préservé (calibré), poids traités = w_svy (fractionnaire),
 # ensembles de grappes identiques
-c2a_weight_checks <- bind_rows(lapply(JDE_WAVES, function(yr) {
+c2a_weight_checks <- bind_rows(lapply(SURVEY_WAVES, function(yr) {
   o <- st_drop_geometry(dat   |> filter(DHSYEAR == yr))
   f <- st_drop_geometry(dat_f |> filter(DHSYEAR == yr))
   c <- st_drop_geometry(dat_c |> filter(DHSYEAR == yr))
@@ -1446,7 +1447,7 @@ did2s_es_2yr <- did2s(
 
 etable(did2s_es_2yr, headers = "did2s event-study (2-yr bins ±10)")
 
-saveRDS(did2s_es_2yr, "paper/tables/did2s_es_2yr_zscore.rds")
+# Raw fixest model objects are not saved to paper/tables/ (retain household data).
 
 # Re-insert the omitted reference bin (-2:-1): estimate is 0 by construction
 # (no CI to draw), but its dot size reports how much treated support sits in
@@ -1886,7 +1887,7 @@ Une seule régression par période utilise les contrôles jamais traités comme 
 #| label: fig-h3-2x2-did
 #| fig-cap: "Pooled H3 endpoint and placebo estimates against common never-treated controls, and their direct contrast (95% confidence intervals)."
 #| error: false
-source("utils/jde_h3_C4.R")
+source("utils/estimation_h3_heterogeneity.R")
 h3_c4 <- c4_endpoint(dat2, controls_pap)
 readRDS("paper/figures/h3_2x2_plot.rds")
 ```
