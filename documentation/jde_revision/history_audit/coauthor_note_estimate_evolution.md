@@ -51,7 +51,25 @@ Four concrete implementation errors distorted the September estimates:
 
 ---
 
-## 3. Honest Assessment: What Is Solid and What Remains Uncertain
+## 3. Clarification: What About the Positive Estimate Seen Right After the September PA Update?
+
+Some coauthors may remember seeing a **statistically significant positive estimate** right after our September protected-area updates, and wonder whether that earlier result was the same positive effect we report in December (which briefly vanished in October before returning). **It was not — the numerical resemblance is a coincidence caused by two compounding bugs in the September code.**
+
+Tracing the exact sequence clarifies what happened:
+
+1. **Two different September snapshots existed.** The tables committed to the repository through 9 September (and shown in the BETSAKA conference slides) had not yet been re-estimated on the updated protected-area layer; they still carried the older January–May 2026 estimates (`+1.7` in 2×2; `+4.5` staggered; `−50.2` at ≥10 years). The updated protected-area pipeline (now including MICS 2018) finished generating matched datasets on **21 September**. When the unchanged September estimation script was run on those newly matched files on **4 October**, it produced a large, statistically significant positive staggered estimate: **`+11.6` centiles (SE `4.2`, `p = 0.006`)**, with strongly positive late event-study bins (`+21.7` at years 6–7 and `+24.9` at ≥10 years).
+
+2. **Why that `+11.6` estimate was a coding artifact — not a genuine treatment effect.** Two errors interacted inside that run:
+   - **All matched control households were silently dropped.** In the September script, treatment activation was defined as `survey year ≥ park creation year`. Because control households have no park creation year (`NA`), that formula evaluated to `NA` instead of `0` for every single control household. Out of `11,896` complete observations (`5,949` treated and `5,947` control — after the broken 2018 join had already dropped 85% of MICS 2018 households), the multi-year estimator silently discarded **all `5,947` control households**, leaving only the `5,949` treated-group households in the static regression (and estimating the event-study first-stage year fixed effects without any controls either).
+   - **"Proposed" parks coded with placeholder year `2026` became the sole 2021 benchmark.** In the September protected-area update, sites listed as *"Proposed"* were assigned a placeholder creation year of `2026` and kept inside the treatment group (`936` households across all waves, including `241` in 2021). Because all real controls had been dropped and every actual 2008–2020 park was already active by 2021, those **`241` households near `2026` proposed sites** were the *only* "untreated" observations left in 2021 to pin down the 2021 time trend. Comparing established protected areas solely against that small group of proposed sites mechanically pushed the staggered estimate up to `+11.6` — and simultaneously created a large spurious pre-treatment jump (`+10.7` centiles, `p = 0.009`) 3–4 years *before* park creation.
+
+3. **Direct proof from the very same run.** Inside that exact same 4 October output, the **2×2 comparison (2008–2021)** — which *did* retain the matched control group (`n = 6,538`) — showed **no positive effect at all (`−1.8` centiles, SE `5.7`)**. And the moment the `NA` treatment-coding bug was fixed one day later (5 October), bringing the control households back into the multi-year regression (`n = 11,919`), the staggered estimate immediately collapsed from `+11.6` to **`+1.8` centiles (SE `2.2`)**.
+
+In short, the late-September/early-October `+11.6` figure was a treated-only artifact driven by missing controls and `2026` placeholder parks, directly contradicted by its own `−1.8` 2×2 comparison. By contrast, our final December results (`+13.1` in 2×2; `+9.0` staggered) retain the full matched control sample (`n = 11,214`), agree across both estimators, show a clean pre-treatment placebo (`−3.4`), and reflect the substantive legal-date audit and properly weighted 1:1 genetic matching described in Section 2.
+
+---
+
+## 4. Honest Assessment: What Is Solid and What Remains Uncertain
 
 **Transparency on how the shift adds up:** No single fix accounts for the entire move from +1.7 to +13.1. The early-October bug fixes, removal of old parks, and PAP control alignment arrived together (moving the 2×2 estimate from +1.7 to +7.9), so we cannot claim an exact single-factor split for that first step. Between October and December, however, we can cleanly separate the two main design choices: **neither** returning to 1:1 genetic matching alone (+9.6 in 2×2; +3.7 staggered) **nor** updating legal creation dates alone under broad-pool matching (+6.1 in 2×2; +5.5 staggered) crossed conventional 5% significance. Only combining both produced the +13.1 / +9.0 results.
 
