@@ -22,9 +22,9 @@
 # consolidation du chapitre 09 depuis l'export courant de 01.
 #
 # Usage (console R, à la racine du projet) :
-#   source("utils/spei_precompute_15km.R")
+#   source("utils/spatial_compute_spei_15km.R")
 # ou en batch :
-#   Rscript utils/spei_precompute_15km.R [in_path] [out_path] [limit]
+#   Rscript utils/spatial_compute_spei_15km.R [in_path] [out_path] [limit]
 # =====================================================================
 
 library(SPEI) # Calcul de l'indice SPEI

@@ -6,7 +6,7 @@
 # (09-sensitivity-checks.qmd, section « Sensibilité à la datation du
 # traitement »). Elle reproduit verbatim la chaîne de production
 # 04-variable-consolidation.qmd (jointure build_year) ->
-# 05-matching.qmd (appariement génétique v2, utils/matching_v2.R) ->
+# 05-matching.qmd (appariement génétique, utils/matching_genetic.R) ->
 # 07-estimation_staggered.qmd (préparation dat/dat2 et spécifications
 # did2s échelonnées), en l'appliquant à l'export de classification
 # « permanent » de 01-treatment-assignation.qmd.
@@ -32,7 +32,7 @@ pa_perm_waves <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 
 # Dépendance : implémentation génétique v2 partagée avec 05-matching.qmd
 if (!exists("run_matching_year_v2")) {
-  source("utils/matching_v2.R")
+  source("utils/matching_genetic.R")
 }
 
 pa_perm_scenario_dir <- function() {
@@ -78,7 +78,7 @@ pa_perm_matching_variables <- c(
 )
 
 # La règle d'équilibre (cible préenregistrée max |SMD| <= 0.10, caliper
-# élargi si nécessaire) est définie dans utils/matching_v2.R.
+# élargi si nécessaire) est définie dans utils/matching_genetic.R.
 
 # Contrôles du PAP (identiques à 07)
 pa_perm_controls_pap <- c(
@@ -298,7 +298,7 @@ pa_perm_build_year <- function(
 
 # ------------------------------------------------- 06 : appariement ------
 # Règle du 05-matching.qmd (production) : appariement génétique v2
-# (utils/matching_v2.R) — optimisation genoud des poids sur la cible
+# (utils/matching_genetic.R) — optimisation genoud des poids sur la cible
 # préenregistrée max |SMD| <= 0.10, puis assignation gloutonne 1:1 sans
 # remise sous caliper de distance, élargi (remède PAP) si nécessaire.
 # Garde-fous : 100 % de rétention des traités, toutes les AP traitées
@@ -483,7 +483,7 @@ pa_perm_load_matched <- function(regenerate = FALSE) {
   if (!identical(status, "current")) {
     howto <- paste(
       "Reproduire le scénario permanent :",
-      "source(\"utils/pa_permanent_scenario.R\") puis",
+      "source(\"utils/pa_permanent_decree_scenario.R\") puis",
       "pa_perm_run_substitution(force = TRUE)"
     )
     if (identical(status, "unseeded") && !isTRUE(regenerate)) {
@@ -716,7 +716,7 @@ pa_perm_fit_es <- function(dat2, yvar) {
 }
 
 # H3 : sous-échantillons strict (IUCN I-IV) / multi (IUCN V-VI),
-# définition partagée via utils/iucn_sets.R.
+# définition partagée via utils/pa_iucn_categories.R.
 pa_perm_h3_subset <- function(dat2, which) {
   if (which == "strict") {
     dat2 |>

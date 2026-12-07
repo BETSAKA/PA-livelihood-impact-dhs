@@ -1,6 +1,6 @@
 # =====================================================================
-# jde_matched_weights.R — common loader for the three approved matching
-# weighting specifications (JDE revision, Assignment B).
+# weights_load_matched.R — common loader for the three matching
+# weighting specifications (original, fractional, and calibrated).
 #
 #   weighting = "original"           (DEFAULT)
 #       The cached genetic-matching product data_matched_<yr><suffix>.rds,
@@ -13,7 +13,7 @@
 #       uniformly over these households (fractional_matching_weights()).
 #       Cluster aggregate matching and combined weights, geographical
 #       support and covariate balance are preserved; treated households
-#       keep weight 1. See utils/fractional_matching_weights.R.
+#       keep weight 1. See utils/weights_fractional.R.
 #
 #   weighting = "approx_calibrated"
 #       The ORIGINAL matched sample with control combined weights
@@ -22,7 +22,7 @@
 #       control combined weight held fixed; base weights = original
 #       combined weights). 10 km arm only — other arms stop with an error.
 #       If the original weights already satisfy the band, they are kept
-#       exactly. See utils/entropy_calibration_functions.R.
+#       exactly. See utils/weights_entropy_calibration.R.
 #
 # Weight columns returned (same convention for every specification):
 #   w_svy   = survey weight (hv005 / 1e6)
@@ -52,18 +52,18 @@
 # utils/ as tracked production code; do not edit their validated logic.
 if (
   !exists("fractional_matching_weights") &&
-    file.exists("utils/fractional_matching_weights.R")
+    file.exists("utils/weights_fractional.R")
 ) {
-  source("utils/fractional_matching_weights.R", local = TRUE)
+  source("utils/weights_fractional.R", local = TRUE)
 }
 if (
   !exists("entropy_balance_approx") &&
-    file.exists("utils/entropy_calibration_functions.R")
+    file.exists("utils/weights_entropy_calibration.R")
 ) {
-  source("utils/entropy_calibration_functions.R", local = TRUE)
+  source("utils/weights_entropy_calibration.R", local = TRUE)
 }
 
-JDE_MATCHING_VARIABLES <- c(
+MATCHING_COVARIATES <- c(
   "treecover_area_2000",
   "slope_2000",
   "elevation_2000",
@@ -71,13 +71,13 @@ JDE_MATCHING_VARIABLES <- c(
   "traveltime_2000_2000"
 )
 
-JDE_WAVES <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
-JDE_SVY_SCALE <- 1e6
+SURVEY_WAVES <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
+SURVEY_WEIGHT_SCALE <- 1e6
 
 # Arm definitions: cache directory, file suffix and the finalized-hr loader
 # (the 5 km hr files carry _1999-suffixed 2000-covariate names, harmonized
-# here exactly as in the production matching code / jde_validate_matching.R).
-jde_matching_arms <- function() {
+# here exactly as in the production matching pipeline).
+matching_arm_paths <- function() {
   drop_geo <- function(d) {
     geo <- vapply(
       d,
@@ -126,7 +126,7 @@ jde_matching_arms <- function() {
 
 #' Load a matched sample under an explicit weighting specification
 #'
-#' @param year survey wave (one of JDE_WAVES)
+#' @param year survey wave (one of SURVEY_WAVES)
 #' @param radius "10km" (default), "15km" or "5km"
 #' @param weighting "original" (default), "fractional" or "approx_calibrated"
 #' @param cal_tol absolute SMD tolerance for "approx_calibrated" (0.1)
@@ -142,8 +142,8 @@ jde_matching_arms <- function() {
 #' Balance diagnostics under any specification must use the production SMD
 #' denominator, fixed within wave/arm across weighting specifications:
 #' unweighted SD of the treated group in the eligible sample
-#' (matching_v2_smd convention) — see jde_smd_denominator().
-jde_matched_weights <- function(
+#' (matching_v2_smd convention) — see compute_smd_denominator().
+load_matched_weights <- function(
   year,
   radius = c("10km", "15km", "5km"),
   weighting = c("original", "fractional", "approx_calibrated"),
@@ -153,7 +153,7 @@ jde_matched_weights <- function(
 ) {
   weighting <- match.arg(weighting)
   radius <- match.arg(radius)
-  arm <- jde_matching_arms()[[radius]]
+  arm <- matching_arm_paths()[[radius]]
   suffix <- arm$suffix
 
   p_dm <- file.path(
@@ -161,7 +161,7 @@ jde_matched_weights <- function(
     sprintf("data_matched_%d%s.rds", year, suffix)
   )
   if (!file.exists(p_dm)) {
-    stop("jde_matched_weights: matched dataset not found: ", p_dm)
+    stop("load_matched_weights: matched dataset not found: ", p_dm)
   }
   dm <- readRDS(p_dm)
   if (inherits(dm, "sf")) {
@@ -174,12 +174,12 @@ jde_matched_weights <- function(
     "hv002",
     "hv005",
     "weights",
-    JDE_MATCHING_VARIABLES
+    MATCHING_COVARIATES
   )
   miss <- setdiff(need, names(dm))
   if (length(miss)) {
     stop(
-      "jde_matched_weights: columns missing from the matched dataset: ",
+      "load_matched_weights: columns missing from the matched dataset: ",
       paste(miss, collapse = ", ")
     )
   }
@@ -194,7 +194,7 @@ jde_matched_weights <- function(
 
   # plain numeric weight columns (hv005 may carry haven labels; the loader
   # must return attribute-free weights so the invariant below is exact)
-  w_svy <- as.numeric(dm$hv005) / JDE_SVY_SCALE
+  w_svy <- as.numeric(dm$hv005) / SURVEY_WEIGHT_SCALE
 
   if (weighting == "original") {
     out <- dm
@@ -207,7 +207,7 @@ jde_matched_weights <- function(
   } else if (weighting == "fractional") {
     if (!exists("fractional_matching_weights")) {
       stop(
-        "jde_matched_weights: utils/fractional_matching_weights.R not ",
+        "load_matched_weights: utils/weights_fractional.R not ",
         "found; the fractional utility is required for weighting = ",
         "'fractional'."
       )
@@ -226,20 +226,20 @@ jde_matched_weights <- function(
     fw <- fractional_matching_weights(
       dat = hr,
       matched = dm,
-      matching_vars = JDE_MATCHING_VARIABLES,
+      matching_vars = MATCHING_COVARIATES,
       svy_weight = "hv005",
       cluster_id = "hv001",
       hh_id = "hv002",
       group_col = "GROUP",
       match_weight_col = "weights",
-      svy_scale = JDE_SVY_SCALE
+      svy_scale = SURVEY_WEIGHT_SCALE
     )
     out <- fw
     # `weights` carries the fractional matching weight so that the chapter
     # identity w_all = w_svy * weights stays valid; w_all is already
     # computed by fractional_matching_weights() with the same convention.
     out$weights <- as.numeric(out$matching_weight_frac)
-    out$w_svy <- as.numeric(out$hv005) / JDE_SVY_SCALE
+    out$w_svy <- as.numeric(out$hv005) / SURVEY_WEIGHT_SCALE
     out$w_match <- out$weights
     out$w_all <- out$w_svy * out$w_match
     out$matching_weight_frac <- out$weights
@@ -251,7 +251,7 @@ jde_matched_weights <- function(
   } else {
     if (radius != "10km") {
       stop(
-        "jde_matched_weights: 'approx_calibrated' is restricted to the ",
+        "load_matched_weights: 'approx_calibrated' is restricted to the ",
         "10 km arm (got radius = '",
         radius,
         "')."
@@ -259,7 +259,7 @@ jde_matched_weights <- function(
     }
     if (!exists("entropy_balance_approx")) {
       stop(
-        "jde_matched_weights: utils/entropy_calibration_functions.R not ",
+        "load_matched_weights: utils/weights_entropy_calibration.R not ",
         "found; the approximate-calibration utility is required for ",
         "weighting = 'approx_calibrated'."
       )
@@ -271,17 +271,17 @@ jde_matched_weights <- function(
 
     tr <- out$GROUP == "Treatment"
     if (!all(is.finite(out$w_all)) || any(out$w_all <= 0)) {
-      stop("jde_matched_weights: non-positive or non-finite base weights.")
+      stop("load_matched_weights: non-positive or non-finite base weights.")
     }
     q <- out$w_all[!tr]
-    Xc <- as.matrix(out[!tr, JDE_MATCHING_VARIABLES])
-    Xt <- as.matrix(out[tr, JDE_MATCHING_VARIABLES])
+    Xc <- as.matrix(out[!tr, MATCHING_COVARIATES])
+    Xt <- as.matrix(out[tr, MATCHING_COVARIATES])
     targets <- colSums(Xt * out$w_all[tr]) / sum(out$w_all[tr])
 
     # production SMD denominator: unweighted SD of the treated group in the
     # eligible sample (matching_v2_smd convention), fixed across specifications
     hr <- arm$load_hr(year)
-    elig_tr <- hr[hr$GROUP == "Treatment", JDE_MATCHING_VARIABLES]
+    elig_tr <- hr[hr$GROUP == "Treatment", MATCHING_COVARIATES]
     elig_tr <- elig_tr[stats::complete.cases(elig_tr), , drop = FALSE]
     den <- apply(as.matrix(elig_tr), 2, stats::sd)
 
@@ -304,7 +304,7 @@ jde_matched_weights <- function(
         solver_message = "original weights already within the band; kept exactly",
         solver_iterations = NA_integer_,
         max_constraint_violation = 0,
-        smd_calibrated = setNames(as.vector(smd0), JDE_MATCHING_VARIABLES),
+        smd_calibrated = setNames(as.vector(smd0), MATCHING_COVARIATES),
         total_control_weight_rel_diff = 0,
         kl = 0,
         dual_bound = NA_real_,
@@ -326,7 +326,7 @@ jde_matched_weights <- function(
         feasible_original = FALSE,
         max_abs_smd_original = max_smd0,
         max_abs_smd = max(abs(smd2)),
-        smd_calibrated = setNames(as.vector(smd2), JDE_MATCHING_VARIABLES),
+        smd_calibrated = setNames(as.vector(smd2), MATCHING_COVARIATES),
         solver_status = ap$status,
         solver_message = ap$status_message,
         solver_iterations = ap$iterations,
@@ -354,7 +354,7 @@ jde_matched_weights <- function(
     meta$n_clusters <- length(unique(out$hv001))
     diag$treated_weights_unchanged <- identical(
       out$w_all[tr],
-      (as.numeric(dm$hv005[tr]) / JDE_SVY_SCALE) *
+      (as.numeric(dm$hv005[tr]) / SURVEY_WEIGHT_SCALE) *
         as.numeric(dm$weights[tr])
     )
   }
@@ -373,14 +373,14 @@ jde_matched_weights <- function(
 #' (matching_v2_smd convention), held fixed across all weighting
 #' specifications. Use it for any balance diagnostic comparing weighting
 #' specifications so the SMDs remain comparable.
-jde_smd_denominator <- function(
+compute_smd_denominator <- function(
   year,
   radius = c("10km", "15km", "5km")
 ) {
   radius <- match.arg(radius)
-  arm <- jde_matching_arms()[[radius]]
+  arm <- matching_arm_paths()[[radius]]
   hr <- arm$load_hr(year)
-  el <- hr[hr$GROUP == "Treatment", JDE_MATCHING_VARIABLES]
+  el <- hr[hr$GROUP == "Treatment", MATCHING_COVARIATES]
   el <- el[stats::complete.cases(el), , drop = FALSE]
   apply(as.matrix(el), 2, stats::sd)
 }

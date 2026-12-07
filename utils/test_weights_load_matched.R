@@ -1,13 +1,12 @@
 # =====================================================================
-# jde_test_matched_weights.R — lightweight regression test for
-# utils/jde_matched_weights.R (Assignment B3 correction: the calibrated
-# control weights must be assigned positionally, elementwise to the
-# control rows, not through ifelse()).
+# test_weights_load_matched.R — lightweight regression test for
+# utils/weights_load_matched.R (calibrated control weights must be
+# assigned positionally, elementwise to the control rows, not through ifelse()).
 #
-# Run with: Rscript --vanilla utils/jde_test_matched_weights.R
+# Run with: Rscript --vanilla utils/test_weights_load_matched.R
 #
 # The test sources the loader into a private environment, overrides
-# jde_matching_arms() to point at synthetic data in a temporary directory
+# matching_arm_paths() to point at synthetic data in a temporary directory
 # (no production data files are read or written), and exercises the
 # "approx_calibrated" specification with TREATED AND CONTROL ROWS
 # INTERLEAVED in the matched frame:
@@ -24,12 +23,12 @@
 suppressMessages(library(dplyr))
 
 e <- new.env(parent = globalenv())
-sys.source("utils/jde_matched_weights.R", envir = e)
+sys.source("utils/weights_load_matched.R", envir = e)
 
-tmp <- file.path(tempdir(), "jde_test_matched_weights")
+tmp <- file.path(tempdir(), "test_weights_load_matched")
 dir.create(tmp, showWarnings = FALSE, recursive = TRUE)
 
-MV <- e$JDE_MATCHING_VARIABLES
+MV <- e$MATCHING_COVARIATES
 
 make_synth <- function(ctrl_x) {
   # clusters: c1 treated, c2 treated, c3 control (first covariate = ctrl_x),
@@ -75,7 +74,7 @@ run_case <- function(label, ctrl_x, expect_solver) {
   p <- file.path(tmp, "data_matched_2001.rds")
   saveRDS(dm, p)
 
-  e$jde_matching_arms <- function() {
+  e$matching_arm_paths <- function() {
     list(
       `10km` = list(
         cache_dir = tmp,
@@ -84,7 +83,7 @@ run_case <- function(label, ctrl_x, expect_solver) {
       )
     )
   }
-  out <- e$jde_matched_weights(2001, "10km", "approx_calibrated")
+  out <- e$load_matched_weights(2001, "10km", "approx_calibrated")
   d <- attr(out, "cal_diagnostics")
 
   stopifnot(

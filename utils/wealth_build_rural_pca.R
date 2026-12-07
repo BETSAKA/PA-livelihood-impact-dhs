@@ -1,5 +1,5 @@
-# Corrected historical score generation extracted from validated WI_01/WI_02.
-# See documentation/jde_revision/wealth_generation_A.md for exact provenance.
+# Within-wave rural-only PCA wealth score construction from raw DHS/MICS files.
+# Produces data/derived/wealth_indices/household_scores_historical_corrected.csv.
 # No exploratory comparisons or obsolete BEFORE PCA variants.
 
 suppressPackageStartupMessages({

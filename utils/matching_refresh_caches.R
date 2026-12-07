@@ -1,14 +1,12 @@
 # =====================================================================
-# jde_matching_refresh.R — Assignment B2: cache verification, adoption
-# of the corrected 2018 10 km cache, outcome reattachment, and missing
-# genetic-matching runs (5 km / 15 km 2018).
+# matching_refresh_caches.R — Batch cache verification, outcome
+# reattachment, and genetic-matching runs across all 21 radius x wave cells.
 #
 # Read-only verification first; production writes only in explicit
-# stages. Run with: Rscript --vanilla utils/jde_matching_refresh.R <stage>
-#   verify        — verify all 19 existing caches + the corrected 2018
-#                   10 km cache against the finalized upstream inputs
-#                   (writes documentation/jde_revision/private_B/
-#                   verify_cache_B2.csv; no production writes)
+# stages. Run with: Rscript --vanilla utils/matching_refresh_caches.R <stage>
+#   verify        — verify existing caches against the finalized upstream
+#                   inputs (writes verify_cache_summary.csv to MATCHING_VERIFY_DIR
+#                   or tempdir(); no production writes)
 #   adopt2018     — after a passing verification of the corrected cache:
 #                   copy gen_weights_2018 / matching_result_2018 from
 #                   cache_2018_corrected into data/derived and rebuild
@@ -22,7 +20,7 @@
 #                   Independently resumable; skips completed outputs.
 #   status        — compact console inventory of cache presence
 #
-# The matching algorithm itself (utils/matching_v2.R) is used verbatim;
+# The matching algorithm itself (utils/matching_genetic.R) is used verbatim;
 # nothing here changes seeds, covariates, tuning, caliper rules or
 # retention.
 # =====================================================================
@@ -33,7 +31,7 @@ suppressMessages({
   library(glue)
 })
 
-source("utils/matching_v2.R")
+source("utils/matching_genetic.R")
 
 MATCHING_VARIABLES <- c(
   "treecover_area_2000",
@@ -43,7 +41,7 @@ MATCHING_VARIABLES <- c(
   "traveltime_2000_2000"
 )
 WAVES <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
-PRIVATE_DIR <- "documentation/jde_revision/private_B"
+PRIVATE_DIR <- Sys.getenv("MATCHING_VERIFY_DIR", unset = tempdir())
 
 ARMS <- list(
   `10km` = list(
@@ -470,6 +468,6 @@ switch(
   },
   status = stage_status(),
   stop(
-    "usage: Rscript --vanilla utils/jde_matching_refresh.R <verify|adopt2018|refresh [arm [year]]|match <arm>|status>"
+    "usage: Rscript --vanilla utils/matching_refresh_caches.R <verify|adopt2018|refresh [arm [year]]|match <arm>|status>"
   )
 )

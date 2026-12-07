@@ -1,12 +1,12 @@
 # =====================================================================
-# fractional_matching_weights.R — fractional redistribution of household
-# matching weights (production utility, Assignment B of the JDE revision).
+# weights_fractional.R — fractional redistribution of household
+# matching weights across eligible households in matched control clusters.
 #
 # Adopted verbatim from the validated audit implementation
 # documentation/check_naresp_matching/fractional_matching_weights.R
 # (findings_matching_02; integration_plan_matching_02 section B) — the
 # function body is unchanged; only this header was adapted. Callers should
-# use the common loader utils/jde_matched_weights.R (weighting =
+# use the common loader utils/weights_load_matched.R (weighting =
 # "fractional") rather than sourcing this file directly.
 #
 # Scheme: for every cluster retained by the production match, the
@@ -23,7 +23,7 @@
 #
 # The function is independent of the wealth-index construction, works
 # for any survey wave and any buffer arm (default / _5km / _15km) as long
-# as the inputs follow the production layout of utils/matching_v2.R:
+# as the inputs follow the production layout of utils/matching_genetic.R:
 #   `dat`     : the wave dataset (hr_<year>_final[_suffix]) with GROUP
 #   `matched` : data_matched_<year>[suffix] with a matching-weight column
 # Treatment definitions are read from the data (GROUP column), never

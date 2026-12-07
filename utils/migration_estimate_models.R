@@ -1,10 +1,10 @@
 # =====================================================================
-# jde_migration_estimation.R — Reusable econometric estimation & MHT
+# migration_estimate_models.R — Reusable econometric estimation & MHT
 # helpers for Assignment C5b-2 (Chapter 09 migration, residential
 # separation, household demographic proxies, and H1 stayer sensitivity).
 #
 # Conventions (frozen in specification_manifest_C.csv, C26-C35):
-#   - 10 km original matched allocations (via utils/jde_migration_helpers.R)
+#   - 10 km original matched allocations (via utils/migration_build_outcomes.R)
 #   - Nominal-wave treatment, cohort g_eff, treat_on, EA x wave clustering
 #   - PAP controls: spei_wc_n_1 (prior-year SPEI only), hv219, hv220,
 #     5 static 2000 matching covariates (+ v012 for individual women;
@@ -30,20 +30,20 @@ suppressPackageStartupMessages({
   library(readr)
 })
 
-if (!exists("load_matched_spine_10km") && file.exists("utils/jde_migration_helpers.R")) {
-  source("utils/jde_migration_helpers.R", local = TRUE)
+if (!exists("load_matched_spine_10km") && file.exists("utils/migration_build_outcomes.R")) {
+  source("utils/migration_build_outcomes.R", local = TRUE)
 }
 
-JDE_C5B2_CTRL_HH <- c(
+MIGRATION_CTRL_HH <- c(
   "spei_wc_n_1", "hv219", "hv220",
   "treecover_area_2000", "slope_2000", "elevation_2000",
   "population_count_2000", "traveltime_2000_2000"
 )
 
-JDE_C5B2_CTRL_IND <- c("v012", JDE_C5B2_CTRL_HH)
+MIGRATION_CTRL_IND <- c("v012", MIGRATION_CTRL_HH)
 
 # Registry of the 7 approved econometric outcomes (C26-C32)
-jde_c5b2_outcome_registry <- function() {
+migration_outcome_registry <- function() {
   tibble::tribble(
     ~spec_id, ~unit_level,   ~outcome,               ~outcome_label,                                   ~outcome_tier,                 ~outcome_units,                ~waves_label,
     "C26",    "women_15_49", "migrant_recent",       "Recent in-migration (<= 5 yrs)",                 "Direct migration",            "proportion (0-1 indicator)",  "1997;2008;2018;2021",
@@ -345,8 +345,8 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
 # Run all 3 estimators for a set of outcomes (individual or household)
 estimate_c5b2_outcome_block <- function(df, unit_level = c("women_15_49", "household")) {
   unit_level <- match.arg(unit_level)
-  reg <- jde_c5b2_outcome_registry() |> filter(unit_level == !!unit_level)
-  controls <- if (unit_level == "women_15_49") JDE_C5B2_CTRL_IND else JDE_C5B2_CTRL_HH
+  reg <- migration_outcome_registry() |> filter(unit_level == !!unit_level)
+  controls <- if (unit_level == "women_15_49") MIGRATION_CTRL_IND else MIGRATION_CTRL_HH
   weight_col <- if (unit_level == "women_15_49") "w_ind" else "w_all"
   weight_scheme <- if (unit_level == "women_15_49") {
     "original individual (w_ind = w_ind_svy x w_match)"
@@ -467,7 +467,7 @@ estimate_c5b2_h1_stayer_sensitivity <- function(hh_stayer) {
     fit <- fit_c5b2_2x2(
       df = sp$data,
       spec_row = sr,
-      controls = JDE_C5B2_CTRL_HH,
+      controls = MIGRATION_CTRL_HH,
       weight_col = "w_all",
       weight_scheme = "original household (w_all = w_svy x w_match)",
       pre_year = 2008L,

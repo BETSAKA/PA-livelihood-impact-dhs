@@ -1,6 +1,40 @@
 # Assignment C4: pooled H3; shared by chapter 07 and the independent driver.
 # Household data/model objects are saved only in the ignored private_C4 directory.
-source("utils/iucn_sets.R")
+source("utils/pa_iucn_categories.R")
+
+# Pure plot builders taking only tiny aggregate data frames so saveRDS()
+# never serializes parent-frame household microdata via ggplot layer closures.
+build_h3_endpoint_plot <- function(tab_df) {
+  df <- as.data.frame(tab_df)
+  ggplot(df, aes(analysis, estimate, colour = effect)) +
+    geom_hline(yintercept = 0, linetype = "dashed") +
+    geom_point(position = position_dodge(.35)) +
+    geom_errorbar(
+      aes(ymin = conf.low, ymax = conf.high),
+      width = .15,
+      position = position_dodge(.35)
+    ) +
+    labs(
+      x = NULL,
+      y = "Rural wealth-centile points",
+      colour = NULL,
+      title = "Pooled H3 DID: common never-treated controls",
+      subtitle = "95% cluster-robust intervals; placebo retained"
+    ) +
+    theme_minimal()
+}
+
+build_h3_event_study_plot <- function(plot_df) {
+  df <- as.data.frame(plot_df)
+  ggplot(df, aes(rel_year_2yr, estimate, colour = category)) +
+    geom_hline(yintercept = 0, linetype = "dashed") +
+    geom_point(position = position_dodge(.3)) +
+    geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .15, position = position_dodge(.3)) +
+    scale_x_continuous(breaks = -5:5) +
+    labs(x = "Two-year event-time bin (reference -1 omitted)", y = "Rural wealth-centile points",
+      title = "Pooled H3 event study", colour = NULL,
+      subtitle = "Missing bins omitted; every strict bin has only 1-3 EA-wave clusters") + theme_minimal()
+}
 c4_check <- function(ok, name) {
   if (!isTRUE(ok)) {
     stop("C4 validation failed: ", name)
@@ -265,22 +299,7 @@ c4_write_endpoint <- function(x) {
       n_clusters
     )
   saveRDS(gt::gt(tab), "paper/tables/h3_2x2_table.rds")
-  p <- ggplot(tab, aes(analysis, estimate, colour = effect)) +
-    geom_hline(yintercept = 0, linetype = "dashed") +
-    geom_point(position = position_dodge(.35)) +
-    geom_errorbar(
-      aes(ymin = conf.low, ymax = conf.high),
-      width = .15,
-      position = position_dodge(.35)
-    ) +
-    labs(
-      x = NULL,
-      y = "Rural wealth-centile points",
-      colour = NULL,
-      title = "Pooled H3 DID: common never-treated controls",
-      subtitle = "95% cluster-robust intervals; placebo retained"
-    ) +
-    theme_minimal()
+  p <- build_h3_endpoint_plot(tab)
   saveRDS(p, "paper/figures/h3_2x2_plot.rds")
   ggsave(
     "output/h3_c4_endpoint_placebo.png",
@@ -422,17 +441,10 @@ c4_staggered <- function(x) {
     "paper/tables/h3_staggered_static_tb.rds")
   saveRDS(gt::gt(dynamic |> select(category, rel_year_2yr, status, estimate, std.error, conf.low, conf.high, p.value)),
     "paper/tables/h3_event_study_table.rds")
-  p <- ggplot(filter(dynamic, is.finite(estimate)), aes(rel_year_2yr, estimate, colour = category)) +
-    geom_hline(yintercept = 0, linetype = "dashed") +
-    geom_point(position = position_dodge(.3)) +
-    geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .15, position = position_dodge(.3)) +
-    scale_x_continuous(breaks = -5:5) +
-    labs(x = "Two-year event-time bin (reference -1 omitted)", y = "Rural wealth-centile points",
-      title = "Pooled H3 event study", colour = NULL,
-      subtitle = "Missing bins omitted; every strict bin has only 1-3 EA-wave clusters") + theme_minimal()
+  p <- build_h3_event_study_plot(filter(dynamic, is.finite(estimate)))
   saveRDS(p, "paper/figures/h3_event_study_plot.rds")
   ggsave("output/h3_c4_event_study.png", p, width = 11, height = 6, dpi = 180)
   x
 }
 
-source("utils/jde_secondary_bh_C4.R")
+source("utils/estimation_secondary_mht.R")

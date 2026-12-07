@@ -10,7 +10,7 @@
 #
 # Régénération explicite (à lancer dans la console R, à la racine du
 # projet) :
-#   source("utils/spei_precompute.R")
+#   source("utils/spatial_compute_spei_10km.R")
 #
 # Garantie : le fichier de sortie est réécrit uniquement par cet
 # appel explicite ; le schéma produit (colonnes DHSYEAR, DHSCLUST,

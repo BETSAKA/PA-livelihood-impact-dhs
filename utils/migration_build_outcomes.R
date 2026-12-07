@@ -1,9 +1,9 @@
 # =====================================================================
-# jde_migration_helpers.R — Outcome construction and validation helpers
-# for Chapter 09 (Migration, residential separation & household proxies).
+# migration_build_outcomes.R — Outcome construction and validation helpers
+# for Chapter 08 (Migration, residential separation & household proxies).
 #
-# Assignment C5b-1 (JDE submission revision):
-#   - Uses finalized 10 km original matched spine via jde_matched_weights().
+# Conventions:
+#   - Uses finalized 10 km original matched spine via load_matched_weights().
 #   - Women aged 15-49 only for individual-level outcomes (no sex pooling).
 #   - Individual outcomes use w_ind = w_ind_svy * w_match (no sex renorm).
 #   - Household outcomes use w_all = w_svy * w_match from matched spine.
@@ -21,19 +21,19 @@ suppressPackageStartupMessages({
   library(tibble)
 })
 
-if (!exists("jde_matched_weights") && file.exists("utils/jde_matched_weights.R")) {
-  source("utils/jde_matched_weights.R", local = TRUE)
+if (!exists("load_matched_weights") && file.exists("utils/weights_load_matched.R")) {
+  source("utils/weights_load_matched.R", local = TRUE)
 }
 
-JDE_MIGRATION_DIRECT_WAVES <- c(1997L, 2008L, 2018L, 2021L)
-JDE_MIGRATION_ALL_WAVES <- c(1997L, 2008L, 2011L, 2013L, 2016L, 2018L, 2021L)
+MIGRATION_DIRECT_WAVES <- c(1997L, 2008L, 2018L, 2021L)
+MIGRATION_ALL_WAVES <- c(1997L, 2008L, 2011L, 2013L, 2016L, 2018L, 2021L)
 
 survey_reference_date_mig <- function(year) {
   as.Date(sprintf("%d-06-01", as.integer(year)))
 }
 
 # Raw survey path registry (relative project paths only)
-jde_migration_raw_paths <- function() {
+migration_raw_paths <- function() {
   list(
     ir = c(
       `1997` = "data/raw/dhs/DHS_1997/MDIR31DT/MDIR31FL.DTA",
@@ -65,9 +65,9 @@ jde_migration_raw_paths <- function() {
 # ---------------------------------------------------------------------
 # 1. Matched 10 km household spine (all 7 waves)
 # ---------------------------------------------------------------------
-load_matched_spine_10km <- function(waves = JDE_MIGRATION_ALL_WAVES) {
+load_matched_spine_10km <- function(waves = MIGRATION_ALL_WAVES) {
   out <- map_dfr(as.integer(waves), function(yr) {
-    d <- jde_matched_weights(yr, radius = "10km", weighting = "original")
+    d <- load_matched_weights(yr, radius = "10km", weighting = "original")
     if (inherits(d, "sf")) d <- sf::st_drop_geometry(d)
     spei_prev_col <- sprintf("spei_wc_%d", yr - 1L)
     stopifnot(spei_prev_col %in% names(d))
@@ -195,7 +195,7 @@ recode_prev_type_mics <- function(wb16a, wb17) {
 #      - Descriptive spousal separation v504 (1997, 2008, 2021)
 # ---------------------------------------------------------------------
 build_migration_women_15_49 <- function(matched_spine) {
-  paths <- jde_migration_raw_paths()
+  paths <- migration_raw_paths()
 
   load_ir_wave <- function(yr) {
     p <- paths$ir[[as.character(yr)]]
@@ -206,7 +206,7 @@ build_migration_women_15_49 <- function(matched_spine) {
     df <- haven::read_dta(p, col_select = all_of(c(req, opt))) |>
       filter(as.numeric(haven::zap_labels(v025)) == 2)
 
-    has_mig <- yr %in% JDE_MIGRATION_DIRECT_WAVES
+    has_mig <- yr %in% MIGRATION_DIRECT_WAVES
     strata_val <- if (yr == 1997L && "v022" %in% names(df)) {
       as.numeric(haven::zap_labels(df$v022))
     } else if ("v023" %in% names(df)) {
@@ -414,7 +414,7 @@ build_migration_women_15_49 <- function(matched_spine) {
 #    4 waves: 1997, 2008, 2018, 2021 (descriptive only)
 # ---------------------------------------------------------------------
 build_descriptive_birth_history <- function(matched_spine) {
-  paths <- jde_migration_raw_paths()
+  paths <- migration_raw_paths()
 
   load_br_wave <- function(yr) {
     p <- paths$br[[as.character(yr)]]
@@ -507,7 +507,7 @@ build_descriptive_birth_history <- function(matched_spine) {
 #    All 7 waves, 100% of matched households (11,214 HHs)
 # ---------------------------------------------------------------------
 build_household_roster_outcomes <- function(matched_spine) {
-  paths <- jde_migration_raw_paths()
+  paths <- migration_raw_paths()
 
   agg_pr_wave <- function(yr) {
     p <- paths$pr[[as.character(yr)]]
@@ -605,7 +605,7 @@ build_household_roster_outcomes <- function(matched_spine) {
 # 6. Descriptive MICS 2018 parental migration & child fostering (hl.sav)
 # ---------------------------------------------------------------------
 build_descriptive_mics_parental <- function(matched_spine) {
-  paths <- jde_migration_raw_paths()
+  paths <- migration_raw_paths()
   sp18 <- matched_spine |> filter(DHSYEAR == 2018L)
 
   hl <- haven::read_sav(
@@ -665,7 +665,7 @@ build_household_stayer_indicators <- function(matched_spine, mig_women) {
   out <- matched_spine |>
     left_join(hh_agg, by = c("DHSYEAR", "hv001", "hv002")) |>
     mutate(
-      has_mig_module = DHSYEAR %in% JDE_MIGRATION_DIRECT_WAVES,
+      has_mig_module = DHSYEAR %in% MIGRATION_DIRECT_WAVES,
       n_women_ir = coalesce(n_women_ir, 0L),
       has_ir = n_women_ir > 0L,
       n_women_visitor = coalesce(n_women_visitor, 0L),
