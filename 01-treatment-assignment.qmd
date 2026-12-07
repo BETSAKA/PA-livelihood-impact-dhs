@@ -1481,7 +1481,9 @@ gt_table <- summary_table |>
   )
 
 write_rds(gt_table, "paper/tables/tbl-period-crea.rds")
-suppressMessages(gtsave(gt_table, "paper/tables/tbl-period-crea.png", expand = 10, zoom = 3))
+if (!is.null(tryCatch(chromote::find_chrome(), error = function(e) NULL))) {
+  suppressMessages(gtsave(gt_table, "paper/tables/tbl-period-crea.png", expand = 10, zoom = 3))
+}
 gt_table
 ```
 

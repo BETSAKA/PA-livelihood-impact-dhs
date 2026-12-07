@@ -341,11 +341,13 @@ out <- map_dfr(years, function(y) {
 })
 
 # Write and print
-dir.create("output", showWarnings = FALSE)
+dir.create("output/descriptive", recursive = TRUE, showWarnings = FALSE)
 write_csv(out, "output/descriptive/households_by_wave.csv")
 print(out)
 
 write_rds(out, "paper/tables/tbl_obs_by_year.rds")
 
-suppressMessages(gtsave(out %>% gt(), "output/descriptive/households_by_wave.png"))
+if (!is.null(tryCatch(chromote::find_chrome(), error = function(e) NULL))) {
+  suppressMessages(gtsave(out %>% gt(), "output/descriptive/households_by_wave.png"))
+}
 ```
