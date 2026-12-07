@@ -6,9 +6,9 @@ editor_options:
 
 # Puissance statistique
 
-Ce document recalcule la puissance statistique de l'étude en s'alignant strictement sur les choix d'analyse effectués dans `05-matching.qmd` et `07-estimation_staggered.qmd` :
+Ce document recalcule la puissance statistique de l'étude en s'alignant strictement sur les choix d'analyse effectués dans `06-matching.qmd` et `08-main-estimations.qmd` :
 
-- **Échantillon** : ménages ruraux appariés (fichiers `data_matched_{year}.rds` produits par l'appariement génétique v2 de `05-matching.qmd`, `utils/matching_genetic.R`), groupes Treatment et Control uniquement.
+- **Échantillon** : ménages ruraux appariés (fichiers `data_matched_{year}.rds` produits par l'appariement génétique v2 de `06-matching.qmd`, `utils/matching_genetic.R`), groupes Treatment et Control uniquement.
 - **Résultat principal** : `wealth_centile_rural_weighted` (indice de richesse pondéré, comme dans l'estimation H1), avec une section dédiée à H2 (`zscore_wealth`, résultat d'inégalité).
 - **Poids** : poids d'enquête × poids de matching (`w_all`), comme dans l'estimation.
 - **Clustering** : ICC estimée au niveau du cluster (`hv001`), conformément au clustering des erreurs standards.
@@ -33,7 +33,7 @@ library(gt)
 
 yrs <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 
-# Date de référence des vagues (même définition que 01-treatment-assignation :
+# Date de référence des vagues (même définition que 01-treatment-assignment :
 # 1er juin, un seul point de définition)
 survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
@@ -248,7 +248,7 @@ L'écart entre la MDE de la phase de pré-enregistrement (7,45 points de centile
 
 ## MDE empirique à partir du modèle réel (2×2)
 
-La MDE la plus fidèle à l'analyse est dérivée directement de l'erreur standard du coefficient `treat_post` du 2×2 DiD estimé dans `07-estimation_staggered.qmd` (mêmes données, poids et clustering) : $MDE = (t_{1-\alpha/2,\,df} + t_{power,\,df}) \times SE$, avec $df = G - 1$ où $G$ est le nombre de clusters, conformément à l'inférence cluster-robuste.
+La MDE la plus fidèle à l'analyse est dérivée directement de l'erreur standard du coefficient `treat_post` du 2×2 DiD estimé dans `08-main-estimations.qmd` (mêmes données, poids et clustering) : $MDE = (t_{1-\alpha/2,\,df} + t_{power,\,df}) \times SE$, avec $df = G - 1$ où $G$ est le nombre de clusters, conformément à l'inférence cluster-robuste.
 
 ```{r}
 post2 <- dat %>% filter(DHSYEAR %in% c(2008, 2021))
@@ -295,7 +295,7 @@ emp_table %>% gt() %>% fmt_number(decimals = 4)
 
 ## MDE empirique du design échelonné (did2s)
 
-Réplication exacte du modèle statique échelonné de `07-estimation_staggered.qmd` (`did2s`, méthode de Gardner, `treat_on`, clustering sur `cluster_uid`, poids `w_all`). La MDE est dérivée de l'erreur standard du coefficient de traitement, avec $df = G - 1$.
+Réplication exacte du modèle statique échelonné de `08-main-estimations.qmd` (`did2s`, méthode de Gardner, `treat_on`, clustering sur `cluster_uid`, poids `w_all`). La MDE est dérivée de l'erreur standard du coefficient de traitement, avec $df = G - 1$.
 
 ```{r}
 # Recréation de dat2 comme dans 07
@@ -388,7 +388,7 @@ synth %>% gt() %>% fmt_number(decimals = 3)
 
 ## Puissance pour l'hypothèse 2 (impact sur les inégalités)
 
-L'hypothèse 2 (H2) est estimée dans `07-estimation_staggered.qmd` avec le même dispositif que H1, mais sur le résultat `zscore_wealth` : le z-score du centile de richesse **standardisé au sein de chaque grappe**, $Z_i = (W_i - \mu_{\text{grappe}})/\sigma_{\text{grappe}}$, conformément au PAP. Cette construction modifie fondamentalement la structure de variance du résultat, et donc la puissance : elle élimine mécaniquement la variance inter-grappes, qui est précisément la source de la faible puissance de H1.
+L'hypothèse 2 (H2) est estimée dans `08-main-estimations.qmd` avec le même dispositif que H1, mais sur le résultat `zscore_wealth` : le z-score du centile de richesse **standardisé au sein de chaque grappe**, $Z_i = (W_i - \mu_{\text{grappe}})/\sigma_{\text{grappe}}$, conformément au PAP. Cette construction modifie fondamentalement la structure de variance du résultat, et donc la puissance : elle élimine mécaniquement la variance inter-grappes, qui est précisément la source de la faible puissance de H1.
 
 ### ICC du z-score intra-grappe
 
@@ -454,14 +454,14 @@ h2_table %>% gt() %>% fmt_number(decimals = 4)
 
 - La MDE pour H2 est d'environ **0,048 z-score** (2×2) et **0,039 z-score** (échelonné). La standardisation intra-grappe ramène l'ICC du résultat près de zéro : cette apparente précision provient surtout de la construction du résultat, non d'un échantillon plus grand.
 - **Ordres de grandeur** : l'écart-type global observé du z-score signé est de 0,98 — conforme à une standardisation dont l'ICC est proche de zéro. Rapportée à cette échelle, la MDE échelonnée (0,031 z) représente **3 % d'un écart-type**, soit environ **six fois moins** que le seuil de Cohen d'un « petit » effet (d = 0,2) ; la MDE du 2×2 (0,048 z) est du même ordre. À titre de comparaison, l'intervalle interquartile du z-score (−0,74 à 0,71, soit 1,43) vaut environ 45 fois la MDE échelonnée. La MDE de H2 est donc un seuil très bas : les résultats nuls de H2 sont informatifs, contrairement aux résultats nuls de H1.
-- Note de construction : le z-score est désormais **signé** — $(W_i - \mu_{	ext{grappe}})/\sigma_{	ext{grappe}}$, sans transformation en valeur absolue — si bien que sa moyenne non pondérée est nulle par construction au sein de chaque grappe (médiane −0,07 sur l'échantillon apparié, étendue −4,7 à 4,8). La moyenne pondérée peut s'écarter légèrement de zéro parce que les poids diffèrent entre ménages d'une même grappe ; c'est une propriété de l'estimande pondéré, documentée dans `03-wealth-index-simplified.qmd`, qui ne modifie pas la logique de puissance.
+- Note de construction : le z-score est désormais **signé** — $(W_i - \mu_{	ext{grappe}})/\sigma_{	ext{grappe}}$, sans transformation en valeur absolue — si bien que sa moyenne non pondérée est nulle par construction au sein de chaque grappe (médiane −0,07 sur l'échantillon apparié, étendue −4,7 à 4,8). La moyenne pondérée peut s'écarter légèrement de zéro parce que les poids diffèrent entre ménages d'une même grappe ; c'est une propriété de l'estimande pondéré, documentée dans `04-wealth-indices.qmd`, qui ne modifie pas la logique de puissance.
 - Les estimations H2 reconstruites (2×2 : +0,034, SE = 0,017 ; échelonné : +0,017, SE = 0,011) concernent la position relative des ménages dans leur localité. Elles ne constituent pas un test de la dispersion, qui est analysée séparément avec des agrégats au niveau de la grappe.
 - **Mise en garde d'interprétation** : un DiD au niveau du ménage sur des z-scores intra-grappes mesure le déplacement de la position relative des ménages traités par rapport à leurs voisins de grappe, et non la dispersion en tant que telle. Un test direct de H2 tel que formulé dans le PAP (« les AP exacerbent les inégalités ») exigerait un résultat de dispersion au niveau de la grappe (p. ex. écart-type ou Gini du centile de richesse par grappe), dont la puissance serait différente (G ≈ 481 observations). Le manuscrit ne doit donc pas présenter la spécification actuelle comme un test direct de la dispersion.
 - En cohérence, la MDE de H1 ne doit **pas** être convertie en unités de z-score en supposant un même d de Cohen : les deux résultats ont des structures de variance radicalement différentes (ICC 0,42 contre ~0).
 
 ## Décomposition de l'écart-type du coefficient DiD
 
-Pour comprendre l'écart entre la MDE de pré-enregistrement (design effect) et la MDE empirique, on décompose la SE en partant de la comparaison de moyennes la plus simple jusqu'à la spécification complète de `07-estimation_staggered.qmd` [@Abadie2022].
+Pour comprendre l'écart entre la MDE de pré-enregistrement (design effect) et la MDE empirique, on décompose la SE en partant de la comparaison de moyennes la plus simple jusqu'à la spécification complète de `08-main-estimations.qmd` [@Abadie2022].
 
 ```{r}
 post21 <- dat %>% filter(DHSYEAR == 2021)

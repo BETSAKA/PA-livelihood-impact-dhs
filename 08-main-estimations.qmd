@@ -58,7 +58,7 @@ var_labels <- c(
   "(Intercept)"= "Constant"
   )
 
-# Date de référence des vagues (même définition que 01-treatment-assignation :
+# Date de référence des vagues (même définition que 01-treatment-assignment :
 # 1er juin, un seul point de définition)
 survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
@@ -70,7 +70,7 @@ survey_reference_date <- function(year) {
 # 5/10/15 km suit le PAP — contrôle SPEI t-1 uniquement. Vérification de la
 # référence temporelle : `spei_wc_n_1` = `spei_wc_<vague - 1>` = moyenne
 # annuelle du SPEI (échelle 12) de l'année civile précédant la vague
-# (utils/spatial_compute_spei_10km.R ; fenêtre spei_years dans 04-variable-consolidation.qmd).
+# (utils/spatial_compute_spei_10km.R ; fenêtre spei_years dans 05-variable-consolidation.qmd).
 # Cette spécification est identique à celle des bras de rayon du chapitre 09.
 controls_pap <- c(
   "spei_wc_n_1", "hv219", "hv220",
@@ -223,7 +223,7 @@ h1_sample_counts <- dat %>%
     .groups = "drop"
   )
 print(h1_sample_counts)
-write_csv(h1_sample_counts, "output/h1_c1_sample_counts.csv")
+write_csv(h1_sample_counts, "output/main_results/h1_wealth_sample_counts.csv")
 
 etable(h1_m_pre_2x2, h1_m_main_2x2, 
   headers = c("Placebo 97–08", "Traitement 08–21"))
@@ -295,7 +295,7 @@ modelsummary(
 
 
 
-**Provenance des entrées.** Les entrées de ce chapitre (`data/derived/data_matched_<année>.rds` et l'export `cluster_treatment_classification_staggered.csv`) ont été régénérées le 25 novembre 2026 après l'audit des dates légales de traitement (cf. `01-treatment-assignation.qmd` et `utils/pa_legal_dates.R`). Les résultats présentés reflètent cette classification corrigée et remplacent les versions rendues avant cet audit. La sensibilité de ces estimations à la datation du traitement (décrets de création permanents) est évaluée au chapitre 09, section « Sensibilité à la datation du traitement : décrets de création permanents ».
+**Provenance des entrées.** Les entrées de ce chapitre (`data/derived/data_matched_<année>.rds` et l'export `cluster_treatment_classification_staggered.csv`) ont été régénérées le 25 novembre 2026 après l'audit des dates légales de traitement (cf. `01-treatment-assignment.qmd` et `utils/pa_legal_dates.R`). Les résultats présentés reflètent cette classification corrigée et remplacent les versions rendues avant cet audit. La sensibilité de ces estimations à la datation du traitement (décrets de création permanents) est évaluée au chapitre 09, section « Sensibilité à la datation du traitement : décrets de création permanents ».
 
 ```{r}
 #| label: fig-count-binned-obs
@@ -684,7 +684,7 @@ h1_primary_results <- bind_rows(
     weight_scheme = "original (w_all = survey x matching)",
     inference = "EA x survey-wave clusters; did2s two-stage-corrected variance"
   )
-write_csv(h1_primary_results, "output/h1_primary_results_C1.csv")
+write_csv(h1_primary_results, "output/main_results/h1_wealth_primary_estimates.csv")
 
 # Return relevant objects
 list(
@@ -904,7 +904,7 @@ c2a_missingness <- st_drop_geometry(dat) |>
   mutate(share_missing_pap = n_missing_pap / n_households,
          share_missing_A   = n_missing_A / n_households,
          share_missing_B   = n_missing_B / n_households)
-write_csv(c2a_missingness, "output/h1_c2a_outcome_missingness.csv")
+write_csv(c2a_missingness, "output/main_results/h1_wealth_outcome_missingness.csv")
 c2a_missingness
 
 units_cent <- "wealth centile 0-100"
@@ -1065,7 +1065,7 @@ for (wsp in list(
 # Diagnostics de calibration exportés (validation par vague)
 c2a_weighting_diagnostics <- left_join(attr(dat_c, "cal_diagnostics"),
                                        c2a_weight_checks, by = "wave")
-write_csv(c2a_weighting_diagnostics, "output/h1_c2a_weighting_diagnostics.csv")
+write_csv(c2a_weighting_diagnostics, "output/main_results/h1_weighting_diagnostics.csv")
 c2a_weighting_diagnostics
 ```
 
@@ -1122,10 +1122,10 @@ c2a_env$fits[[length(c2a_env$fits) + 1L]] <- c2a_wald_row
 # Export C2a : table tidy complète, directement depuis les objets ajustés
 c2a_results <- bind_rows(c2a_env$fits) |>
   relocate(spec_id, analysis, row_type, term)
-write_csv(c2a_results, "output/h1_c2a_results.csv")
+write_csv(c2a_results, "output/main_results/h1_wealth_measurement_and_weighting.csv")
 c2a_sample_counts <- bind_rows(c2a_env$counts) |>
   relocate(spec_id, analysis, row_type, DHSYEAR, GROUP)
-write_csv(c2a_sample_counts, "output/h1_c2a_sample_counts.csv")
+write_csv(c2a_sample_counts, "output/main_results/h1_wealth_measurement_sample_counts.csv")
 
 # Résumé compact : termes de traitement (effets) et benchmarks
 c2a_results |>
@@ -1190,7 +1190,7 @@ l'Affectation C4.
 #| label: fig-h2-2x2-did
 #| fig-cap: "2×2 DiD on the registered signed within-cluster wealth z-score (placebo and treatment periods). By construction the outcome has zero unweighted mean and unit variance within each reference cluster; the coefficients describe weighted relative position, not dispersion."
 # C15 — résultat H2 préenregistré : z-score intra-grappe SIGNÉ
-# (03-wealth-index-simplified.qmd, add_zscore_from_centile). Reporting
+# (04-wealth-indices.qmd, add_zscore_from_centile). Reporting
 # transparent uniquement ; ce n'est PAS une mesure de dispersion/inégalité.
 c3_env <- new.env(); c3_env$fits <- list(); c3_env$counts <- list()
 
@@ -1369,7 +1369,7 @@ h2_supp <- imap_dfr(disp_models, function(mod, outcome) {
                             "2008-2021 (effect)"))
 })
 
-write_csv(h2_supp, "output/did_2x2_h2_supplementary_dispersion.csv")
+write_csv(h2_supp, "output/main_results/h2_cluster_dispersion_2x2.csv")
 modelsummary::modelsummary(
   setNames(lapply(disp_models, `[[`, "main"), dispersion_outcomes),
   coef_map = c("treat_post" = "Treatment × post"),
@@ -1824,7 +1824,7 @@ c3_fs_support <- c3_dat2cl |>
   pivot_wider(names_from = DHSYEAR, values_from = n_untreated_clusters,
               values_fill = 0L)
 c3_fs_support
-write_csv(c3_fs_support, "output/h2_c3_first_stage_support.csv")
+write_csv(c3_fs_support, "output/diagnostics/h2_first_stage_support.csv")
 
 # Cohérence des effectifs de grappes avec les spécifications ménage C01-C03 :
 # les grappes d'estimation corrective = grappes appariées de dat/dat2
@@ -1858,15 +1858,15 @@ c3_results$adjust_family[c3_results$spec_id == "C15" &
                            c3_results$row_type == "effect" &
                            c3_results$term == "treat_post"] <-
   "registered_H2 (joint registered H2/H3 family deferred to C4)"
-write_csv(c3_results, "output/h2_c3_results.csv")
+write_csv(c3_results, "output/main_results/h2_inequality_estimates.csv")
 
 c3_sample_counts <- bind_rows(c3_env$counts) |>
   relocate(spec_id, analysis, DHSYEAR, GROUP)
-write_csv(c3_sample_counts, "output/h2_c3_sample_counts.csv")
+write_csv(c3_sample_counts, "output/main_results/h2_inequality_sample_counts.csv")
 
 c3_validation <- tibble(check = names(c3_checks),
                         value = unlist(c3_checks))
-write_csv(c3_validation, "output/h2_c3_validation.csv")
+write_csv(c3_validation, "output/diagnostics/h2_validation.csv")
 
 # Résumé compact : coefficients de traitement
 c3_results |>

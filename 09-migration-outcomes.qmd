@@ -293,8 +293,8 @@ h1_est  <- estimate_c5b2_h1_stayer_sensitivity(hh_stayer)
 mht_res <- compute_c5b2_mht(ind_est$results, hh_est$results, h1_est$results)
 
 # Verify exact alignment with exported C5b-2 tables when present
-if (file.exists("output/c5b_2_mht_families.csv")) {
-  ref_mht <- readr::read_csv("output/c5b_2_mht_families.csv", show_col_types = FALSE) |>
+if (file.exists("output/migration/mht_exploratory_families.csv")) {
+  ref_mht <- readr::read_csv("output/migration/mht_exploratory_families.csv", show_col_types = FALSE) |>
     arrange(mht_family, spec_id)
   cur_mht <- mht_res$families |> arrange(mht_family, spec_id)
   stopifnot(
@@ -304,8 +304,8 @@ if (file.exists("output/c5b_2_mht_families.csv")) {
     max(abs(ref_mht$p_adjusted - cur_mht$p_adjusted)) < 1e-12
   )
 }
-if (file.exists("output/c5b_2_h1_stayer_sensitivity.csv")) {
-  ref_h1 <- readr::read_csv("output/c5b_2_h1_stayer_sensitivity.csv", show_col_types = FALSE) |>
+if (file.exists("output/migration/h1_stayer_sensitivity_estimates.csv")) {
+  ref_h1 <- readr::read_csv("output/migration/h1_stayer_sensitivity_estimates.csv", show_col_types = FALSE) |>
     arrange(spec_id)
   cur_h1 <- h1_est$results |> arrange(spec_id)
   stopifnot(

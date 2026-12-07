@@ -3,13 +3,13 @@
 # permanents (scénario "permanent")
 #
 # Logique réutilisable partagée par le chapitre 09
-# (09-sensitivity-checks.qmd, section « Sensibilité à la datation du
+# (10-sensitivity-checks.qmd, section « Sensibilité à la datation du
 # traitement »). Elle reproduit verbatim la chaîne de production
-# 04-variable-consolidation.qmd (jointure build_year) ->
-# 05-matching.qmd (appariement génétique, utils/matching_genetic.R) ->
-# 07-estimation_staggered.qmd (préparation dat/dat2 et spécifications
+# 05-variable-consolidation.qmd (jointure build_year) ->
+# 06-matching.qmd (appariement génétique, utils/matching_genetic.R) ->
+# 08-main-estimations.qmd (préparation dat/dat2 et spécifications
 # did2s échelonnées), en l'appliquant à l'export de classification
-# « permanent » de 01-treatment-assignation.qmd.
+# « permanent » de 01-treatment-assignment.qmd.
 #
 # Garanties de conception :
 #  - le scénario permanent s'exécute en ISOLEMENT : aucun fichier de
@@ -30,7 +30,7 @@
 
 pa_perm_waves <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 
-# Dépendance : implémentation génétique v2 partagée avec 05-matching.qmd
+# Dépendance : implémentation génétique v2 partagée avec 06-matching.qmd
 if (!exists("run_matching_year_v2")) {
   source("utils/matching_genetic.R")
 }
@@ -63,7 +63,7 @@ pa_perm_cache_manifest <- function() {
   file.path(pa_perm_output_dir(), "cache_inputs.csv")
 }
 
-# Date de référence des vagues (même définition que 01-treatment-assignation :
+# Date de référence des vagues (même définition que 01-treatment-assignment :
 # 1er juin, un seul point de définition)
 pa_perm_survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
@@ -201,7 +201,7 @@ pa_perm_seed_cache <- function() {
 }
 
 # ------------------------------------------------- 04 : jointure ---------
-# Reproduit verbatim build_year() de 04-variable-consolidation.qmd
+# Reproduit verbatim build_year() de 05-variable-consolidation.qmd
 # (millésimes 2000 forcés pour les covariables statiques).
 pa_perm_build_year <- function(
   hr_object,
@@ -297,7 +297,7 @@ pa_perm_build_year <- function(
 }
 
 # ------------------------------------------------- 06 : appariement ------
-# Règle du 05-matching.qmd (production) : appariement génétique v2
+# Règle du 06-matching.qmd (production) : appariement génétique v2
 # (utils/matching_genetic.R) — optimisation genoud des poids sur la cible
 # préenregistrée max |SMD| <= 0.10, puis assignation gloutonne 1:1 sans
 # remise sous caliper de distance, élargi (remède PAP) si nécessaire.

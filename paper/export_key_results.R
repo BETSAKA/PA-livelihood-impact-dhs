@@ -1,20 +1,20 @@
 # Scripted export of the principal results for the supplementary material.
 # Replaces the former hand-maintained summary table.
 # Reads ONLY the validated C-phase exports in output/ (no re-estimation):
-#   output/h1_primary_results_C1.csv  (C01 endpoint 2x2, C03 staggered did2s)
-#   output/h2_c3_results.csv          (C15 registered signed-z, 2x2 + staggered)
+#   output/main_results/h1_wealth_primary_estimates.csv  (C01 endpoint 2x2, C03 staggered did2s)
+#   output/main_results/h2_inequality_estimates.csv          (C15 registered signed-z, 2x2 + staggered)
 # MDE at 80% power uses cluster-robust t quantiles with df = G - 1,
-# the same convention as the power chapter (10-puissance-test.qmd).
+# the same convention as the power chapter (11-power-analysis.qmd).
 
 suppressPackageStartupMessages(library(tidyverse))
 
 stopifnot(
-  file.exists("output/h1_primary_results_C1.csv"),
-  file.exists("output/h2_c3_results.csv")
+  file.exists("output/main_results/h1_wealth_primary_estimates.csv"),
+  file.exists("output/main_results/h2_inequality_estimates.csv")
 )
 
-h1 <- read_csv("output/h1_primary_results_C1.csv", show_col_types = FALSE)
-h2 <- read_csv("output/h2_c3_results.csv", show_col_types = FALSE)
+h1 <- read_csv("output/main_results/h1_wealth_primary_estimates.csv", show_col_types = FALSE)
+h2 <- read_csv("output/main_results/h2_inequality_estimates.csv", show_col_types = FALSE)
 
 mde_80 <- function(se, G) (qt(0.975, G - 1) + qt(0.80, G - 1)) * se
 

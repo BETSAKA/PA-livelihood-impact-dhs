@@ -482,9 +482,9 @@ estimate_c5b2_h1_stayer_sensitivity <- function(hh_stayer) {
 
   res <- bind_rows(out_rows)
 
-  # Strict reproduction guard against C01 (output/h1_primary_results_C1.csv)
-  if (file.exists("output/h1_primary_results_C1.csv")) {
-    c01_ref <- readr::read_csv("output/h1_primary_results_C1.csv", show_col_types = FALSE) |>
+  # Strict reproduction guard against C01 (output/main_results/h1_wealth_primary_estimates.csv)
+  if (file.exists("output/main_results/h1_wealth_primary_estimates.csv")) {
+    c01_ref <- readr::read_csv("output/main_results/h1_wealth_primary_estimates.csv", show_col_types = FALSE) |>
       filter(spec_id == "C01", term == "treat_post")
     c01_new <- res |> filter(spec_id == "C01_recheck")
     stopifnot(

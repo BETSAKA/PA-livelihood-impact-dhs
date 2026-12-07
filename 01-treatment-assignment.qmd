@@ -462,7 +462,7 @@ pa_layers <- function(year, fixed = FALSE,
 # la géométrie en vigueur au 1er juin de chaque année (y compris 1997,
 # qui reprend désormais son propre état et non plus celui de 2008).
 # Classification stricte (IUCN I-IV) vs multi-usage (IUCN V-VI) : définition
-# partagée avec 07-estimation_staggered.qmd (cf. utils/pa_iucn_categories.R)
+# partagée avec 08-main-estimations.qmd (cf. utils/pa_iucn_categories.R)
 source("utils/pa_iucn_categories.R")
 
 dynamic_wdpa_vect_yearly <- purrr::map(survey_years, function(y) {
@@ -695,7 +695,7 @@ map_nosivolo
 dir.create("output", showWarnings = FALSE)
 suppressMessages(tmap_save(
   tm       = map_nosivolo,
-  filename = "output/map_nosivolo_exposure_buffer.png",
+  filename = "output/descriptive/map_nosivolo_excluded_buffer.png",
   width    = 11,
   height   = 5.2,
   dpi      = 300
@@ -763,7 +763,7 @@ pa_legal_timeline <- pa_onset_dates |>
   ) |>
   arrange(`First nominative instrument`, `Protected area`)
 
-readr::write_csv(pa_legal_timeline, "output/pa_legal_timeline.csv")
+readr::write_csv(pa_legal_timeline, "output/descriptive/pa_legal_timeline.csv")
 pa_legal_timeline
 
 pa_legal_register |>
@@ -1811,7 +1811,7 @@ clusters_by_wave <- gps_all_class |>
     .groups = "drop"
   )
 
-write_csv(clusters_by_wave, "output/cluster_counts_by_wave.csv")
+write_csv(clusters_by_wave, "output/descriptive/cluster_counts_by_wave.csv")
 clusters_by_wave
 ```
 
@@ -2082,7 +2082,7 @@ map_ap <- tm_shape(contour_mada) +
 map_ap
 suppressMessages(tmap_save(
   tm       = map_ap,
-  filename = "output/map_all_groups.png",
+  filename = "output/descriptive/map_treatment_groups_10km.png",
   width    = 12,
   height   = 8,
   dpi      = 300
@@ -2333,7 +2333,7 @@ write_csv(all_class, "data/derived/cluster_treatment_classification_staggered.cs
 # même schéma, fichier distinct. Les dates de robustesse ne sont jamais
 # réinjectées dans les variables de traitement principales ; le passage à
 # cette variante en aval (04 -> 06 -> 07) consisterait à lire ce fichier à la
-# place du fichier principal dans 04-variable-consolidation.qmd — changement
+# place du fichier principal dans 05-variable-consolidation.qmd — changement
 # minimal à documenter séparément, non appliqué ici.
 all_class_blanket <- gps_all_class_blanket %>%
   st_drop_geometry() %>%
@@ -2348,7 +2348,7 @@ write_csv(all_class_blanket,
 # Variante de robustesse « création définitive uniquement » : même schéma,
 # fichier distinct. Les exports principal et blanket restent inchangés.
 # Substitution en aval (04 -> 06 -> 07) : lire ce fichier à la place du
-# fichier principal dans 04-variable-consolidation.qmd — changement minimal
+# fichier principal dans 05-variable-consolidation.qmd — changement minimal
 # à documenter séparément, non appliqué ici. NB : cette variante combine un
 # effet de calendrier (décrets permanents, majoritairement 2015-2018) et un
 # changement d'échantillon éligible (AP sans décret permanent vérifié :

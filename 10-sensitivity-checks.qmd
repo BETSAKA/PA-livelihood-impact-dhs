@@ -33,7 +33,7 @@ suppressPackageStartupMessages({
   library(glue)
 })
 
-# Date de référence des vagues (même définition que 01-treatment-assignation :
+# Date de référence des vagues (même définition que 01-treatment-assignment :
 # 1er juin, un seul point de définition)
 survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
@@ -273,7 +273,7 @@ tm_add_legend(type = "polygons", fill = c("blue", "darkgreen"), labels = c("Befo
 #| fig-cap: "Grappes d'enquêtes DHS par rapport aux aires protégées existantes"
 
 
-# Classification alignée sur 01-treatment-assignation (règles T1–T10 :
+# Classification alignée sur 01-treatment-assignment (règles T1–T10 :
 # datation par premier jalon juridique individuel — registre exporté par
 # 01 —, exclusion de la Rivière Nosivolo (G1) et des AP sans date
 # individuelle résolue, exposition pré-baseline et clusters urbains
@@ -337,7 +337,7 @@ map_ap_5km
 # Enregistrer la carte------------------------------ 
 suppressMessages(tmap_save(
   tm       = map_ap_5km,
-  filename = "output/map_all_groups_5km.png",
+  filename = "output/descriptive/map_treatment_groups_5km.png",
   width    = 12,       # largeur en pouces
   height   = 8,        # hauteur en pouces
   dpi      = 300       # résolution
@@ -1452,7 +1452,7 @@ Cette partie évalue dans quelle mesure les aires protégées influencent les co
 ```{r}
 #| label: pa-treatment-dates
 # Date exacte d'entrée en traitement de chaque AP — même recette que
-# 01-treatment-assignation (premier `valid_from` de la base dynamique,
+# 01-treatment-assignment (premier `valid_from` de la base dynamique,
 # correctif documenté du WDPAID 555697871, exclusion des AP "Proposed").
 # Le chapitre ne partage pas l'environnement de 01 : la recette est reproduite
 # ici de façon minimale et les assertions du design la vérifient.
@@ -1935,7 +1935,7 @@ tm_add_legend(
 #| fig-cap: "Grappes d'enquêtes DHS par rapport aux aires protégées existantes"
 
 
-# Classification alignée sur 01-treatment-assignation (règles T1–T10 :
+# Classification alignée sur 01-treatment-assignment (règles T1–T10 :
 # datation par premier jalon juridique individuel — registre exporté par
 # 01 —, exclusion de la Rivière Nosivolo (G1) et des AP sans date
 # individuelle résolue, exposition pré-baseline et clusters urbains
@@ -3284,25 +3284,25 @@ Les tests placebo (1997-2008) montre l'absence de d'effet avant la création des
 # =====================================================================
 # C2b — export des sensibilités de rayon (C11/C12) et tableau comparatif
 # consolidé 5/10/15 km. La référence 10 km est la sortie C1 du chapitre 07
-# (output/h1_primary_results_C1.csv), relue ici — aucune transcription
+# (output/main_results/h1_wealth_primary_estimates.csv), relue ici — aucune transcription
 # manuelle. Les limites d'équilibre (caliper élargi) sont relues depuis les
 # matching_result (diagnostics générés, jamais transcrits).
 # =====================================================================
 c2b_radius_results <- bind_rows(c2b_env$fits) |>
   filter(spec_id %in% c("C11", "C12")) |>
   relocate(spec_id, analysis, row_type, term)
-write_csv(c2b_radius_results, "output/h1_c2b_radius_results.csv")
+write_csv(c2b_radius_results, "output/sensitivity/buffer_radius_detailed_estimates.csv")
 
 c2b_radius_counts <- bind_rows(c2b_env$counts) |>
   filter(spec_id %in% c("C11", "C12")) |>
   relocate(spec_id, analysis, row_type, DHSYEAR, GROUP) |>
   mutate(n_excluded = n_households - n_complete_case)
-write_csv(c2b_radius_counts, "output/h1_c2b_radius_sample_counts.csv")
+write_csv(c2b_radius_counts, "output/sensitivity/buffer_radius_sample_counts.csv")
 
 # Tableau comparatif consolidé : coefficients de traitement (endpoint,
 # placebo, statique), binnes d'event-study et tests de pré-tendance, pour les
 # trois rayons (C01–C04 relus depuis la sortie C1 du chapitre 07).
-c2b_ref <- read_csv("output/h1_primary_results_C1.csv", show_col_types = FALSE)
+c2b_ref <- read_csv("output/main_results/h1_wealth_primary_estimates.csv", show_col_types = FALSE)
 c2b_radius_comparison <- bind_rows(
   c2b_ref |>
     filter(term %in% c("treat_post", "treat_on::1") |
@@ -3316,7 +3316,7 @@ c2b_radius_comparison <- bind_rows(
     mutate(radius = if_else(spec_id == "C11", "5 km", "15 km"))
 ) |>
   relocate(radius, spec_id, analysis, row_type, term)
-write_csv(c2b_radius_comparison, "output/h1_c2b_radius_comparison.csv")
+write_csv(c2b_radius_comparison, "output/sensitivity/buffer_radius_comparison_5_10_15km.csv")
 
 # Limites d'équilibre connues (criterion préenregistré max |SMD| <= 0.1,
 # poids de matching seuls, dénominateur production) — relues depuis les
@@ -3340,7 +3340,7 @@ c2b_balance_flags <- purrr::pmap_dfr(c2b_radius_cfgs, function(radius, cache_dir
   )
 }) |>
   mutate(exceeds_registered_threshold = max_abs_smd_matching > 0.1)
-write_csv(c2b_balance_flags, "output/h1_c2b_radius_balance_flags.csv")
+write_csv(c2b_balance_flags, "output/sensitivity/buffer_radius_balance_flags.csv")
 filter(c2b_balance_flags, exceeds_registered_threshold)
 ```
 
@@ -3528,7 +3528,7 @@ bal_cmp <- imap_dfr(res_gm, function(r, y) {
 })
 bal_cmp
 
-write_csv(bal_cmp, "output/balance_genmatch_default_vs_v2.csv")
+write_csv(bal_cmp, "output/sensitivity/genmatch_default_vs_optimized_balance.csv")
 ```
 
 Les réglages par défaut convergent très vite (0,6 à 14,5 minutes par vague ; l'algorithme s'arrête dès que la fonction objectif lexicographique cesse de s'améliorer), mais ils laissent un équilibre nettement moins bon que l'implémentation v2 : le max |SMD| après appariement s'échelonne de 0,04 à 0,35 selon la vague et dépasse le seuil préenregistré de 0,1 dans six vagues sur sept, contre une fourchette de 0,01 à 0,08 — toujours sous le seuil — pour l'implémentation principale. Ce constat confirme rétroactivement le choix de la fonction objectif opéré au chapitre 5 : la perte par défaut de `GenMatch()` (p-values des tests t et de Kolmogorov-Smirnov) ne cible pas directement le critère préenregistré, et l'appariement avec remise, sans caliper, réutilise un sous-ensemble restreint de contrôles (les lignes appariées incluent des doublons de contrôles).
@@ -3616,7 +3616,7 @@ m_es_v2 <- est_es_gm(dat_v2)
 # Comparabilité C2b : dat_v2 réestime la spécification C03 (chapitre 07) sur
 # les entrées 10 km de production (mêmes formules, poids, cohortes, binnes) ;
 # l'écart avec la référence C1 doit être numériquement nul.
-c2b_ref_csv <- "output/h1_primary_results_C1.csv"
+c2b_ref_csv <- "output/main_results/h1_wealth_primary_estimates.csv"
 if (file.exists(c2b_ref_csv)) {
   c03_ref <- read_csv(c2b_ref_csv, show_col_types = FALSE) |>
     filter(spec_id == "C03", term == "treat_on::1")
@@ -3637,7 +3637,7 @@ cmp_static <- bind_rows(
   dplyr::select(specification, estimate, std.error, p.value, conf.low, conf.high) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 cmp_static
-write_csv(cmp_static, "output/did_static_genmatch_default_vs_v2.csv")
+write_csv(cmp_static, "output/sensitivity/genmatch_default_vs_optimized_estimates.csv")
 
 # Comparaison de l'event study
 cmp_es <- bind_rows(
@@ -3784,13 +3784,13 @@ c2b_ebal_diag
 c2b_alt_results <- bind_rows(c2b_env$fits) |>
   filter(spec_id == "C13") |>
   relocate(spec_id, analysis, row_type, term)
-write_csv(c2b_alt_results, "output/h1_c2b_alt_counterfactuals.csv")
+write_csv(c2b_alt_results, "output/sensitivity/alternative_counterfactuals_estimates.csv")
 
 c2b_alt_counts <- bind_rows(c2b_env$counts) |>
   filter(spec_id == "C13") |>
   relocate(spec_id, analysis, row_type, DHSYEAR, GROUP) |>
   mutate(n_excluded = n_households - n_complete_case)
-write_csv(c2b_alt_counts, "output/h1_c2b_alt_sample_counts.csv")
+write_csv(c2b_alt_counts, "output/sensitivity/alternative_counterfactuals_sample_counts.csv")
 
 c2b_alt_results |>
   filter(row_type %in% c("effect", "benchmark"),
@@ -3808,13 +3808,13 @@ La convention BH de la révision distingue exactement deux familles de deux test
 
 Les placebos sont des diagnostics. Les effets propres à chaque catégorie H3 et les estimations échelonnées/dynamiques sont supplémentaires et ne font partie d'aucune de ces familles endpoint. Le PAP demande une correction des hypothèses secondaires mais ne définit pas de façon unique la famille exacte ; cette convention opérationnelle a été figée dans le protocole de révision, sans prétendre à un préenregistrement rétrospectif.
 
-Les tableaux ci-dessous lisent les exports issus des objets modèles des chapitres C3/C4. Aucun modèle H2 ou H3 n'est réestimé ici. Les p-values brutes et ajustées ainsi que la composition exacte sont exportées dans `output/secondary_endpoint_families_C4.csv` ; le registre des exclusions figure dans `output/secondary_test_membership_C4.csv`.
+Les tableaux ci-dessous lisent les exports issus des objets modèles des chapitres C3/C4. Aucun modèle H2 ou H3 n'est réestimé ici. Les p-values brutes et ajustées ainsi que la composition exacte sont exportées dans `output/main_results/mht_secondary_registered_families.csv` ; le registre des exclusions figure dans `output/main_results/mht_secondary_test_membership.csv`.
 
 ```{r}
 #| label: tbl-secondary-endpoint-bh
 #| tbl-cap: "Frozen endpoint families: raw and separately BH-adjusted p-values."
 #| error: false
-bh_c4 <- readr::read_csv("output/secondary_endpoint_families_C4.csv", show_col_types = FALSE)
+bh_c4 <- readr::read_csv("output/main_results/mht_secondary_registered_families.csv", show_col_types = FALSE)
 stopifnot(nrow(bh_c4) == 4L, all(table(bh_c4$family) == 2L))
 gt::gt(bh_c4 |> dplyr::select(family, spec_id, test, estimate, std.error,
   conf.low, conf.high, p.value, p_BH))
@@ -3829,7 +3829,7 @@ Le tableau exploratoire déjà présent (statique H2 signé et dix coefficients 
 ```{r}
 #| label: tbl-exploratory-h2-fdr
 #| tbl-cap: "Existing exploratory H2 static/dynamic family (11 tests); separate from both endpoint families."
-exploratory_h2 <- readr::read_csv("output/exploratory_h2_fdr_C4.csv", show_col_types = FALSE)
+exploratory_h2 <- readr::read_csv("output/main_results/mht_exploratory_h2_fdr.csv", show_col_types = FALSE)
 stopifnot(nrow(exploratory_h2) == 11L)
 gt::gt(exploratory_h2 |> dplyr::select(analysis, term, estimate, std.error,
   p.value, p_BH_exploratory))
@@ -4423,13 +4423,13 @@ Le résultat montre que les aires protégées n'ont pas d'impact significatif su
 
 ## Sensibilité à la datation du traitement : décrets de création permanents
 
-Cette section évalue la sensibilité des estimations échelonnées du chapitre 07 à la définition de la **date d'entrée en traitement**. Dans la spécification principale, le traitement d'une aire protégée date du **premier jalon individuel de protection ou de gestion vérifié** (registre de `01-treatment-assignation.qmd` : arrêté de mise en protection temporaire, contrat ou délégation de gestion, etc.). La variante testée ici remplace cette date par celle du **premier décret de création définitive (permanent) vérifié** (`date_permanent` du même registre : décret individuel, ou site nommé dans un décret collectif dont l'appariement est documenté `high`/`medium`). La protection temporaire et ses prorogations, la délégation de gestion, les actes blanket et les modifications ultérieures de limites ne qualifient pas ; lorsqu'aucun décret ne peut être attribué avec certitude (absence de décret vérifié, ou décret daté au-delà de la fenêtre d'observation), les catchments potentiels de l'AP sont classés `Excluded` et ne rejoignent jamais le pool de contrôle.
+Cette section évalue la sensibilité des estimations échelonnées du chapitre 07 à la définition de la **date d'entrée en traitement**. Dans la spécification principale, le traitement d'une aire protégée date du **premier jalon individuel de protection ou de gestion vérifié** (registre de `01-treatment-assignment.qmd` : arrêté de mise en protection temporaire, contrat ou délégation de gestion, etc.). La variante testée ici remplace cette date par celle du **premier décret de création définitive (permanent) vérifié** (`date_permanent` du même registre : décret individuel, ou site nommé dans un décret collectif dont l'appariement est documenté `high`/`medium`). La protection temporaire et ses prorogations, la délégation de gestion, les actes blanket et les modifications ultérieures de limites ne qualifient pas ; lorsqu'aucun décret ne peut être attribué avec certitude (absence de décret vérifié, ou décret daté au-delà de la fenêtre d'observation), les catchments potentiels de l'AP sont classés `Excluded` et ne rejoignent jamais le pool de contrôle.
 
 **Portée de l'exercice.** Il s'agit d'une analyse de sensibilité à la **datation** du traitement, et non d'une estimation de l'effet causal incrémental du statut permanent : les deux scénarios datent le même traitement de deux façons différentes, ils ne constituent pas deux designs causaux distincts. Les formules d'estimation, les covariables du PAP, les pondérations (enquête × appariement), le clustering (grappes d'enquête), les bornes temporelles et les binnes d'event-study sont strictement identiques au chapitre 07 ; seule la date d'entrée en traitement change, avec sa conséquence sur la construction des cohortes (`g_eff`) et de `treat_on`.
 
 ### Définition et échantillon
 
-L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_genetic.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_decree_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_decree_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
+L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignment.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_genetic.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_decree_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_decree_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
 
 L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est **indépendante de la datation** et s'applique à l'identique dans les deux scénarios ; elle se distingue du statut `Excluded` induit par l'absence de décret résolu (Tsinjoarivo Ambalaomby, Ivohiboro, Kinkony Lake). L'incertitude documentaire restante sur Ankafobe (décret 2021-919 vs texte « PROJET » 2026-1526 non adopté) n'a aucune conséquence ici : aucune grappe assignée, cohorte 2022 postérieure à la fenêtre d'observation.
 
@@ -4635,11 +4635,11 @@ c2b_perm_h1 <- est_all_sc |>
     n_obs = nobs,
     n_clusters
   )
-write_csv(c2b_perm_h1, "output/h1_c2b_permanent_decree_h1.csv")
+write_csv(c2b_perm_h1, "output/sensitivity/permanent_decree_timing_h1.csv")
 
 # Consolidation : ajout des lignes C14 à la table des contrefactuels
 # alternatifs écrite plus haut dans le chapitre (C13)
-c2b_alt_path <- "output/h1_c2b_alt_counterfactuals.csv"
+c2b_alt_path <- "output/sensitivity/alternative_counterfactuals_estimates.csv"
 c2b_alt_all <- if (file.exists(c2b_alt_path)) {
   bind_rows(read_csv(c2b_alt_path, show_col_types = FALSE), c2b_perm_h1)
 } else c2b_perm_h1

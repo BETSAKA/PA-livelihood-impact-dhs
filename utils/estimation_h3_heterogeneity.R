@@ -279,11 +279,11 @@ c4_endpoint <- function(dat2, controls) {
 }
 c4_write_endpoint <- function(x) {
   dir.create("output", showWarnings = FALSE)
-  write_csv(x$raw_counts, "output/h3_c4_category_counts.csv")
-  write_csv(x$category_codes, "output/h3_c4_category_membership.csv")
-  write_csv(x$endpoint_validation, "output/h3_c4_endpoint_validation.csv")
-  write_csv(x$checks, "output/h3_c4_validation.csv")
-  write_csv(x$results, "output/h3_c4_results.csv")
+  write_csv(x$raw_counts, "output/diagnostics/h3_category_counts.csv")
+  write_csv(x$category_codes, "output/diagnostics/h3_category_membership.csv")
+  write_csv(x$endpoint_validation, "output/diagnostics/h3_endpoint_validation.csv")
+  write_csv(x$checks, "output/diagnostics/h3_validation_summary.csv")
+  write_csv(x$results, "output/main_results/h3_pa_type_estimates.csv")
   tab <- x$results |>
     filter(effect != "Adjustment coefficient") |>
     select(
@@ -302,7 +302,7 @@ c4_write_endpoint <- function(x) {
   p <- build_h3_endpoint_plot(tab)
   saveRDS(p, "paper/figures/h3_2x2_plot.rds")
   ggsave(
-    "output/h3_c4_endpoint_placebo.png",
+    "output/main_results/h3_pa_type_2x2.png",
     p,
     width = 10,
     height = 5,
@@ -358,11 +358,11 @@ c4_staggered <- function(x) {
     setequal(d$DHSYEAR, d$DHSYEAR[u]),
     setequal(d$category, d$category[u]))
   fs_support <- c4_counts(d, c("category", "treatment_cohort", "DHSYEAR", "treat_on"))
-  write_csv(fs_support, "output/h3_c4_first_stage_support.csv")
+  write_csv(fs_support, "output/diagnostics/h3_first_stage_support.csv")
   rank_report <- data.frame(n_first_stage = sum(u), n_first_stage_eas = n_distinct(d$cluster_uid[u]),
     rank = rank, columns = ncol(X0), n_predictions = sum(is.finite(pred)),
     n_missing_predictions = sum(!is.finite(pred)), formula = paste(deparse(fs), collapse = " "))
-  write_csv(rank_report, "output/h3_c4_first_stage_rank.csv")
+  write_csv(rank_report, "output/diagnostics/h3_first_stage_rank.csv")
   m <- did2s(data = d, yname = "wealth_centile_rural_weighted",
     first_stage = fs, second_stage = ~ on_strict + on_multi,
     treatment = "treat_on", cluster_var = "cluster_uid", weights = "w_all")
@@ -432,18 +432,18 @@ c4_staggered <- function(x) {
   x$checks <- bind_rows(x$checks, c4_check(TRUE, "dynamic reference support in both categories"),
     c4_check(TRUE, "dynamic two-stage covariance independently reproduced"),
     c4_check(TRUE, "all reported contrasts use full covariance"))
-  write_csv(x$checks, "output/h3_c4_validation.csv")
-  write_csv(validation, "output/h3_c4_staggered_validation.csv")
-  write_csv(x$results, "output/h3_c4_results.csv")
-  write_csv(support, "output/h3_c4_dynamic_support.csv")
-  write_csv(dynamic, "output/h3_c4_dynamic_results.csv")
+  write_csv(x$checks, "output/diagnostics/h3_validation_summary.csv")
+  write_csv(validation, "output/diagnostics/h3_staggered_validation.csv")
+  write_csv(x$results, "output/main_results/h3_pa_type_estimates.csv")
+  write_csv(support, "output/diagnostics/h3_dynamic_support.csv")
+  write_csv(dynamic, "output/main_results/h3_pa_type_event_study.csv")
   saveRDS(gt::gt(r |> select(effect, estimate, std.error, conf.low, conf.high, p.value, n_obs, n_clusters)),
     "paper/tables/h3_staggered_static_tb.rds")
   saveRDS(gt::gt(dynamic |> select(category, rel_year_2yr, status, estimate, std.error, conf.low, conf.high, p.value)),
     "paper/tables/h3_event_study_table.rds")
   p <- build_h3_event_study_plot(filter(dynamic, is.finite(estimate)))
   saveRDS(p, "paper/figures/h3_event_study_plot.rds")
-  ggsave("output/h3_c4_event_study.png", p, width = 11, height = 6, dpi = 180)
+  ggsave("output/main_results/h3_pa_type_event_study.png", p, width = 11, height = 6, dpi = 180)
   x
 }
 

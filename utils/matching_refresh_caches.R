@@ -53,7 +53,7 @@ ARMS <- list(
     cache_dir = "data/derived",
     suffix = "_15km",
     load = function(yr) {
-      # verbatim recipe from the 09-sensitivity-checks.qmd 15 km chunk:
+      # verbatim recipe from the 10-sensitivity-checks.qmd 15 km chunk:
       # st_drop_geometry applied unconditionally (the 15 km hr files carry
       # a raw sfc geometry column in a non-sf tibble)
       sf::st_drop_geometry(readRDS(glue("data/derived/hr_{yr}_final_15km.rds")))
@@ -63,7 +63,7 @@ ARMS <- list(
     cache_dir = "data/derived_robustness",
     suffix = "_5km",
     load = function(yr) {
-      # verbatim recipe from 09-sensitivity-checks.qmd load_hr_5km():
+      # verbatim recipe from 10-sensitivity-checks.qmd load_hr_5km():
       # harmonize the _1999/_2000 datetime suffixes of the year-2000
       # indicators (values verified identical in the chapter)
       d <- readRDS(glue("data/derived/hr_{yr}_final_5km.rds"))

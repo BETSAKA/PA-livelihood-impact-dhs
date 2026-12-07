@@ -96,7 +96,7 @@ load_matched_spine_10km <- function(waves = MIGRATION_ALL_WAVES) {
       )
   })
 
-  # Staggered timing fields identical to 07-estimation_staggered.qmd
+  # Staggered timing fields identical to 08-main-estimations.qmd
   out <- out |>
     mutate(
       treat_on = as.integer(treat == 1L & survey_ref_date >= treatment_date),

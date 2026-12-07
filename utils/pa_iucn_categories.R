@@ -1,6 +1,6 @@
 # Classification des aires protégées strictes vs multi-usages
-# Source commune partagée par 01-treatment-assignation.qmd et
-# 07-estimation_staggered.qmd. Toute modification de la classification
+# Source commune partagée par 01-treatment-assignment.qmd et
+# 08-main-estimations.qmd. Toute modification de la classification
 # doit se faire ici uniquement.
 
 iucn_sets <- list(

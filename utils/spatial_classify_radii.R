@@ -2,7 +2,7 @@
 # treatment_classification_robustness.R — classification des grappes
 # DHS/MICS pour les variantes géographiques de robustesse (buffers
 # 5 km / 15 km du chapitre 09), strictement alignée sur la logique de
-# 01-treatment-assignation.qmd (spécification principale) :
+# 01-treatment-assignment.qmd (spécification principale) :
 #   - univers de traitement : AP terrestres hors "Proposed", STATUS_YR
 #     2008–dernière vague, hors lac Kinkony (décision d'équipe) ;
 #   - datation : premier jalon juridique individuel (date_main du
@@ -37,7 +37,7 @@ tc_prepare <- function(
   stopifnot(
     "dynamic_wdpa.gpkg introuvable" = file.exists(pa_gpkg),
     "metadata dynamic_wdpa introuvable" = file.exists(metadata_csv),
-    "registre de datation introuvable : exécuter d'abord 01-treatment-assignation.qmd" = file.exists(
+    "registre de datation introuvable : exécuter d'abord 01-treatment-assignment.qmd" = file.exists(
       provenance_csv
     )
   )

@@ -42,7 +42,7 @@ This distinction explains two analytical choices. First, treatment dates were re
 ```{r}
 #| label: tbl-pa-legal-timeline
 #| tbl-cap: "Legal chronology of protected areas in the analytical universe"
-timeline <- readr::read_csv("../output/pa_legal_timeline.csv", show_col_types = FALSE)
+timeline <- readr::read_csv("../output/descriptive/pa_legal_timeline.csv", show_col_types = FALSE)
 timeline |>
   knitr::kable()
 ```
@@ -129,7 +129,7 @@ $$Z_{ic}=\frac{W_{ic}-\bar W_c}{s_c}.$$
 Its unweighted cluster mean is zero and its cluster variance is one by construction. A DID in its mean therefore cannot estimate whether the wealth distribution became more dispersed. Survey and matching weights can move the weighted mean away from zero, but that estimand is a weighted relative position, not inequality. We retain the registered analysis and add cluster-level standard deviation, interquartile range, mean absolute deviation, p90-p10 gap, and finite-sample-corrected Gini outcomes.
 
 ```{r}
-disp <- read_csv("../output/did_2x2_h2_supplementary_dispersion.csv", show_col_types = FALSE)
+disp <- read_csv("../output/main_results/h2_cluster_dispersion_2x2.csv", show_col_types = FALSE)
 disp |>
   mutate(across(c(estimate, se), ~ round(.x, 3))) |>
   knitr::kable(caption = "Corrective tests using direct measures of within-cluster dispersion.")

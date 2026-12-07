@@ -5,7 +5,7 @@
 # Ce calcul (Hargreaves + SPEI mensuel, puis moyenne annuelle par
 # grappe) prend plusieurs heures sur l'ensemble des grappes. Il est
 # exécuté une fois pour toutes et NE doit PAS être relancé pendant un
-# rendu ordinaire du livre : 02bis-spei-calculation.qmd lit et valide
+# rendu ordinaire du livre : 03-climate-spei.qmd lit et valide
 # l'artefact existant.
 #
 # Régénération explicite (à lancer dans la console R, à la racine du
@@ -15,7 +15,7 @@
 # Garantie : le fichier de sortie est réécrit uniquement par cet
 # appel explicite ; le schéma produit (colonnes DHSYEAR, DHSCLUST,
 # spei_wc au format long {datetime, variable, unit, value}) est celui
-# consommé par 04-variable-consolidation.qmd.
+# consommé par 05-variable-consolidation.qmd.
 # =====================================================================
 
 library(SPEI) # Calcul de l'indice SPEI

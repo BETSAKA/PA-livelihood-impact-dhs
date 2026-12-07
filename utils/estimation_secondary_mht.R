@@ -1,6 +1,6 @@
 # Frozen C21 reporting families; C3 estimates read from its model-object export.
 c4_multiple_testing <- function(x) {
-  h2 <- readr::read_csv("output/h2_c3_results.csv", show_col_types = FALSE)
+  h2 <- readr::read_csv("output/main_results/h2_inequality_estimates.csv", show_col_types = FALSE)
   end <- h2 |>
     dplyr::filter(
       spec_id %in% c("C15", "C16", "C17"),
@@ -74,8 +74,8 @@ c4_multiple_testing <- function(x) {
   x$results$p_BH[j] <- fam$p_BH[fam$spec_id == "C18"]
   x$results$adjust_family[j] <- "registered_secondary_endpoint"
   x$families <- fam
-  readr::write_csv(fam, "output/secondary_endpoint_families_C4.csv")
-  readr::write_csv(x$results, "output/h3_c4_results.csv")
+  readr::write_csv(fam, "output/main_results/mht_secondary_registered_families.csv")
+  readr::write_csv(x$results, "output/main_results/h3_pa_type_estimates.csv")
   # Explicit inclusion/exclusion ledger: endpoint families do not cover placebos,
   # category-specific H3, or any staggered/dynamic estimate.
   ledger <- dplyr::bind_rows(
@@ -111,7 +111,7 @@ c4_multiple_testing <- function(x) {
       )
     )
   stopifnot(sum(ledger$in_endpoint_family) == 4)
-  readr::write_csv(ledger, "output/secondary_test_membership_C4.csv")
+  readr::write_csv(ledger, "output/main_results/mht_secondary_test_membership.csv")
   # Preserve only the already existing 11-test exploratory H2 family, separately.
   exploratory <- h2 |>
     dplyr::filter(
@@ -123,7 +123,7 @@ c4_multiple_testing <- function(x) {
       p_BH_exploratory = p.adjust(p.value, "BH")
     )
   stopifnot(nrow(exploratory) == 11)
-  readr::write_csv(exploratory, "output/exploratory_h2_fdr_C4.csv")
+  readr::write_csv(exploratory, "output/main_results/mht_exploratory_h2_fdr.csv")
   saveRDS(
     gt::gt(
       fam |>
@@ -150,6 +150,6 @@ c4_multiple_testing <- function(x) {
     c4_check(TRUE, "corrective endpoint family C16 C17 unchanged from C3"),
     c4_check(TRUE, "BH independently reproduced; excluded tests never mixed")
   )
-  readr::write_csv(x$checks, "output/h3_c4_validation.csv")
+  readr::write_csv(x$checks, "output/diagnostics/h3_validation_summary.csv")
   x
 }
