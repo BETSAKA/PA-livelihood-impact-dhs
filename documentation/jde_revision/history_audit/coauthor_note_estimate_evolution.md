@@ -1,76 +1,66 @@
-# Why Our Main Wealth Estimates Changed Between September and December 2026
+# Why Our Main Results Changed Between September and December 2026
 
-**Note to coauthors (draft for author review before distribution)**  
+**Plain-language note to coauthors (draft for review before sharing)**  
 **Project:** BETSAKA — Socioeconomic Impacts of Terrestrial Protected Areas in Madagascar  
-**Date:** 7 December 2026  
-**Technical backing:** `change_ledger.csv`, `historical_results.csv`, and `findings_history_01.md` (archived in the internal revision audit folder)
+**Date:** 7 December 2026
 
 ---
 
-## 1. The Shift in Plain Numbers
+## 1. The Bottom Line
 
-In **September 2026** (the BETSAKA conference slides and the September 12 manuscript draft), our headline finding was no detectable average wealth effect of protected areas (PAs) within 10 km, alongside an apparent negative effect at horizons beyond 10 years:
+In **September 2026** (our BETSAKA conference presentation and manuscript draft), we reported **no detectable average wealth effect** of protected areas (PAs) within 10 km, combined with an apparent sharp drop in wealth more than ten years after creation.
 
-- **Primary 2×2 DID (2008–2021, 10 km):** **+1.74 rural wealth centiles** (SE 5.72, n = 6,960; reported as +1.7; 95% CI spanning zero); 1997–2008 placebo **+3.30** (SE 8.78, n = 3,672).
-- **Staggered static `did2s`:** **+4.52 centiles** (SE 4.23, n = 4,246), with a dynamic bin beyond 10 years of **−50.21** (SE 18.00, p < 0.01).
+In our **final December 2026 results**, both main models point to a **positive shift in relative rural wealth rank** near new protected areas — with wide uncertainty and no long-term decline:
 
-In our **final December 2026 production results** (same 0–100 rural wealth centile outcome, 10 km exposure domain, EA × survey-wave clustering), both headline estimators are positive and their 95% confidence intervals exclude zero, though uncertainty remains wide:
+| Headline analysis (10 km, rural wealth centiles 0–100) | September 2026 version | December 2026 final version |
+|---|---|---|
+| **Main 2008–2021 comparison (2×2 DID)** | **+1.7 centiles** (SE 5.7, n = 6,960; CI spans zero) | **+13.1 centiles** (SE 6.2, 95% CI [0.9, 25.2], p = 0.036, n = 5,130) |
+| **Pre-treatment placebo (1997–2008)** | +3.3 centiles (SE 8.8, n = 3,672) | −3.4 centiles (SE 9.8, p = 0.728, n = 2,742) |
+| **Multi-year staggered model (7 waves)** | **+4.5 centiles** (SE 4.2, n = 4,246*) | **+9.0 centiles** (SE 4.2, 95% CI [0.7, 17.3], p = 0.033, n = 11,214) |
+| **Long-term dynamic estimate (≥10 years)** | **−50.2 centiles** (SE 18.0, p < 0.01) | **+17.4 centiles** (SE 9.6, p = 0.069) |
 
-- **Primary 2×2 DID (2008–2021, 10 km):** **+13.05 centiles** (SE 6.17, 95% CI [0.89, 25.22], p = 0.036, n = 5,130 across 187 clusters); 1997–2008 placebo **−3.41** (SE 9.78, 95% CI [−22.80, 15.98], p = 0.728, n = 2,742).
-- **Staggered static `did2s` (7 waves):** **+9.00 centiles** (SE 4.23, 95% CI [0.72, 17.29], p = 0.033, n = 11,214 across 437 clusters); no negative long-horizon collapse (bin +5 is +17.40, SE 9.56).
+*\*In September, a coding bug silently excluded all control households from the static multi-year model.*
 
-These numbers measure **relative rank in Madagascar's rural wealth distribution**, not household income, consumption, or absolute poverty reduction. The change was not produced by selecting specifications after inspecting results, nor by the December audit's robustness checks. It resulted from three chronological stages of bug fixes, data updates, and design realignments between October and early December.
-
----
-
-## 2. Chronological Summary of What Changed
-
-| Stage (Date) | 2×2 Endpoint (2008–2021) | 2×2 Placebo (1997–2008) | Staggered Static (`did2s`) | Main change introduced |
-|---|---:|---:|---:|---|
-| **Sept 2026 baseline** | +1.74 (5.72), n = 6,960 | +3.30 (8.78) | +4.52 (4.23), n = 4,246* | Old WDPA snapshot; broken matching; 3 SPEI & no static controls; *controls dropped in static `did2s`* |
-| **Early Oct 2026** (Oct 3–5) | +7.85 (5.65), n = 5,512 | −3.93 (9.35) | +1.84 (2.24), n = 11,919 | **Coding/data fixes + PAP controls + curated WDPA update** (removed 15 old parks from Treatment; fixed `did2s` NA bug & MICS join) |
-| **Mid-Oct – Nov 2026** (Oct 8 – Nov 19) | +4.40 (4.87), n = 15,001 | −4.50 (7.32) | +0.31 (3.88), n = 36,519 | **Empirical strategy detour:** ATT cardinality matching (large control pool) + canonical Gardner cohort+year FE |
-| **Nov 25–27** (audit under cardinality) | +6.10 (5.11), n = 15,652 | −4.70 (7.79) | +5.45 (3.63), n = 38,348 | **PA legal-date audit** (individual legal acts vs. blanket 2008 proxy) + Nosivolo corridor exclusion (held under cardinality) |
-| **Dec 1–2 AM** (genetic v2, old dates) | +9.56 (5.87), n = 5,512 | −0.48 (8.99) | +3.67 (4.59), n = 11,890 | **Empirical strategy realignment:** return to PAP 1:1 genetic matching v2 (isolated from legal dates) |
-| **Dec 2 PM – Dec 3** (combined) | **+13.05 (6.17)**, n = 5,130 | −3.41 (9.78) | **+10.31 (4.23)**, n = 11,177 | **Ported PA legal-date audit + Nosivolo exclusion onto genetic matching v2** (first crossing of 5% threshold) |
-| **Dec 4–6 Final** (post-MICS fix) | **+13.05 (6.17)**, n = 5,130 | −3.41 (9.78) | **+9.00 (4.23)**, n = 11,214 | **Data correction:** removed 1,532 non-interviewed MICS 2018 records & cleanly rematched 2018 (staggered only: −1.31) |
-
-*Detailed commit hashes, formulas, and diagnostics are archived in `change_ledger.csv` and `historical_results.csv`.*
-
-### What demonstrably explains the shift — and what remains bundled
-
-1. **Early-October coding and data corrections (`+1.74 → +7.85` on 2×2; `−50.21` long-run artifact eliminated — bundled attribution):**
-   - *Coding corrections:* In September, static `did2s` silently dropped **all control households** (`n = 4,246` vs. `8,493` in the event study) because `STATUS_YR` was `NA` for controls, turning the treatment indicator `NA`. In addition, the event study clustered on cluster ID alone (pooling across waves), chapter 04 accidentally joined MICS 2018 to the 2021 wealth file, and `MatchIt` silently discarded `GenMatch` weights. Fixing these bugs restored controls (`n = 11,919`) and eliminated the spurious `−50.21` tail.
-   - *Control harmonization to the pre-analysis plan (PAP):* September regressions controlled for three annual drought terms (`t−2, t−1, t`) and omitted the five static 2000 matching covariates. On October 4, controls were aligned with the PAP (**prior-year SPEI `t−1` only plus the five static matching covariates**).
-   - *PA data correction:* Replacing the partial September WDPA snapshot with the curated dynamic PA database removed **15 spurious sites** from the treatment universe — notably real pre-2008 parks misdated as 2011–2017 creations (Bemaraha, Zahamena, Manongarivo, Analamerana, Andohahela, Ankarana, Marotandrano, plus superseded polygons) — reducing the 2008–2021 matched sample from 6,960 to 5,512.
-   - *Honest limit on attribution:* These early-October fixes landed together, so we do not claim a clean single-factor decomposition of the `+6.11`-centile 2×2 jump. However, an accidental one-day error in December (temporarily re-adding SPEI `t−2` and `t` on the finalized sample) lowered the 2×2 estimate by `−8.38` centiles (`+13.05 → +4.68`) while barely moving staggered `did2s` (`+9.00 → +8.72`). This indicates that aligning SPEI controls to the PAP is a highly plausible major contributor inside the October bundle, alongside removing misclassified pre-2008 parks.
-
-2. **Matching design: cardinality detour vs. PAP 1:1 genetic matching (`+5.16` to `+6.95` on 2×2; `+3.37` to `+4.86` on staggered — directly isolated):**
-   - In October, we temporarily replaced broken legacy genetic matching with **ATT cardinality profile matching**, which kept a much larger control pool (`n = 15,001` in 2×2; `36,519` across 7 waves) and shrank estimates to `+4.40` (2×2) and `+0.31` (staggered).
-   - On December 1–2, we returned to the PAP's **1:1 genetic matching** design via a custom two-step implementation (`matching_v2.R`, fixing `MatchIt`'s weight-discard bug and retaining 100% of treated households). Holding October PA dates and controls completely fixed, switching from cardinality to 1:1 genetic matching raised the 2×2 estimate by **+5.16 centiles** (`+4.40 → +9.56`, still crossing zero) and staggered static by **+3.37** (`+0.31 → +3.67`, still null). Under the later legal-date audit, the same matching switch shifted estimates by **+6.95** (2×2) and **+4.86** (staggered).
-
-3. **PA legal-date audit and Rivière Nosivolo exclusion (`+1.70` to `+3.49` on 2×2; `+5.14` to `+6.64` on staggered — directly isolated):**
-   - The updated October dynamic WDPA assigned 26 new-generation PAs to the blanket temporary-protection order `18633/2008` (17 Oct 2008). A November legal/archival review found that this order's annexes are map-only and do not allow verifiable site-by-site attribution (and corrected CNLEGIS metadata errors on several decrees). We therefore adopted each PA's **first individually attributable legal act** (nominative temporary order, management delegation, or permanent decree), shifting most treated sites from cohort 2009 (`35 → 5` PAs) to cohort 2015 (`4 → 31` PAs), while keeping the blanket chronology as a documented historical reference and permanent decrees as an institutional sensitivity.
-   - We also excluded the linear river corridor **Rivière Nosivolo** (average width ~140 m, incompatible with a 10 km area buffer), which had single-handedly created a 1-cluster, 32-household pre-trend spike (`+23.58` / `+29.33`) in event-time bin `−4/−3`. A dedicated counterfactual confirmed that excluding Nosivolo itself changed headline estimates by only ~0.3–0.4 centiles; **the legal-date re-timing of blanket-2008 PAs drove almost all of the `+5.14` to `+6.64` staggered increase**, while Nosivolo removal removed the single-cluster pre-trend artifact.
-   - Crucially, **neither returning to 1:1 genetic matching alone (`+9.56` / `+3.67`) nor the legal-date audit alone under cardinality matching (`+6.10` / `+5.45`) crossed the 5% threshold**; only their combination on December 2 produced `+13.05` (2×2) and `+10.31` (staggered).
+This shift did **not** come from searching for favorable specifications. It happened because a full audit uncovered **five substantive problems in the September version** — involving which parks were counted as "new," how creation dates were assigned, how matched control households were built, how the regressions and 2018 survey were coded, and how secondary outcomes were constructed.
 
 ---
 
-## 3. What the December Revision Added — and What Remains Uncertain
+## 2. What Was Wrong in the September Version
 
-The final December audit (cleaning MICS 2018 and adding robustness suites) **did not generate the positive wealth finding**:
-- **MICS 2018 completion fix:** Removing 1,532 non-interviewed listed rural households (`HH46 != 1`, zero weights) and cleanly rematching 2018 left the 2008–2021 endpoint **completely unchanged** (`+13.05`, since MICS is not in the 2×2) and **slightly lowered** the staggered estimate from `+10.31` to **`+9.00`** (SE 4.23).
-- **Stability across measurement, weighting, and controls:** Alternative rural-specific centiles (`+11.83` / `+8.43`), fractional cluster weights (`+12.59` / `+8.80`), approximate post-match calibration (`+13.31` / `+9.34`), and dropping all regression covariates (`+12.19` / `+8.88`) all remain close to the main estimates.
-- **Genuine uncertainties we must report transparently:**
-  - *Fixed-scale assets vs. relative ranks:* Pooled asset scores on a fixed scale are positive but imprecise — Index A (34 items, 7 waves): `+0.22` SD (SE 0.15, p = 0.155) endpoint / `+0.14` SD (SE 0.10) staggered; Index B (72 items, 6 waves): `+0.16` SD (SE 0.16) / `+0.12` SD (SE 0.11).
-  - *Sensitivity to exposure radius and counterfactual:* Estimates vary meaningfully across radii — **5 km** gives `+1.38` (SE 8.12) endpoint and **−4.20** (SE 5.93) staggered; **15 km** gives `+7.60` (SE 5.01) endpoint and `+6.10` (SE 3.34) staggered — and are smaller/imprecise under unmatched adjustment (`+9.28`, SE 5.36), entropy balancing without matching (`+9.47`, SE 4.93), default `GenMatch` (`+5.80`, SE 4.35), and permanent-decree dating (`+7.83`, SE 4.21).
-  - *Identification caveats:* Wide confidence intervals, low placebo power (SE 9.78), nominal 2008 baseline timing (276 matched households interviewed shortly after Dec 2008 orders), EA-level clustering (broader spatial dependence deferred), and legal onset not equating to observed operational management.
+### 1. Longstanding pre-2008 parks were mistakenly treated as "new" protected areas
+The September analysis relied on an incomplete protected-area file that misdated **15 sites**, including major longstanding parks created well before 2008 (such as Bemaraha, Zahamena, Manongarivo, Analamerana, Andohahela, Ankarana, and Marotandrano), plus superseded polygons. Counting households living near decades-old parks as "newly protected after 2008" diluted the treatment group and blurred the before-and-after comparison. Moving to the curated dynamic protected-area database removed those misclassified parks (reducing the 2008–2021 matched sample from 6,960 to 5,512 households).
+
+### 2. Protected-area creation dates were inconsistent — and one river corridor distorted the timeline
+In September, creation dates came from inconsistent database entries. An intermediate October update temporarily assigned 26 new-generation parks to a single blanket temporary-protection order from October 2008, but our archival legal review showed that this order's annexes contain only rough maps and cannot reliably identify individual parks (and also uncovered metadata errors on several official decrees). We therefore standardized the primary rule to each park's **first individually verifiable legal act** (nominative temporary order, management delegation, or permanent decree), shifting most new parks from an assumed 2009 onset to their verified 2015 decrees while retaining permanent-decree-only dating as a sensitivity check.
+
+We also excluded **Rivière Nosivolo** — a narrow river corridor averaging ~140 meters wide for which a 10 km land buffer makes no geographic sense. That single site had produced an extreme pre-treatment anomaly from one village cluster (32 households). Excluding it barely moved average estimates (~0.3–0.4 centiles), whereas fixing the legal creation dates substantially lifted the multi-year estimate.
+
+### 3. The matching procedure was silently failing to apply its own weights
+Our pre-analysis plan (PAP) specifies 1:1 genetic matching to make treated and control households comparable on forest cover, slope, elevation, population density, and travel time. During the audit, we discovered that the standard R matching wrapper had been **silently discarding the optimized genetic weights** when forming pairs, undermining covariate balance. After briefly testing an alternative broad-pool matching design in October (which yielded smaller, insignificant estimates of +4.4 in 2×2 and +0.3 in staggered models), we built a clean, transparent implementation of the PAP's 1:1 genetic matching that actually applies the optimized weights and retains every eligible treated household.
+
+### 4. Coding bugs broke the multi-year model, mis-aligned controls, and left un-interviewed records in 2018
+Four concrete implementation errors distorted the September estimates:
+- **Controls silently dropped from the multi-year model:** Because control households had no park creation year (`NA`), the treatment variable evaluated to `NA` instead of `0`, silently removing **every control household** from the static multi-year regression (`n = 4,246` instead of `~11,200`) and helping produce the spurious `−50.2` long-term tail. Standard errors in the event study were also clustered across survey waves rather than within wave-specific villages.
+- **Regression controls deviated from the PAP:** September models included three overlapping annual drought indicators (including contemporaneous weather) and omitted the five baseline geographic covariates. Aligning the regressions with the PAP (prior-year drought only plus the five baseline geographic controls) removes contemporaneous-weather distortion. *(When the three-drought specification was briefly reintroduced by mistake during our December checks, the 2×2 estimate dropped from +13.1 to +4.7, showing how sensitive the 2-wave comparison is to extra drought controls.)*
+- **Broken 2018 MICS survey integration:** In September, the 2018 MICS survey was mistakenly linked to the 2021 wealth file. Once fixed, a second audit found **1,532 un-interviewed listed households** (zero survey weights, placeholder scores) still inside the 2018 file. Removing them and cleanly rematching 2018 had **zero effect** on the 2008–2021 endpoint (+13.1 unchanged) and **slightly reduced** the multi-year estimate from +10.3 to **+9.0**.
+
+### 5. Secondary analyses had structural design flaws
+- **Local inequality (H2):** The pre-registered outcome (a household's standardized wealth deviation from its village average) has a mechanical mean of zero and variance of one in every village, so it cannot measure local inequality. Adding proper village-level wealth dispersion measures shows no convincing evidence of rising inequality (centile SD: −2.1, SE 1.6; fixed-scale asset SD: −0.02, SE 0.09), though wide intervals do not rule out distributional effects or elite capture.
+- **Strict vs. multiple-use parks (H3):** Earlier subgroup regressions used inappropriate comparison pools. Re-estimating both park types together against common never-treated controls shows an imprecise difference (+10.2 centiles, SE 14.1, p = 0.47), only four strict parks in the entire sample (one in the placebo), and a strong adverse pre-treatment placebo for strict parks (−20.2, p = 0.007). **H3 is therefore inconclusive.**
+- **Child health (withdrawn):** The exploratory child-health chapter was withdrawn **before running any new models** due to scope, survey comparability, subsampling, and identification limitations — not because of statistical results.
 
 ---
 
-## 4. Consequential Updates to Secondary Analyses
+## 3. Honest Assessment: What Is Solid and What Remains Uncertain
 
-- **H2 (Local dispersion, not elite capture):** The preregistered signed within-cluster z-score (`+0.034`, SE 0.017, BH p = 0.098) has mechanical zero mean and unit SD within clusters and **cannot measure inequality**. Corrective full-cluster SD models (187 / 437 EA-wave clusters) are imprecise and statistically indistinguishable from zero (rural centile SD: `−2.12`, SE 1.63, BH p = 0.385 endpoint; `−1.88`, SE 1.11 staggered; Index A SD: `−0.024`, SE 0.092 endpoint). This neither demonstrates rising inequality nor rules out elite capture.
-- **H3 (Strict vs. multiple-use PAs):** Re-estimated in a single pooled model against common controls. The strict-minus-multiple-use contrast is imprecise (`+10.19`, SE 14.10, p = 0.471 endpoint; `+7.23`, SE 9.78 staggered). Only four strict PAs exist in the analytical sample (one in the placebo), and the strict-PA placebo is strongly negative (`−20.22`, SE 7.33, p = 0.007; contrast `−18.49`, p = 0.049). H3 is therefore **inconclusive** and cannot support causal governance claims.
-- **Migration and household composition (exploratory):** Across seven newly added outcomes (recent in-migration, urban-origin in-migration, children living elsewhere, household size, adults 15–49, male share, temporary absence), **none is statistically significant** (all MHT-adjusted p-values large). Restricting the 2×2 wealth endpoint to households with complete female residence histories (`+12.80`, SE 6.54, n = 3,857) or no recorded post-2008 arrivals (`+12.91`, SE 6.56, n = 3,316) yields nearly identical point estimates. This weakens the hypothesis that recorded recent in-migration drives the wealth shift, though repeated cross-sections still cannot observe whole-household out-migration or departed households' baseline wealth.
-- **Child health (withdrawn):** The exploratory child-health chapter was **withdrawn before running any new models** due to scope, cross-survey measurement comparability, subsampling, and identification limitations — not because of statistical significance.
+**Transparency on how the shift adds up:** No single fix accounts for the entire move from +1.7 to +13.1. The early-October bug fixes, removal of old parks, and PAP control alignment arrived together (moving the 2×2 estimate from +1.7 to +7.9), so we cannot claim an exact single-factor split for that first step. Between October and December, however, we can cleanly separate the two main design choices: **neither** returning to 1:1 genetic matching alone (+9.6 in 2×2; +3.7 staggered) **nor** updating legal creation dates alone under broad-pool matching (+6.1 in 2×2; +5.5 staggered) crossed conventional 5% significance. Only combining both produced the +13.1 / +9.0 results.
+
+**What strengthens credibility — and where we must remain cautious:**
+- **Stable across measurement, weighting, and adjustment checks:** Reconstructed rural-specific wealth centiles (+11.8 / +8.4), fractional cluster weights (+12.6 / +8.8), post-match balance calibration (+13.3 / +9.3), and dropping all regression covariates (+12.2 / +8.9) all remain close to the main estimates.
+- **New migration checks (exploratory):** Across seven newly constructed migration and household-composition outcomes, none shows a detectable effect, and restricting the 2008–2021 wealth model to households with no recorded post-2008 female arrivals yields nearly the same estimate (+12.9, SE 6.6). This weakens the hypothesis that recent in-migration drives the gain, though repeated cross-sections cannot observe whole households that moved away.
+- **Important limits on what we can claim:**
+  1. Our main outcome measures **relative rank** in the rural wealth distribution, not income or absolute poverty. Fixed-scale pooled asset indices are positive (+0.22 SD and +0.16 SD in 2×2) but statistically imprecise.
+  2. Estimates are sensitive to the **distance buffer and counterfactual**: at 5 km, estimates are small or negative (+1.4 in 2×2; −4.2 staggered); at 15 km, they are smaller (+7.6 in 2×2; +6.1 staggered); unmatched (+9.3), entropy-balanced (+9.5), default `GenMatch` (+5.8 staggered), and permanent-decree (+7.8 staggered) variants are smaller and less precise.
+  3. Confidence intervals remain wide, placebo precision is limited, and legal protection dates do not directly measure on-the-ground park enforcement or management.
+
+*Full technical audit trail (commit-by-commit change ledger, intermediate model tables, and exact verification scripts) is archived internally alongside this note.*
