@@ -28,9 +28,10 @@
 ## Unresolved items & next author decisions
 
 1. Confirm that the September 2026 BETSAKA conference / `abe65f8` manuscript state (`+1.74` 2×2, `+4.52` static `did2s`, `−50.21**` bin `+5`) is the exact September benchmark communicated to coauthors.
-2. Indicate whether any targeted search in `documentation/jde_revision/discussion_archive/` is still needed (not accessed in E2a due to Turn 1 directory-listing denial).
-3. Choose next step:
-   - **Recommended:** Skip E2b reruns and proceed to **E2c** (draft the 1–2 page plain-language coauthor note) or **E1a** (repository simplification inventory/proposal).
+2. **Verified archive coverage (`discussion_archive/`):** Both files in `documentation/jde_revision/discussion_archive/` (`WU2-1_conversation_compact_handoff.md` and `handoff_protection_temporaire_madagascar_2026-11-27.md`) plus `documentation/event_time_count_diagnostic/diagnostic_summary.md` were read in full and incorporated (including the 15 misclassified old-park PAs removed in Oct 2026 and the Corson/Gardner/Blanc-Pamard legal-traceability rationale).
+3. **Author naming policy recorded (2026-12-07):** `"jde"` / `"JDE"` is an internal branch/working flag only and must not appear in any public filename or public content (to be removed/renamed across `paper/`, `utils/`, `output/`, and book/manuscript prose during E1 and E4–E6).
+4. Choose next step:
+   - **Recommended:** Skip E2b reruns and proceed to **E2c** (draft the 1–2 page plain-language coauthor note) or **E1a** (repository simplification inventory/proposal, including the `"jde"` filename/content scrub).
    - **Optional:** Authorize a bounded read-only **E2b** scratch script (~1–2 min, zero rematching) if you want to separately isolate the `3-SPEI` vs `PAP controls` contribution inside the Sept 12 → Oct 5 bundle (`+1.74 → +7.85`).
 
 **Stop checkpoint reached.** Neither E2b nor E2c nor E1a is authorized by this handover.
