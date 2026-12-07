@@ -8,7 +8,7 @@ library(dplyr)
 library(tidyr)
 library(ggplot2)
 
-source("utils/iucn_sets.R")
+source("utils/pa_iucn_categories.R")
 
 # ---------------------------------------------------------------- import WDPA
 wdpa <- wdpar::wdpa_read(

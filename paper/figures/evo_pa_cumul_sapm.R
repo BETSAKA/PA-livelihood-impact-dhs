@@ -9,13 +9,13 @@ library(dplyr)
 library(tidyr)
 library(ggplot2)
 
-source("utils/iucn_sets.R")
+source("utils/pa_iucn_categories.R")
 
 # ------------------------------------------------------------------ import SAPM
 sapm <- readRDS("data/PA_creation/sapm_2017.rds")
 
 # NB : la base SAPM note "I" la catégorie que le WDPA décline en "Ia"/"Ib"
-# (iucn_sets.R est calé sur la nomenclature WDPA) => on ajoute "I".
+# (pa_iucn_categories.R est calé sur la nomenclature WDPA) => on ajoute "I".
 strict_sapm <- c(iucn_sets$strict, "I")
 
 sapm <- sapm |>

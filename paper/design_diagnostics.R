@@ -1,4 +1,4 @@
-# Diagnostics and alternative estimators for the JDE manuscript.
+# Diagnostics and alternative estimators for the manuscript.
 # This script uses archived derived data; it does not rerun geospatial work or matching.
 
 suppressPackageStartupMessages({
@@ -37,7 +37,7 @@ retention <- map_dfr(yrs, function(y) {
     control_clusters = n_distinct(dm$hv001[dm$GROUP == "Control"])
   )
 })
-write_csv(retention, "paper/tables/jde_matching_retention.csv")
+write_csv(retention, "paper/tables/matching_retention.csv")
 
 # Assemble matched and eligible data with common variables.
 add_spei <- function(d, y) {
@@ -105,8 +105,9 @@ robustness <- imap_dfr(models, function(m, specification) {
               conf_low = conf.low, conf_high = conf.high,
               n = nobs(m))
 })
-write_csv(robustness, "paper/tables/jde_design_robustness.csv")
-saveRDS(models, "paper/tables/jde_design_models.rds")
+write_csv(robustness, "paper/tables/design_robustness.csv")
+# Raw fixest model objects are intentionally NOT serialized to paper/tables/
+# because fixest vcov/formula environments retain household-level data frames.
 
 # Overlap in estimated treatment propensity, shown by wave before matching.
 overlap <- eligible |> group_by(DHSYEAR) |> group_modify(function(d, key) {
@@ -125,8 +126,8 @@ p_overlap <- ggplot(overlap, aes(propensity, colour = GROUP, fill = GROUP)) +
        title = "Observed common support before matching") +
   theme_minimal(base_size = 11) +
   theme(legend.position = "top", panel.grid.minor = element_blank())
-ggsave("paper/figures/jde_overlap.png", p_overlap,
+ggsave("paper/figures/propensity_overlap.png", p_overlap,
        width = 10, height = 6, dpi = 300, bg = "white")
-saveRDS(p_overlap, "paper/figures/jde_overlap.rds")
+# ggplot object intentionally NOT saved as RDS because @data holds household records.
 
-message("Wrote JDE diagnostics: retention, design robustness, and overlap plot.")
+message("Wrote design diagnostics: retention, design robustness, and overlap plot.")

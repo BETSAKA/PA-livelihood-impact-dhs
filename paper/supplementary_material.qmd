@@ -53,7 +53,7 @@ The table distinguishes three dates. Temporary protection records a site-specifi
 
 ```{r}
 library(tidyverse)
-retention <- read_csv("tables/jde_matching_retention.csv", show_col_types = FALSE)
+retention <- read_csv("tables/matching_retention.csv", show_col_types = FALSE)
 
 retention |>
   transmute(
@@ -78,20 +78,20 @@ retention |>
 
 ![Covariate balance before and after genetic matching.](figures/matching_love_plot.png){width=95%}
 
-![Propensity-score overlap before matching. Scores are predicted from the five registered 2000 covariates: forest cover, slope, elevation, population density and travel time to the nearest city.](figures/jde_overlap.png){width=95%}
+![Propensity-score overlap before matching. Scores are predicted from the five registered 2000 covariates: forest cover, slope, elevation, population density and travel time to the nearest city.](figures/propensity_overlap.png){width=95%}
 
 Matching retains all treated observations in the current files and reduces every reported absolute standardized mean difference below 0.1. The very large raw imbalances in some waves make the matched estimand explicitly a common-support estimand; they also motivate the alternative weighting and support analyses below.
 
 # Primary estimates and design sensitivity
 
 ```{r}
-read_csv("tables/jde_key_results.csv", show_col_types = FALSE) |>
+read_csv("tables/key_results.csv", show_col_types = FALSE) |>
   mutate(across(where(is.numeric), ~ round(.x, 3))) |>
   knitr::kable(caption = "Current headline estimates and specification-conditional 80-percent MDEs.")
 ```
 
 ```{r}
-read_csv("tables/jde_design_robustness.csv", show_col_types = FALSE) |>
+read_csv("tables/design_robustness.csv", show_col_types = FALSE) |>
   mutate(across(where(is.numeric), ~ round(.x, 3))) |>
   knitr::kable(caption = "Sensitivity to weighting, support, and inference choices.")
 ```

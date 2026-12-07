@@ -1,5 +1,5 @@
-# Scripted export of the principal results for the JDE supplement.
-# Replaces the former hand-maintained paper/tables/jde_key_results.csv.
+# Scripted export of the principal results for the supplementary material.
+# Replaces the former hand-maintained summary table.
 # Reads ONLY the validated C-phase exports in output/ (no re-estimation):
 #   output/h1_primary_results_C1.csv  (C01 endpoint 2x2, C03 staggered did2s)
 #   output/h2_c3_results.csv          (C15 registered signed-z, 2x2 + staggered)
@@ -91,6 +91,6 @@ rows <- bind_rows(
 
 stopifnot(nrow(rows) == 4L, all(rows$clusters == c(187, 437, 187, 437)))
 
-write_csv(rows, "paper/tables/jde_key_results.csv")
-message("Wrote paper/tables/jde_key_results.csv from validated C exports")
+write_csv(rows, "paper/tables/key_results.csv")
+message("Wrote paper/tables/key_results.csv from validated exports")
 print(rows, n = 4)
