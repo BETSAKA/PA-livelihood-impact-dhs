@@ -282,7 +282,7 @@ div.csl-indent {
         <nav id="TOC" role="doc-toc" class="toc-active">
     <h2 id="toc-title">Table of contents</h2>
    
-  <ul class="incremental">
+  <ul>
   <li><a href="#objectif" id="toc-objectif" class="nav-link active" data-scroll-target="#objectif"><span class="header-section-number">4.1</span> Objectif</a></li>
   <li><a href="#méthode" id="toc-méthode" class="nav-link" data-scroll-target="#méthode"><span class="header-section-number">4.2</span> Méthode</a></li>
   <li><a href="#calcul-de-spei-mensuel" id="toc-calcul-de-spei-mensuel" class="nav-link" data-scroll-target="#calcul-de-spei-mensuel"><span class="header-section-number">4.3</span> Calcul de SPEI mensuel</a></li>
@@ -536,7 +536,7 @@ Les objets suivants sont masqués depuis 'package:base':
 <p>Le graphique illustre l’évolution annuelle de l’indice SPEI moyen pour un cluster géographique entre 1981 et 2021. La courbe bleue représente la tendance annuelle du SPEI moyen, mettant en exergue les variations interannuelles du climat dans la zone étudiée. Les points rouges indiquent les valeurs du SPEI moyen pour chaque année. La ligne horizontale noire en pointillées, placées à y = 0, sert de référence pour les conditions climatiques neutres.</p>
 <p>On observe qu’entre 1980 et 2000, la majorité des années a un SPEI supérieur à 0, correspondant à des conditions normales ou légèrement humides, avec peu d’épisodes de sécheresse significative selon la classification de Mckee et al <span class="citation" data-cites="1993"><em>Deuxième Recensement Général de La Population Et de l’habita (<span>RGPH</span>-2)</em> (<a href="12-references.html#ref-1993" role="doc-biblioref">1993</a>)</span>. En revanche, à partir des années 2004, on obtient des SPEI inférieur à 0, marquant une augmentation de la fréquence des épisodes de sécheresse. En 2017, le SPEI a une valeur particulièrement basse (SPEI = -2.40012658), qui d’après la classification de Vicente-Serrano et al. <span class="citation" data-cites="2010">(<a href="12-references.html#ref-2010" role="doc-biblioref"><strong>2010?</strong></a>)</span> caractérise une sécheresse très sévère.</p>
 <p>Nous appliquons la même procédure pour l’ensemble des grappes étudiées.</p>
-<p><strong>Important — précalcul SPEI.</strong> Le calcul du SPEI pour l’ensemble des grappes (boucle <code>pmap()</code> sur les séries WorldClim, plusieurs heures) a été exécuté une fois pour toutes et sauvegardé dans <code>data/derived/spatial_covars_spei_staggered.rds</code> (schéma long <code>spei_wc</code> : <code>{datetime, variable, unit, value}</code>). Ce produit est <strong>consommé</strong> par le chapitre 04 ; un rendu ordinaire doit le <strong>lire et le valider</strong>, jamais le recalculer. Le bloc historique de régénération est conservé plus bas à titre documentaire, <strong>non exécuté</strong> ; la régénération explicite (si le fichier est absent ou périmé) s’effectue dans la console R avec <code>source("utils/spei_precompute.R")</code>.</p>
+<p><strong>Important — précalcul SPEI.</strong> Le calcul du SPEI pour l’ensemble des grappes (boucle <code>pmap()</code> sur les séries WorldClim, plusieurs heures) a été exécuté une fois pour toutes et sauvegardé dans <code>data/derived/spatial_covars_spei_staggered.rds</code> (schéma long <code>spei_wc</code> : <code>{datetime, variable, unit, value}</code>). Ce produit est <strong>consommé</strong> par le chapitre 04 ; un rendu ordinaire doit le <strong>lire et le valider</strong>, jamais le recalculer. Le bloc historique de régénération est conservé plus bas à titre documentaire, <strong>non exécuté</strong> ; la régénération explicite (si le fichier est absent ou périmé) s’effectue dans la console R avec <code>source("utils/spatial_compute_spei_10km.R")</code>.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -546,7 +546,7 @@ Les objets suivants sont masqués depuis 'package:base':
 <span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Fichier SPEI précalculé introuvable : "</span>, SPEI_COVARS_PATH,</span>
 <span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"</span><span class="sc">\n</span><span class="st">Le calcul du SPEI pour l'ensemble des grappes ne doit PAS être relancé"</span>,</span>
 <span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"</span><span class="sc">\n</span><span class="st">pendant un rendu ordinaire. Pour le régénérer explicitement (plusieurs"</span>,</span>
-<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"</span><span class="sc">\n</span><span class="st">heures) : source(</span><span class="sc">\"</span><span class="st">utils/spei_precompute.R</span><span class="sc">\"</span><span class="st">)"</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"</span><span class="sc">\n</span><span class="st">heures) : source(</span><span class="sc">\"</span><span class="st">utils/spatial_compute_spei_10km.R</span><span class="sc">\"</span><span class="st">)"</span></span>
 <span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>spatial_covars_spei <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(SPEI_COVARS_PATH)</span>
@@ -613,12 +613,12 @@ Les objets suivants sont masqués depuis 'package:base':
 </section>
 <section id="transformation-de-la-colonne-spei_wc-en-format-wide" class="level2" data-number="4.4">
 <h2 data-number="4.4" class="anchored" data-anchor-id="transformation-de-la-colonne-spei_wc-en-format-wide"><span class="header-section-number">4.4</span> Transformation de la colonne spei_wc en format wide</h2>
-<p>Le bloc ci-dessous documente le précalcul historique (calcul du SPEI pour toutes les grappes, conversion de <code>spei_wc</code> au format long <code>{datetime, variable, unit, value}</code> et sauvegarde de l’artefact). Il est très coûteux et <strong>non exécuté</strong> (<code>eval: false</code>) : aucun rendu ordinaire ne doit le déclencher. La régénération explicite passe par le script versionné <code>utils/spei_precompute.R</code>, qui reproduit exactement cette chaîne :</p>
+<p>Le bloc ci-dessous documente le précalcul historique (calcul du SPEI pour toutes les grappes, conversion de <code>spei_wc</code> au format long <code>{datetime, variable, unit, value}</code> et sauvegarde de l’artefact). Il est très coûteux et <strong>non exécuté</strong> (<code>eval: false</code>) : aucun rendu ordinaire ne doit le déclencher. La régénération explicite passe par le script versionné <code>utils/spatial_compute_spei_10km.R</code>, qui reproduit exactement cette chaîne :</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Précalcul complet (plusieurs heures) — à n'exécuter qu'explicitement :</span></span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/spei_precompute.R"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/spatial_compute_spei_10km.R"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 

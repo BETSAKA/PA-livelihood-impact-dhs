@@ -292,13 +292,13 @@ window.Quarto = {
         <nav id="TOC" role="doc-toc" class="toc-active">
     <h2 id="toc-title">Table of contents</h2>
    
-  <ul class="incremental">
+  <ul>
   <li><a href="#méthodes" id="toc-méthodes" class="nav-link active" data-scroll-target="#méthodes"><span class="header-section-number">7.1</span> Méthodes</a></li>
   <li><a href="#exécution-du-matching-pour-toutes-les-années" id="toc-exécution-du-matching-pour-toutes-les-années" class="nav-link" data-scroll-target="#exécution-du-matching-pour-toutes-les-années"><span class="header-section-number">7.2</span> Exécution du matching pour toutes les années</a></li>
   <li><a href="#number-of-observations-by-survey-round" id="toc-number-of-observations-by-survey-round" class="nav-link" data-scroll-target="#number-of-observations-by-survey-round"><span class="header-section-number">7.3</span> Number of observations by survey round</a></li>
   <li><a href="#checking-covariate-balance" id="toc-checking-covariate-balance" class="nav-link" data-scroll-target="#checking-covariate-balance"><span class="header-section-number">7.4</span> Checking covariate balance</a></li>
   <li><a href="#variantes-de-pondération-du-matching-spécifications-alternatives" id="toc-variantes-de-pondération-du-matching-spécifications-alternatives" class="nav-link" data-scroll-target="#variantes-de-pondération-du-matching-spécifications-alternatives"><span class="header-section-number">7.5</span> Variantes de pondération du matching (spécifications alternatives)</a>
-  <ul class="incremental collapse">
+  <ul class="collapse">
   <li><a href="#diagnostics-consolidés-des-variantes-de-pondération" id="toc-diagnostics-consolidés-des-variantes-de-pondération" class="nav-link" data-scroll-target="#diagnostics-consolidés-des-variantes-de-pondération"><span class="header-section-number">7.5.1</span> Diagnostics consolidés des variantes de pondération</a></li>
   </ul></li>
   </ul>
@@ -330,10 +330,10 @@ window.Quarto = {
 <p>En effet, si les deux groupes sont très différents avant le traitement, il est difficile de savoir si les différences observées après viennent du traitement ou simplement de ces différences initiales. D’où l’importance du matching, qui permet de neutraliser ces différences. Plus précisément, nous utilisons le genetic matching, une variante des méthodes de matching. Cette approche ne modifie pas les facteurs de confusion eux-mêmes, mais les poids qui leur sont accordés dans la mesure de distance entre ménages : un algorithme génétique recherche la pondération des covariables qui rend les groupes traité et de contrôle les plus comparables possible sur l’ensemble de leurs caractéristiques observables.</p>
 <section id="méthodes" class="level2" data-number="7.1">
 <h2 data-number="7.1" class="anchored" data-anchor-id="méthodes"><span class="header-section-number">7.1</span> Méthodes</h2>
-<p>Nous réalisons le matching en deux étapes, selon une implémentation transparente du genetic matching décrit dans le plan de pré-analyse (script <code>utils/matching_v2.R</code>). Dans un premier temps, un algorithme génétique (fonction <code>genoud()</code> du package <code>rgenoud</code>) recherche la combinaison de poids attribués à chaque covariable qui minimise le déséquilibre maximal de l’échantillon apparié, mesuré par l’écart réduit moyen standardisé maximal (max |SMD|) entre le groupe de traitement et le groupe de contrôle — ce qui opérationnalise directement la cible de calibrage préenregistrée (max |SMD| ≤ 0,1). Concrètement, pour chaque vecteur de poids candidat, la fonction objectif construit un appariement 1:1 sans remise par plus proche voisin (méthode gloutonne : chaque ménage traité est apparié au contrôle disponible le plus proche) sur la distance de Mahalanobis généralisée pondérée, <span class="math inline">\(d^2(i,j) = \sum_k w_k (x_{ik} - x_{jk})^2\)</span>, et renvoie le max |SMD| de l’échantillon ainsi apparié. Les SMD sont standardisés sur l’écart-type du groupe traité (convention de <code>cobalt</code> pour l’estimande ATT). La recherche est paramétrée avec pop.size = 200, max.generations = 50 et wait.generations = 5, sur un domaine de poids compris entre 0,01 et 1 000 ; chaque vague est exécutée avec une graine fixe (20260301 + année), ce qui rend le résultat déterministe et reproductible. À l’issue de cette étape, nous disposons d’un vecteur de poids optimal, mais aucune paire n’est encore retenue.</p>
+<p>Nous réalisons le matching en deux étapes, selon une implémentation transparente du genetic matching décrit dans le plan de pré-analyse (script <code>utils/matching_genetic.R</code>). Dans un premier temps, un algorithme génétique (fonction <code>genoud()</code> du package <code>rgenoud</code>) recherche la combinaison de poids attribués à chaque covariable qui minimise le déséquilibre maximal de l’échantillon apparié, mesuré par l’écart réduit moyen standardisé maximal (max |SMD|) entre le groupe de traitement et le groupe de contrôle — ce qui opérationnalise directement la cible de calibrage préenregistrée (max |SMD| ≤ 0,1). Concrètement, pour chaque vecteur de poids candidat, la fonction objectif construit un appariement 1:1 sans remise par plus proche voisin (méthode gloutonne : chaque ménage traité est apparié au contrôle disponible le plus proche) sur la distance de Mahalanobis généralisée pondérée, <span class="math inline">\(d^2(i,j) = \sum_k w_k (x_{ik} - x_{jk})^2\)</span>, et renvoie le max |SMD| de l’échantillon ainsi apparié. Les SMD sont standardisés sur l’écart-type du groupe traité (convention de <code>cobalt</code> pour l’estimande ATT). La recherche est paramétrée avec pop.size = 200, max.generations = 50 et wait.generations = 5, sur un domaine de poids compris entre 0,01 et 1 000 ; chaque vague est exécutée avec une graine fixe (20260301 + année), ce qui rend le résultat déterministe et reproductible. À l’issue de cette étape, nous disposons d’un vecteur de poids optimal, mais aucune paire n’est encore retenue.</p>
 <p>Dans un second temps, nous constituons les paires définitives par assignation gloutonne 1:1 sans remise, sur la même distance pondérée, en imposant un caliper de 0,25 écart-type de la distance d’appariement (l’écart-type étant calculé sur l’ensemble des distances entre paires traités-contrôles possibles), conformément à la spécification préenregistrée. Lorsque le max |SMD| de l’échantillon apparié dépasse encore 0,1, le remède préenregistré est appliqué : le caliper est élargi par facteurs de 1,5 successifs (plafonnés à un facteur 10) jusqu’à atteindre la cible d’équilibre. Les poids, la graine, les paramètres et les SMD obtenus sont archivés dans <code>data/derived/matching_result_&lt;année&gt;.rds</code> ; les effectifs appariés et l’équilibre obtenu sont présentés dans les sections suivantes.</p>
 <p><strong>Écarts de mise en œuvre par rapport au plan de pré-analyse.</strong> Le plan pré-enregistre un genetic matching « per GenMatch (MatchIt) ». Deux écarts de mise en œuvre, documentés ici, se sont avérés nécessaires :</p>
-<ul class="incremental">
+<ul>
 <li><strong>Appel direct aux fonctions d’origine impossible.</strong> L’implémentation littérale (objet <code>GenMatch()</code> du package <code>Matching</code> transmis à <code>matchit(method = "genetic", gen.match = ...)</code>) ne fonctionne pas telle quelle : <code>MatchIt</code> ignore silencieusement l’argument <code>gen.match</code> (les poids optimisés ne sont donc jamais utilisés), et le caliper interne de <code>Matching::Match</code> s’applique covariable par covariable (chaque covariable est restreinte à ±0,25 écart-type de sa propre distribution), ce qui exclut environ deux tiers des ménages traités dès que des poids non uniformes sont utilisés et rend la fonction objectif inopérante. Nous réimplémentons donc la procédure de façon transparente (optimisation génétique des poids, puis appariement sous caliper de distance), en conservant tous les paramètres préenregistrés : mêmes covariables, distance de Mahalanobis pondérée, caliper de 0,25 écart-type, cible de bilan et remède identiques.</li>
 <li><strong>Fonction objectif.</strong> <code>GenMatch()</code> minimise par défaut une famille de p-values de tests d’équilibre (tests t et de Kolmogorov-Smirnov covariable par covariable, optimisation lexicographique). Nous minimisons directement le max |SMD|, la quantité que le plan pré-enregistré retient à la fois comme cible de calibrage et comme critère du remède. La procédure reste identique dans sa forme (optimisation génétique des poids de la distance) et le critère d’évaluation est plus aligné avec le plan. Une variante reproduisant les réglages par défaut de <code>GenMatch()</code> est présentée en analyse de sensibilité (chapitre 09, « Sensibilité au mode d’appariement »).</li>
 </ul>
@@ -528,8 +528,8 @@ L'objet suivant est masqué depuis 'package:MatchIt':
 <span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="co"># source: implémentation v2 du matching (optimisation génétique des poids</span></span>
-<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="co"># + assignation optimale 1:1 sous caliper de distance) — voir utils/matching_v2.R</span></span>
-<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/matching_v2.R"</span>)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a><span class="co"># + assignation optimale 1:1 sous caliper de distance) — voir utils/matching_genetic.R</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/matching_genetic.R"</span>)</span>
 <span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a><span class="co"># supprimer toute ancienne version pour éviter le masquage</span></span>
 <span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">exists</span>(<span class="st">"run_matching_year"</span>)) <span class="fu">rm</span>(run_matching_year)</span>
@@ -757,7 +757,7 @@ Done 2021 (0.0 min)</code></pre>
 <section id="balance-test-before-matching" class="level4" data-number="7.4.0.1">
 <h4 data-number="7.4.0.1" class="anchored" data-anchor-id="balance-test-before-matching"><span class="header-section-number">7.4.0.1</span> Balance test before matching</h4>
 <p>Pour effectuer le test avant l’appariement, on détermine les déséquilibres initiaux à partir du test de Standardized Mean Difference (SMD). Le SMD mesure l’écart entre les moyennes des covariables dans les groupes de traitement et les groupes de contrôle pour comparer l’équilibre relatif des variables mesurées dans des unités différentes:</p>
-<ul class="incremental">
+<ul>
 <li><p>Si |SMD| &lt; 0.1, il existe un équilibre satisfaisant entre les groupes pour la covariable.</p></li>
 <li><p>Si SMD &gt; 0.1, le déséquilibre est significatif <span class="citation" data-cites="austin2009">(<a href="12-references.html#ref-austin2009" role="doc-biblioref"><strong>austin2009?</strong></a>)</span>. Pour réajuster l’équilibre, on augmentera l’intervalle des calipers afin d’obtenir un SMD <strong>≤</strong> 0.1.</p></li>
 </ul>
@@ -1922,10 +1922,10 @@ Attachement du package : 'gt'</code></pre>
 <span id="cb60-26"><a href="#cb60-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">return</span>(tab)</span>
 <span id="cb60-27"><a href="#cb60-27" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb60-28"><a href="#cb60-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb60-29"><a href="#cb60-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Générer les tableaux pour 1997, 2008 et 2021</span></span>
-<span id="cb60-30"><a href="#cb60-30" aria-hidden="true" tabindex="-1"></a>tab_1997 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">1997</span>, <span class="st">"balance_long_1997.csv"</span>)</span>
-<span id="cb60-31"><a href="#cb60-31" aria-hidden="true" tabindex="-1"></a>tab_2008 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2008</span>, <span class="st">"balance_long_2008.csv"</span>)</span>
-<span id="cb60-32"><a href="#cb60-32" aria-hidden="true" tabindex="-1"></a>tab_2021 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2021</span>, <span class="st">"balance_long_2021.csv"</span>)</span>
+<span id="cb60-29"><a href="#cb60-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Générer les tableaux pour 1997, 2008 et 2021 (export vers data/derived/ plutôt que la racine)</span></span>
+<span id="cb60-30"><a href="#cb60-30" aria-hidden="true" tabindex="-1"></a>tab_1997 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">1997</span>, <span class="st">"data/derived/balance_long_1997.csv"</span>)</span>
+<span id="cb60-31"><a href="#cb60-31" aria-hidden="true" tabindex="-1"></a>tab_2008 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2008</span>, <span class="st">"data/derived/balance_long_2008.csv"</span>)</span>
+<span id="cb60-32"><a href="#cb60-32" aria-hidden="true" tabindex="-1"></a>tab_2021 <span class="ot">&lt;-</span> <span class="fu">make_balance_table</span>(balance_long, <span class="dv">2021</span>, <span class="st">"data/derived/balance_long_2021.csv"</span>)</span>
 <span id="cb60-33"><a href="#cb60-33" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb60-34"><a href="#cb60-34" aria-hidden="true" tabindex="-1"></a><span class="co"># Afficher les tableaux</span></span>
 <span id="cb60-35"><a href="#cb60-35" aria-hidden="true" tabindex="-1"></a>tab_1997</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1933,23 +1933,23 @@ Attachement du package : 'gt'</code></pre>
 <div id="fig-love-plot-1" class="cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-love-plot-1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<div id="gjakdiqxry" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#gjakdiqxry table {
+<div id="mvyzueozla" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#mvyzueozla table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#gjakdiqxry thead, #gjakdiqxry tbody, #gjakdiqxry tfoot, #gjakdiqxry tr, #gjakdiqxry td, #gjakdiqxry th {
+#mvyzueozla thead, #mvyzueozla tbody, #mvyzueozla tfoot, #mvyzueozla tr, #mvyzueozla td, #mvyzueozla th {
   border-style: none;
 }
 
-#gjakdiqxry p {
+#mvyzueozla p {
   margin: 0;
   padding: 0;
 }
 
-#gjakdiqxry .gt_table {
+#mvyzueozla .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -1975,12 +1975,12 @@ Attachement du package : 'gt'</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_caption {
+#mvyzueozla .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#gjakdiqxry .gt_title {
+#mvyzueozla .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -1992,7 +1992,7 @@ Attachement du package : 'gt'</code></pre>
   border-bottom-width: 0;
 }
 
-#gjakdiqxry .gt_subtitle {
+#mvyzueozla .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2004,7 +2004,7 @@ Attachement du package : 'gt'</code></pre>
   border-top-width: 0;
 }
 
-#gjakdiqxry .gt_heading {
+#mvyzueozla .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2016,13 +2016,13 @@ Attachement du package : 'gt'</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_bottom_border {
+#mvyzueozla .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_col_headings {
+#mvyzueozla .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2037,7 +2037,7 @@ Attachement du package : 'gt'</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_col_heading {
+#mvyzueozla .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2057,7 +2057,7 @@ Attachement du package : 'gt'</code></pre>
   overflow-x: hidden;
 }
 
-#gjakdiqxry .gt_column_spanner_outer {
+#mvyzueozla .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2069,15 +2069,15 @@ Attachement du package : 'gt'</code></pre>
   padding-right: 4px;
 }
 
-#gjakdiqxry .gt_column_spanner_outer:first-child {
+#mvyzueozla .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#gjakdiqxry .gt_column_spanner_outer:last-child {
+#mvyzueozla .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#gjakdiqxry .gt_column_spanner {
+#mvyzueozla .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2089,11 +2089,11 @@ Attachement du package : 'gt'</code></pre>
   width: 100%;
 }
 
-#gjakdiqxry .gt_spanner_row {
+#mvyzueozla .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#gjakdiqxry .gt_group_heading {
+#mvyzueozla .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2119,7 +2119,7 @@ Attachement du package : 'gt'</code></pre>
   text-align: left;
 }
 
-#gjakdiqxry .gt_empty_group_heading {
+#mvyzueozla .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2134,15 +2134,15 @@ Attachement du package : 'gt'</code></pre>
   vertical-align: middle;
 }
 
-#gjakdiqxry .gt_from_md > :first-child {
+#mvyzueozla .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#gjakdiqxry .gt_from_md > :last-child {
+#mvyzueozla .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#gjakdiqxry .gt_row {
+#mvyzueozla .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2161,7 +2161,7 @@ Attachement du package : 'gt'</code></pre>
   overflow-x: hidden;
 }
 
-#gjakdiqxry .gt_stub {
+#mvyzueozla .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2174,7 +2174,7 @@ Attachement du package : 'gt'</code></pre>
   padding-right: 5px;
 }
 
-#gjakdiqxry .gt_stub_row_group {
+#mvyzueozla .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2188,15 +2188,15 @@ Attachement du package : 'gt'</code></pre>
   vertical-align: top;
 }
 
-#gjakdiqxry .gt_row_group_first td {
+#mvyzueozla .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#gjakdiqxry .gt_row_group_first th {
+#mvyzueozla .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#gjakdiqxry .gt_summary_row {
+#mvyzueozla .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2206,16 +2206,16 @@ Attachement du package : 'gt'</code></pre>
   padding-right: 5px;
 }
 
-#gjakdiqxry .gt_first_summary_row {
+#mvyzueozla .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_first_summary_row.thick {
+#mvyzueozla .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#gjakdiqxry .gt_last_summary_row {
+#mvyzueozla .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2225,7 +2225,7 @@ Attachement du package : 'gt'</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_grand_summary_row {
+#mvyzueozla .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2235,7 +2235,7 @@ Attachement du package : 'gt'</code></pre>
   padding-right: 5px;
 }
 
-#gjakdiqxry .gt_first_grand_summary_row {
+#mvyzueozla .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2245,7 +2245,7 @@ Attachement du package : 'gt'</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_last_grand_summary_row_top {
+#mvyzueozla .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2255,11 +2255,11 @@ Attachement du package : 'gt'</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_striped {
+#mvyzueozla .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#gjakdiqxry .gt_table_body {
+#mvyzueozla .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2268,7 +2268,7 @@ Attachement du package : 'gt'</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_footnotes {
+#mvyzueozla .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2282,7 +2282,7 @@ Attachement du package : 'gt'</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_footnote {
+#mvyzueozla .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2291,7 +2291,7 @@ Attachement du package : 'gt'</code></pre>
   padding-right: 5px;
 }
 
-#gjakdiqxry .gt_sourcenotes {
+#mvyzueozla .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2305,7 +2305,7 @@ Attachement du package : 'gt'</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#gjakdiqxry .gt_sourcenote {
+#mvyzueozla .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2313,72 +2313,72 @@ Attachement du package : 'gt'</code></pre>
   padding-right: 5px;
 }
 
-#gjakdiqxry .gt_left {
+#mvyzueozla .gt_left {
   text-align: left;
 }
 
-#gjakdiqxry .gt_center {
+#mvyzueozla .gt_center {
   text-align: center;
 }
 
-#gjakdiqxry .gt_right {
+#mvyzueozla .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#gjakdiqxry .gt_font_normal {
+#mvyzueozla .gt_font_normal {
   font-weight: normal;
 }
 
-#gjakdiqxry .gt_font_bold {
+#mvyzueozla .gt_font_bold {
   font-weight: bold;
 }
 
-#gjakdiqxry .gt_font_italic {
+#mvyzueozla .gt_font_italic {
   font-style: italic;
 }
 
-#gjakdiqxry .gt_super {
+#mvyzueozla .gt_super {
   font-size: 65%;
 }
 
-#gjakdiqxry .gt_footnote_marks {
+#mvyzueozla .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#gjakdiqxry .gt_asterisk {
+#mvyzueozla .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#gjakdiqxry .gt_indent_1 {
+#mvyzueozla .gt_indent_1 {
   text-indent: 5px;
 }
 
-#gjakdiqxry .gt_indent_2 {
+#mvyzueozla .gt_indent_2 {
   text-indent: 10px;
 }
 
-#gjakdiqxry .gt_indent_3 {
+#mvyzueozla .gt_indent_3 {
   text-indent: 15px;
 }
 
-#gjakdiqxry .gt_indent_4 {
+#mvyzueozla .gt_indent_4 {
   text-indent: 20px;
 }
 
-#gjakdiqxry .gt_indent_5 {
+#mvyzueozla .gt_indent_5 {
   text-indent: 25px;
 }
 
-#gjakdiqxry .katex-display {
+#mvyzueozla .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#gjakdiqxry div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#mvyzueozla div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2446,23 +2446,23 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
 <div id="fig-love-plot-2" class="cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-love-plot-2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<div id="qtrbwidoci" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#qtrbwidoci table {
+<div id="gwlotfvjsa" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#gwlotfvjsa table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#qtrbwidoci thead, #qtrbwidoci tbody, #qtrbwidoci tfoot, #qtrbwidoci tr, #qtrbwidoci td, #qtrbwidoci th {
+#gwlotfvjsa thead, #gwlotfvjsa tbody, #gwlotfvjsa tfoot, #gwlotfvjsa tr, #gwlotfvjsa td, #gwlotfvjsa th {
   border-style: none;
 }
 
-#qtrbwidoci p {
+#gwlotfvjsa p {
   margin: 0;
   padding: 0;
 }
 
-#qtrbwidoci .gt_table {
+#gwlotfvjsa .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2488,12 +2488,12 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-left-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_caption {
+#gwlotfvjsa .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#qtrbwidoci .gt_title {
+#gwlotfvjsa .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2505,7 +2505,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-bottom-width: 0;
 }
 
-#qtrbwidoci .gt_subtitle {
+#gwlotfvjsa .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2517,7 +2517,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-top-width: 0;
 }
 
-#qtrbwidoci .gt_heading {
+#gwlotfvjsa .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2529,13 +2529,13 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_bottom_border {
+#gwlotfvjsa .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_col_headings {
+#gwlotfvjsa .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2550,7 +2550,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_col_heading {
+#gwlotfvjsa .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2570,7 +2570,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#qtrbwidoci .gt_column_spanner_outer {
+#gwlotfvjsa .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2582,15 +2582,15 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   padding-right: 4px;
 }
 
-#qtrbwidoci .gt_column_spanner_outer:first-child {
+#gwlotfvjsa .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#qtrbwidoci .gt_column_spanner_outer:last-child {
+#gwlotfvjsa .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#qtrbwidoci .gt_column_spanner {
+#gwlotfvjsa .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2602,11 +2602,11 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   width: 100%;
 }
 
-#qtrbwidoci .gt_spanner_row {
+#gwlotfvjsa .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#qtrbwidoci .gt_group_heading {
+#gwlotfvjsa .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2632,7 +2632,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   text-align: left;
 }
 
-#qtrbwidoci .gt_empty_group_heading {
+#gwlotfvjsa .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2647,15 +2647,15 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   vertical-align: middle;
 }
 
-#qtrbwidoci .gt_from_md > :first-child {
+#gwlotfvjsa .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#qtrbwidoci .gt_from_md > :last-child {
+#gwlotfvjsa .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#qtrbwidoci .gt_row {
+#gwlotfvjsa .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2674,7 +2674,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#qtrbwidoci .gt_stub {
+#gwlotfvjsa .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2687,7 +2687,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#qtrbwidoci .gt_stub_row_group {
+#gwlotfvjsa .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2701,15 +2701,15 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   vertical-align: top;
 }
 
-#qtrbwidoci .gt_row_group_first td {
+#gwlotfvjsa .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#qtrbwidoci .gt_row_group_first th {
+#gwlotfvjsa .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#qtrbwidoci .gt_summary_row {
+#gwlotfvjsa .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2719,16 +2719,16 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#qtrbwidoci .gt_first_summary_row {
+#gwlotfvjsa .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_first_summary_row.thick {
+#gwlotfvjsa .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#qtrbwidoci .gt_last_summary_row {
+#gwlotfvjsa .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2738,7 +2738,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_grand_summary_row {
+#gwlotfvjsa .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2748,7 +2748,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#qtrbwidoci .gt_first_grand_summary_row {
+#gwlotfvjsa .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2758,7 +2758,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-top-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_last_grand_summary_row_top {
+#gwlotfvjsa .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2768,11 +2768,11 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_striped {
+#gwlotfvjsa .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#qtrbwidoci .gt_table_body {
+#gwlotfvjsa .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2781,7 +2781,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_footnotes {
+#gwlotfvjsa .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2795,7 +2795,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_footnote {
+#gwlotfvjsa .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2804,7 +2804,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#qtrbwidoci .gt_sourcenotes {
+#gwlotfvjsa .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2818,7 +2818,7 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#qtrbwidoci .gt_sourcenote {
+#gwlotfvjsa .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2826,72 +2826,72 @@ Figure&nbsp;7.49: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#qtrbwidoci .gt_left {
+#gwlotfvjsa .gt_left {
   text-align: left;
 }
 
-#qtrbwidoci .gt_center {
+#gwlotfvjsa .gt_center {
   text-align: center;
 }
 
-#qtrbwidoci .gt_right {
+#gwlotfvjsa .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#qtrbwidoci .gt_font_normal {
+#gwlotfvjsa .gt_font_normal {
   font-weight: normal;
 }
 
-#qtrbwidoci .gt_font_bold {
+#gwlotfvjsa .gt_font_bold {
   font-weight: bold;
 }
 
-#qtrbwidoci .gt_font_italic {
+#gwlotfvjsa .gt_font_italic {
   font-style: italic;
 }
 
-#qtrbwidoci .gt_super {
+#gwlotfvjsa .gt_super {
   font-size: 65%;
 }
 
-#qtrbwidoci .gt_footnote_marks {
+#gwlotfvjsa .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#qtrbwidoci .gt_asterisk {
+#gwlotfvjsa .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#qtrbwidoci .gt_indent_1 {
+#gwlotfvjsa .gt_indent_1 {
   text-indent: 5px;
 }
 
-#qtrbwidoci .gt_indent_2 {
+#gwlotfvjsa .gt_indent_2 {
   text-indent: 10px;
 }
 
-#qtrbwidoci .gt_indent_3 {
+#gwlotfvjsa .gt_indent_3 {
   text-indent: 15px;
 }
 
-#qtrbwidoci .gt_indent_4 {
+#gwlotfvjsa .gt_indent_4 {
   text-indent: 20px;
 }
 
-#qtrbwidoci .gt_indent_5 {
+#gwlotfvjsa .gt_indent_5 {
   text-indent: 25px;
 }
 
-#qtrbwidoci .katex-display {
+#gwlotfvjsa .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#qtrbwidoci div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#gwlotfvjsa div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2959,23 +2959,23 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
 <div id="fig-love-plot-3" class="cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-love-plot-3-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<div id="nwvoothuru" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#nwvoothuru table {
+<div id="lnvohalrlj" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#lnvohalrlj table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#nwvoothuru thead, #nwvoothuru tbody, #nwvoothuru tfoot, #nwvoothuru tr, #nwvoothuru td, #nwvoothuru th {
+#lnvohalrlj thead, #lnvohalrlj tbody, #lnvohalrlj tfoot, #lnvohalrlj tr, #lnvohalrlj td, #lnvohalrlj th {
   border-style: none;
 }
 
-#nwvoothuru p {
+#lnvohalrlj p {
   margin: 0;
   padding: 0;
 }
 
-#nwvoothuru .gt_table {
+#lnvohalrlj .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3001,12 +3001,12 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-left-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_caption {
+#lnvohalrlj .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#nwvoothuru .gt_title {
+#lnvohalrlj .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3018,7 +3018,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-bottom-width: 0;
 }
 
-#nwvoothuru .gt_subtitle {
+#lnvohalrlj .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3030,7 +3030,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-top-width: 0;
 }
 
-#nwvoothuru .gt_heading {
+#lnvohalrlj .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3042,13 +3042,13 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_bottom_border {
+#lnvohalrlj .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_col_headings {
+#lnvohalrlj .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3063,7 +3063,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_col_heading {
+#lnvohalrlj .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3083,7 +3083,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#nwvoothuru .gt_column_spanner_outer {
+#lnvohalrlj .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3095,15 +3095,15 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   padding-right: 4px;
 }
 
-#nwvoothuru .gt_column_spanner_outer:first-child {
+#lnvohalrlj .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#nwvoothuru .gt_column_spanner_outer:last-child {
+#lnvohalrlj .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#nwvoothuru .gt_column_spanner {
+#lnvohalrlj .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3115,11 +3115,11 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   width: 100%;
 }
 
-#nwvoothuru .gt_spanner_row {
+#lnvohalrlj .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#nwvoothuru .gt_group_heading {
+#lnvohalrlj .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3145,7 +3145,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   text-align: left;
 }
 
-#nwvoothuru .gt_empty_group_heading {
+#lnvohalrlj .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -3160,15 +3160,15 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   vertical-align: middle;
 }
 
-#nwvoothuru .gt_from_md > :first-child {
+#lnvohalrlj .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#nwvoothuru .gt_from_md > :last-child {
+#lnvohalrlj .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#nwvoothuru .gt_row {
+#lnvohalrlj .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3187,7 +3187,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#nwvoothuru .gt_stub {
+#lnvohalrlj .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3200,7 +3200,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#nwvoothuru .gt_stub_row_group {
+#lnvohalrlj .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3214,15 +3214,15 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   vertical-align: top;
 }
 
-#nwvoothuru .gt_row_group_first td {
+#lnvohalrlj .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#nwvoothuru .gt_row_group_first th {
+#lnvohalrlj .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#nwvoothuru .gt_summary_row {
+#lnvohalrlj .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3232,16 +3232,16 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#nwvoothuru .gt_first_summary_row {
+#lnvohalrlj .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_first_summary_row.thick {
+#lnvohalrlj .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#nwvoothuru .gt_last_summary_row {
+#lnvohalrlj .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3251,7 +3251,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_grand_summary_row {
+#lnvohalrlj .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3261,7 +3261,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#nwvoothuru .gt_first_grand_summary_row {
+#lnvohalrlj .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3271,7 +3271,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-top-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_last_grand_summary_row_top {
+#lnvohalrlj .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3281,11 +3281,11 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_striped {
+#lnvohalrlj .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#nwvoothuru .gt_table_body {
+#lnvohalrlj .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3294,7 +3294,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_footnotes {
+#lnvohalrlj .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3308,7 +3308,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_footnote {
+#lnvohalrlj .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -3317,7 +3317,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#nwvoothuru .gt_sourcenotes {
+#lnvohalrlj .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3331,7 +3331,7 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#nwvoothuru .gt_sourcenote {
+#lnvohalrlj .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -3339,72 +3339,72 @@ Figure&nbsp;7.50: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#nwvoothuru .gt_left {
+#lnvohalrlj .gt_left {
   text-align: left;
 }
 
-#nwvoothuru .gt_center {
+#lnvohalrlj .gt_center {
   text-align: center;
 }
 
-#nwvoothuru .gt_right {
+#lnvohalrlj .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#nwvoothuru .gt_font_normal {
+#lnvohalrlj .gt_font_normal {
   font-weight: normal;
 }
 
-#nwvoothuru .gt_font_bold {
+#lnvohalrlj .gt_font_bold {
   font-weight: bold;
 }
 
-#nwvoothuru .gt_font_italic {
+#lnvohalrlj .gt_font_italic {
   font-style: italic;
 }
 
-#nwvoothuru .gt_super {
+#lnvohalrlj .gt_super {
   font-size: 65%;
 }
 
-#nwvoothuru .gt_footnote_marks {
+#lnvohalrlj .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#nwvoothuru .gt_asterisk {
+#lnvohalrlj .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#nwvoothuru .gt_indent_1 {
+#lnvohalrlj .gt_indent_1 {
   text-indent: 5px;
 }
 
-#nwvoothuru .gt_indent_2 {
+#lnvohalrlj .gt_indent_2 {
   text-indent: 10px;
 }
 
-#nwvoothuru .gt_indent_3 {
+#lnvohalrlj .gt_indent_3 {
   text-indent: 15px;
 }
 
-#nwvoothuru .gt_indent_4 {
+#lnvohalrlj .gt_indent_4 {
   text-indent: 20px;
 }
 
-#nwvoothuru .gt_indent_5 {
+#lnvohalrlj .gt_indent_5 {
   text-indent: 25px;
 }
 
-#nwvoothuru .katex-display {
+#lnvohalrlj .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#nwvoothuru div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#lnvohalrlj div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3484,23 +3484,23 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
 <div id="fig-love-plot-4" class="cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-love-plot-4-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<div id="bjxwwhuthh" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#bjxwwhuthh table {
+<div id="zciumohaeu" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#zciumohaeu table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#bjxwwhuthh thead, #bjxwwhuthh tbody, #bjxwwhuthh tfoot, #bjxwwhuthh tr, #bjxwwhuthh td, #bjxwwhuthh th {
+#zciumohaeu thead, #zciumohaeu tbody, #zciumohaeu tfoot, #zciumohaeu tr, #zciumohaeu td, #zciumohaeu th {
   border-style: none;
 }
 
-#bjxwwhuthh p {
+#zciumohaeu p {
   margin: 0;
   padding: 0;
 }
 
-#bjxwwhuthh .gt_table {
+#zciumohaeu .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3526,12 +3526,12 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-left-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_caption {
+#zciumohaeu .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#bjxwwhuthh .gt_title {
+#zciumohaeu .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3543,7 +3543,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-bottom-width: 0;
 }
 
-#bjxwwhuthh .gt_subtitle {
+#zciumohaeu .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3555,7 +3555,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-top-width: 0;
 }
 
-#bjxwwhuthh .gt_heading {
+#zciumohaeu .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3567,13 +3567,13 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_bottom_border {
+#zciumohaeu .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_col_headings {
+#zciumohaeu .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3588,7 +3588,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_col_heading {
+#zciumohaeu .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3608,7 +3608,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#bjxwwhuthh .gt_column_spanner_outer {
+#zciumohaeu .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3620,15 +3620,15 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   padding-right: 4px;
 }
 
-#bjxwwhuthh .gt_column_spanner_outer:first-child {
+#zciumohaeu .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#bjxwwhuthh .gt_column_spanner_outer:last-child {
+#zciumohaeu .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#bjxwwhuthh .gt_column_spanner {
+#zciumohaeu .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3640,11 +3640,11 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   width: 100%;
 }
 
-#bjxwwhuthh .gt_spanner_row {
+#zciumohaeu .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#bjxwwhuthh .gt_group_heading {
+#zciumohaeu .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3670,7 +3670,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   text-align: left;
 }
 
-#bjxwwhuthh .gt_empty_group_heading {
+#zciumohaeu .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -3685,15 +3685,15 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   vertical-align: middle;
 }
 
-#bjxwwhuthh .gt_from_md > :first-child {
+#zciumohaeu .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#bjxwwhuthh .gt_from_md > :last-child {
+#zciumohaeu .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#bjxwwhuthh .gt_row {
+#zciumohaeu .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3712,7 +3712,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#bjxwwhuthh .gt_stub {
+#zciumohaeu .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3725,7 +3725,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#bjxwwhuthh .gt_stub_row_group {
+#zciumohaeu .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3739,15 +3739,15 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   vertical-align: top;
 }
 
-#bjxwwhuthh .gt_row_group_first td {
+#zciumohaeu .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#bjxwwhuthh .gt_row_group_first th {
+#zciumohaeu .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#bjxwwhuthh .gt_summary_row {
+#zciumohaeu .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3757,16 +3757,16 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#bjxwwhuthh .gt_first_summary_row {
+#zciumohaeu .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_first_summary_row.thick {
+#zciumohaeu .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#bjxwwhuthh .gt_last_summary_row {
+#zciumohaeu .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3776,7 +3776,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_grand_summary_row {
+#zciumohaeu .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3786,7 +3786,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#bjxwwhuthh .gt_first_grand_summary_row {
+#zciumohaeu .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3796,7 +3796,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-top-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_last_grand_summary_row_top {
+#zciumohaeu .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3806,11 +3806,11 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_striped {
+#zciumohaeu .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#bjxwwhuthh .gt_table_body {
+#zciumohaeu .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3819,7 +3819,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_footnotes {
+#zciumohaeu .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3833,7 +3833,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_footnote {
+#zciumohaeu .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -3842,7 +3842,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#bjxwwhuthh .gt_sourcenotes {
+#zciumohaeu .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3856,7 +3856,7 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#bjxwwhuthh .gt_sourcenote {
+#zciumohaeu .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -3864,72 +3864,72 @@ Figure&nbsp;7.51: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#bjxwwhuthh .gt_left {
+#zciumohaeu .gt_left {
   text-align: left;
 }
 
-#bjxwwhuthh .gt_center {
+#zciumohaeu .gt_center {
   text-align: center;
 }
 
-#bjxwwhuthh .gt_right {
+#zciumohaeu .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#bjxwwhuthh .gt_font_normal {
+#zciumohaeu .gt_font_normal {
   font-weight: normal;
 }
 
-#bjxwwhuthh .gt_font_bold {
+#zciumohaeu .gt_font_bold {
   font-weight: bold;
 }
 
-#bjxwwhuthh .gt_font_italic {
+#zciumohaeu .gt_font_italic {
   font-style: italic;
 }
 
-#bjxwwhuthh .gt_super {
+#zciumohaeu .gt_super {
   font-size: 65%;
 }
 
-#bjxwwhuthh .gt_footnote_marks {
+#zciumohaeu .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#bjxwwhuthh .gt_asterisk {
+#zciumohaeu .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#bjxwwhuthh .gt_indent_1 {
+#zciumohaeu .gt_indent_1 {
   text-indent: 5px;
 }
 
-#bjxwwhuthh .gt_indent_2 {
+#zciumohaeu .gt_indent_2 {
   text-indent: 10px;
 }
 
-#bjxwwhuthh .gt_indent_3 {
+#zciumohaeu .gt_indent_3 {
   text-indent: 15px;
 }
 
-#bjxwwhuthh .gt_indent_4 {
+#zciumohaeu .gt_indent_4 {
   text-indent: 20px;
 }
 
-#bjxwwhuthh .gt_indent_5 {
+#zciumohaeu .gt_indent_5 {
   text-indent: 25px;
 }
 
-#bjxwwhuthh .katex-display {
+#zciumohaeu .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#bjxwwhuthh div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#zciumohaeu div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -4259,23 +4259,23 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
 <span id="cb65-64"><a href="#cb65-64" aria-hidden="true" tabindex="-1"></a>tab_smd</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="btobqclmfj" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#btobqclmfj table {
+<div id="frixmckdcy" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#frixmckdcy table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#btobqclmfj thead, #btobqclmfj tbody, #btobqclmfj tfoot, #btobqclmfj tr, #btobqclmfj td, #btobqclmfj th {
+#frixmckdcy thead, #frixmckdcy tbody, #frixmckdcy tfoot, #frixmckdcy tr, #frixmckdcy td, #frixmckdcy th {
   border-style: none;
 }
 
-#btobqclmfj p {
+#frixmckdcy p {
   margin: 0;
   padding: 0;
 }
 
-#btobqclmfj .gt_table {
+#frixmckdcy .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -4301,12 +4301,12 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-left-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_caption {
+#frixmckdcy .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#btobqclmfj .gt_title {
+#frixmckdcy .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -4318,7 +4318,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-bottom-width: 0;
 }
 
-#btobqclmfj .gt_subtitle {
+#frixmckdcy .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -4330,7 +4330,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-top-width: 0;
 }
 
-#btobqclmfj .gt_heading {
+#frixmckdcy .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -4342,13 +4342,13 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_bottom_border {
+#frixmckdcy .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_col_headings {
+#frixmckdcy .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -4363,7 +4363,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_col_heading {
+#frixmckdcy .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4383,7 +4383,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#btobqclmfj .gt_column_spanner_outer {
+#frixmckdcy .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4395,15 +4395,15 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   padding-right: 4px;
 }
 
-#btobqclmfj .gt_column_spanner_outer:first-child {
+#frixmckdcy .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#btobqclmfj .gt_column_spanner_outer:last-child {
+#frixmckdcy .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#btobqclmfj .gt_column_spanner {
+#frixmckdcy .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -4415,11 +4415,11 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   width: 100%;
 }
 
-#btobqclmfj .gt_spanner_row {
+#frixmckdcy .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#btobqclmfj .gt_group_heading {
+#frixmckdcy .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4445,7 +4445,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   text-align: left;
 }
 
-#btobqclmfj .gt_empty_group_heading {
+#frixmckdcy .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -4460,15 +4460,15 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   vertical-align: middle;
 }
 
-#btobqclmfj .gt_from_md > :first-child {
+#frixmckdcy .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#btobqclmfj .gt_from_md > :last-child {
+#frixmckdcy .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#btobqclmfj .gt_row {
+#frixmckdcy .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4487,7 +4487,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   overflow-x: hidden;
 }
 
-#btobqclmfj .gt_stub {
+#frixmckdcy .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4500,7 +4500,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#btobqclmfj .gt_stub_row_group {
+#frixmckdcy .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -4514,15 +4514,15 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   vertical-align: top;
 }
 
-#btobqclmfj .gt_row_group_first td {
+#frixmckdcy .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#btobqclmfj .gt_row_group_first th {
+#frixmckdcy .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#btobqclmfj .gt_summary_row {
+#frixmckdcy .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4532,16 +4532,16 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#btobqclmfj .gt_first_summary_row {
+#frixmckdcy .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_first_summary_row.thick {
+#frixmckdcy .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#btobqclmfj .gt_last_summary_row {
+#frixmckdcy .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4551,7 +4551,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_grand_summary_row {
+#frixmckdcy .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4561,7 +4561,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#btobqclmfj .gt_first_grand_summary_row {
+#frixmckdcy .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4571,7 +4571,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-top-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_last_grand_summary_row_top {
+#frixmckdcy .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4581,11 +4581,11 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_striped {
+#frixmckdcy .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#btobqclmfj .gt_table_body {
+#frixmckdcy .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -4594,7 +4594,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-bottom-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_footnotes {
+#frixmckdcy .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4608,7 +4608,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_footnote {
+#frixmckdcy .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -4617,7 +4617,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#btobqclmfj .gt_sourcenotes {
+#frixmckdcy .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4631,7 +4631,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   border-right-color: #D3D3D3;
 }
 
-#btobqclmfj .gt_sourcenote {
+#frixmckdcy .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -4639,72 +4639,72 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
   padding-right: 5px;
 }
 
-#btobqclmfj .gt_left {
+#frixmckdcy .gt_left {
   text-align: left;
 }
 
-#btobqclmfj .gt_center {
+#frixmckdcy .gt_center {
   text-align: center;
 }
 
-#btobqclmfj .gt_right {
+#frixmckdcy .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#btobqclmfj .gt_font_normal {
+#frixmckdcy .gt_font_normal {
   font-weight: normal;
 }
 
-#btobqclmfj .gt_font_bold {
+#frixmckdcy .gt_font_bold {
   font-weight: bold;
 }
 
-#btobqclmfj .gt_font_italic {
+#frixmckdcy .gt_font_italic {
   font-style: italic;
 }
 
-#btobqclmfj .gt_super {
+#frixmckdcy .gt_super {
   font-size: 65%;
 }
 
-#btobqclmfj .gt_footnote_marks {
+#frixmckdcy .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#btobqclmfj .gt_asterisk {
+#frixmckdcy .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#btobqclmfj .gt_indent_1 {
+#frixmckdcy .gt_indent_1 {
   text-indent: 5px;
 }
 
-#btobqclmfj .gt_indent_2 {
+#frixmckdcy .gt_indent_2 {
   text-indent: 10px;
 }
 
-#btobqclmfj .gt_indent_3 {
+#frixmckdcy .gt_indent_3 {
   text-indent: 15px;
 }
 
-#btobqclmfj .gt_indent_4 {
+#frixmckdcy .gt_indent_4 {
   text-indent: 20px;
 }
 
-#btobqclmfj .gt_indent_5 {
+#frixmckdcy .gt_indent_5 {
   text-indent: 25px;
 }
 
-#btobqclmfj .katex-display {
+#frixmckdcy .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#btobqclmfj div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#frixmckdcy div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -4788,18 +4788,18 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
 <section id="variantes-de-pondération-du-matching-spécifications-alternatives" class="level2" data-number="7.5">
 <h2 data-number="7.5" class="anchored" data-anchor-id="variantes-de-pondération-du-matching-spécifications-alternatives"><span class="header-section-number">7.5</span> Variantes de pondération du matching (spécifications alternatives)</h2>
 <p>En complément de l’appariement génétique original (spécification de référence), deux variantes de pondération approuvées sont disponibles (protocole de révision, décisions figées) :</p>
-<ul class="incremental">
-<li><strong><code>fractional</code></strong> — pour chaque grappe retenue par l’appariement, le poids d’appariement total de la grappe est redistribué uniformément sur <strong>tous</strong> les ménages éligibles interrogés de la grappe (<code>utils/fractional_matching_weights.R</code>). Le poids combiné et le support géographique de chaque grappe sont préservés ; les ménages traités conservent un poids d’appariement de 1. Les données appariées originales et l’allocation par paires restent inchangées.</li>
-<li><strong><code>approx_calibrated</code></strong> (bras 10 km uniquement) — échantillon apparié original dont les poids combinés des contrôles sont recalibrés par entropie relative approchée : minimisation de l’entropie KL sous contraintes |SMD| ≤ 0,1 pour les cinq covariables d’appariement, poids combinés des traités et poids de contrôle total inchangés (<code>utils/entropy_calibration_functions.R</code>). Le dénominateur SMD est celui de la production (écart-type non pondéré du groupe traité dans l’échantillon éligible, fixé entre spécifications). Si les poids originaux satisfont déjà la bande, ils sont conservés à l’identique. La calibration exacte (contraintes d’égalité) est archivée et n’est pas une spécification de production.</li>
+<ul>
+<li><strong><code>fractional</code></strong> — pour chaque grappe retenue par l’appariement, le poids d’appariement total de la grappe est redistribué uniformément sur <strong>tous</strong> les ménages éligibles interrogés de la grappe (<code>utils/weights_fractional.R</code>). Le poids combiné et le support géographique de chaque grappe sont préservés ; les ménages traités conservent un poids d’appariement de 1. Les données appariées originales et l’allocation par paires restent inchangées.</li>
+<li><strong><code>approx_calibrated</code></strong> (bras 10 km uniquement) — échantillon apparié original dont les poids combinés des contrôles sont recalibrés par entropie relative approchée : minimisation de l’entropie KL sous contraintes |SMD| ≤ 0,1 pour les cinq covariables d’appariement, poids combinés des traités et poids de contrôle total inchangés (<code>utils/weights_entropy_calibration.R</code>). Le dénominateur SMD est celui de la production (écart-type non pondéré du groupe traité dans l’échantillon éligible, fixé entre spécifications). Si les poids originaux satisfont déjà la bande, ils sont conservés à l’identique. La calibration exacte (contraintes d’égalité) est archivée et n’est pas une spécification de production.</li>
 </ul>
 <p>Les trois spécifications sont accessibles par un chargeur unique avec un argument explicite, sans commutateur global :</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/jde_matched_weights.R"</span>)</span>
-<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">jde_matched_weights</span>(<span class="dv">2011</span>, <span class="st">"10km"</span>, <span class="st">"original"</span>)          <span class="co"># défaut</span></span>
-<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">jde_matched_weights</span>(<span class="dv">2011</span>, <span class="st">"10km"</span>, <span class="st">"fractional"</span>)</span>
-<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">jde_matched_weights</span>(<span class="dv">2011</span>, <span class="st">"10km"</span>, <span class="st">"approx_calibrated"</span>) <span class="co"># 10 km uniquement</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/weights_load_matched.R"</span>)</span>
+<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">load_matched_weights</span>(<span class="dv">2011</span>, <span class="st">"10km"</span>, <span class="st">"original"</span>)          <span class="co"># défaut</span></span>
+<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">load_matched_weights</span>(<span class="dv">2011</span>, <span class="st">"10km"</span>, <span class="st">"fractional"</span>)</span>
+<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">load_matched_weights</span>(<span class="dv">2011</span>, <span class="st">"10km"</span>, <span class="st">"approx_calibrated"</span>) <span class="co"># 10 km uniquement</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <p>Conventions de colonnes (identiques pour les trois spécifications) : <code>w_svy</code> = poids d’enquête (<code>hv005 / 1e6</code>), <code>weights</code> = poids côté appariement (dépendant de la spécification), et <code>w_all = w_svy × weights</code> = <strong>poids d’estimation</strong>. Les régressions pondérées doivent utiliser <code>w_all</code> (ou l’identité <code>w_svy * weights</code>) et ne jamais re-multiplier <code>w_all</code> par le poids d’enquête. Les analyses fondées sur les paires (sensibilité de Rosenbaum au chapitre 09, diagnostics d’appariement de ce chapitre) continuent d’utiliser l’allocation originale des paires (<code>matching_result_&lt;année&gt;.rds</code>), que ces variantes ne modifient pas. Les poids alternatifs sont régénérés de façon déterministe à partir des données amont finalisées — aucune copie de cache supplémentaire n’est stockée.</p>
@@ -4809,7 +4809,7 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/jde_matched_weights.R"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/weights_load_matched.R"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stderr">
 <pre><code>Warning: le package 'nloptr' a été compilé avec la version R 4.5.2</code></pre>
@@ -4824,17 +4824,17 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
 <span id="cb70-6"><a href="#cb70-6" aria-hidden="true" tabindex="-1"></a>wmean_w <span class="ot">&lt;-</span> <span class="cf">function</span>(x, w) <span class="fu">sum</span>(x <span class="sc">*</span> w) <span class="sc">/</span> <span class="fu">sum</span>(w)</span>
 <span id="cb70-7"><a href="#cb70-7" aria-hidden="true" tabindex="-1"></a>max_smd_w <span class="ot">&lt;-</span> <span class="cf">function</span>(d, den) {</span>
 <span id="cb70-8"><a href="#cb70-8" aria-hidden="true" tabindex="-1"></a>  tr <span class="ot">&lt;-</span> d<span class="sc">$</span>GROUP <span class="sc">==</span> <span class="st">"Treatment"</span></span>
-<span id="cb70-9"><a href="#cb70-9" aria-hidden="true" tabindex="-1"></a>  m_t <span class="ot">&lt;-</span> <span class="fu">apply</span>(<span class="fu">as.matrix</span>(d[tr, JDE_MATCHING_VARIABLES]), <span class="dv">2</span>, wmean_w, <span class="at">w =</span> d<span class="sc">$</span>w_all[tr])</span>
-<span id="cb70-10"><a href="#cb70-10" aria-hidden="true" tabindex="-1"></a>  m_c <span class="ot">&lt;-</span> <span class="fu">apply</span>(<span class="fu">as.matrix</span>(d[<span class="sc">!</span>tr, JDE_MATCHING_VARIABLES]), <span class="dv">2</span>, wmean_w, <span class="at">w =</span> d<span class="sc">$</span>w_all[<span class="sc">!</span>tr])</span>
+<span id="cb70-9"><a href="#cb70-9" aria-hidden="true" tabindex="-1"></a>  m_t <span class="ot">&lt;-</span> <span class="fu">apply</span>(<span class="fu">as.matrix</span>(d[tr, MATCHING_COVARIATES]), <span class="dv">2</span>, wmean_w, <span class="at">w =</span> d<span class="sc">$</span>w_all[tr])</span>
+<span id="cb70-10"><a href="#cb70-10" aria-hidden="true" tabindex="-1"></a>  m_c <span class="ot">&lt;-</span> <span class="fu">apply</span>(<span class="fu">as.matrix</span>(d[<span class="sc">!</span>tr, MATCHING_COVARIATES]), <span class="dv">2</span>, wmean_w, <span class="at">w =</span> d<span class="sc">$</span>w_all[<span class="sc">!</span>tr])</span>
 <span id="cb70-11"><a href="#cb70-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">max</span>(<span class="fu">abs</span>((m_t <span class="sc">-</span> m_c) <span class="sc">/</span> den))</span>
 <span id="cb70-12"><a href="#cb70-12" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb70-13"><a href="#cb70-13" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb70-14"><a href="#cb70-14" aria-hidden="true" tabindex="-1"></a>frac_rows <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
 <span id="cb70-15"><a href="#cb70-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (r <span class="cf">in</span> <span class="fu">c</span>(<span class="st">"10km"</span>, <span class="st">"15km"</span>, <span class="st">"5km"</span>)) {</span>
 <span id="cb70-16"><a href="#cb70-16" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (y <span class="cf">in</span> yrs) {</span>
-<span id="cb70-17"><a href="#cb70-17" aria-hidden="true" tabindex="-1"></a>    o <span class="ot">&lt;-</span> <span class="fu">drop_sfc</span>(<span class="fu">jde_matched_weights</span>(y, r, <span class="st">"original"</span>))</span>
-<span id="cb70-18"><a href="#cb70-18" aria-hidden="true" tabindex="-1"></a>    f <span class="ot">&lt;-</span> <span class="fu">jde_matched_weights</span>(y, r, <span class="st">"fractional"</span>)</span>
-<span id="cb70-19"><a href="#cb70-19" aria-hidden="true" tabindex="-1"></a>    den <span class="ot">&lt;-</span> <span class="fu">jde_smd_denominator</span>(y, r)</span>
+<span id="cb70-17"><a href="#cb70-17" aria-hidden="true" tabindex="-1"></a>    o <span class="ot">&lt;-</span> <span class="fu">drop_sfc</span>(<span class="fu">load_matched_weights</span>(y, r, <span class="st">"original"</span>))</span>
+<span id="cb70-18"><a href="#cb70-18" aria-hidden="true" tabindex="-1"></a>    f <span class="ot">&lt;-</span> <span class="fu">load_matched_weights</span>(y, r, <span class="st">"fractional"</span>)</span>
+<span id="cb70-19"><a href="#cb70-19" aria-hidden="true" tabindex="-1"></a>    den <span class="ot">&lt;-</span> <span class="fu">compute_smd_denominator</span>(y, r)</span>
 <span id="cb70-20"><a href="#cb70-20" aria-hidden="true" tabindex="-1"></a>    o_cl <span class="ot">&lt;-</span> <span class="fu">paste</span>(o<span class="sc">$</span>DHSYEAR, o<span class="sc">$</span>hv001)</span>
 <span id="cb70-21"><a href="#cb70-21" aria-hidden="true" tabindex="-1"></a>    f_cl <span class="ot">&lt;-</span> <span class="fu">paste</span>(f<span class="sc">$</span>DHSYEAR, f<span class="sc">$</span>hv001)</span>
 <span id="cb70-22"><a href="#cb70-22" aria-hidden="true" tabindex="-1"></a>    oc <span class="ot">&lt;-</span> o<span class="sc">$</span>GROUP <span class="sc">==</span> <span class="st">"Control"</span></span>
@@ -4892,10 +4892,10 @@ Figure&nbsp;7.53: Love plot of covariate balance before and after matching
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a>cal_rows <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
 <span id="cb74-2"><a href="#cb74-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (y <span class="cf">in</span> yrs) {</span>
-<span id="cb74-3"><a href="#cb74-3" aria-hidden="true" tabindex="-1"></a>  o <span class="ot">&lt;-</span> <span class="fu">jde_matched_weights</span>(y, <span class="st">"10km"</span>, <span class="st">"original"</span>)</span>
-<span id="cb74-4"><a href="#cb74-4" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> <span class="fu">jde_matched_weights</span>(y, <span class="st">"10km"</span>, <span class="st">"approx_calibrated"</span>)</span>
+<span id="cb74-3"><a href="#cb74-3" aria-hidden="true" tabindex="-1"></a>  o <span class="ot">&lt;-</span> <span class="fu">load_matched_weights</span>(y, <span class="st">"10km"</span>, <span class="st">"original"</span>)</span>
+<span id="cb74-4"><a href="#cb74-4" aria-hidden="true" tabindex="-1"></a>  a <span class="ot">&lt;-</span> <span class="fu">load_matched_weights</span>(y, <span class="st">"10km"</span>, <span class="st">"approx_calibrated"</span>)</span>
 <span id="cb74-5"><a href="#cb74-5" aria-hidden="true" tabindex="-1"></a>  d <span class="ot">&lt;-</span> <span class="fu">attr</span>(a, <span class="st">"cal_diagnostics"</span>)</span>
-<span id="cb74-6"><a href="#cb74-6" aria-hidden="true" tabindex="-1"></a>  den <span class="ot">&lt;-</span> <span class="fu">jde_smd_denominator</span>(y, <span class="st">"10km"</span>)</span>
+<span id="cb74-6"><a href="#cb74-6" aria-hidden="true" tabindex="-1"></a>  den <span class="ot">&lt;-</span> <span class="fu">compute_smd_denominator</span>(y, <span class="st">"10km"</span>)</span>
 <span id="cb74-7"><a href="#cb74-7" aria-hidden="true" tabindex="-1"></a>  tr <span class="ot">&lt;-</span> a<span class="sc">$</span>GROUP <span class="sc">==</span> <span class="st">"Treatment"</span></span>
 <span id="cb74-8"><a href="#cb74-8" aria-hidden="true" tabindex="-1"></a>  oc <span class="ot">&lt;-</span> o<span class="sc">$</span>GROUP <span class="sc">==</span> <span class="st">"Control"</span></span>
 <span id="cb74-9"><a href="#cb74-9" aria-hidden="true" tabindex="-1"></a>  ct <span class="ot">&lt;-</span> a<span class="sc">$</span>w_all[<span class="sc">!</span>tr]</span>

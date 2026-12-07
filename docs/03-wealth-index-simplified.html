@@ -263,7 +263,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <nav id="TOC" role="doc-toc" class="toc-active">
     <h2 id="toc-title">Table of contents</h2>
    
-  <ul class="incremental">
+  <ul>
   <li><a href="#verification-that-rural-wealth-centiles-can-be-derived-from-existing-dhs-data" id="toc-verification-that-rural-wealth-centiles-can-be-derived-from-existing-dhs-data" class="nav-link active" data-scroll-target="#verification-that-rural-wealth-centiles-can-be-derived-from-existing-dhs-data"><span class="header-section-number">5.1</span> Verification that rural wealth centiles can be derived from existing DHS data</a></li>
   <li><a href="#construction-of-rural-wealth-centiles-across-dhs-surveys" id="toc-construction-of-rural-wealth-centiles-across-dhs-surveys" class="nav-link" data-scroll-target="#construction-of-rural-wealth-centiles-across-dhs-surveys"><span class="header-section-number">5.2</span> Construction of rural wealth centiles across DHS surveys</a></li>
   <li><a href="#mics-2018-rural-wealth-centiles" id="toc-mics-2018-rural-wealth-centiles" class="nav-link" data-scroll-target="#mics-2018-rural-wealth-centiles"><span class="header-section-number">5.3</span> MICS 2018: Rural Wealth Centiles</a></li>
@@ -349,7 +349,7 @@ L'objet suivant est masqué depuis 'package:graphics':
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/jde_upstream_checks.R"</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/data_validate_upstream.R"</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>hh21 <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(<span class="st">"data/raw/dhs/DHS_2021/MDHR81DT/MDHR81FL.DTA"</span>)</span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
@@ -580,15 +580,15 @@ Figure&nbsp;5.1: Comparison of original and recomputed rural wealth index percen
 <h2 data-number="5.4" class="anchored" data-anchor-id="alternative-rural-and-longitudinal-wealth-outcomes"><span class="header-section-number">5.4</span> Alternative rural and longitudinal wealth outcomes</h2>
 <p>The PAP-oriented robustness variable <code>wealth_centile_rural_pap</code> uses reconstructed rural-specific centiles for 1997, 2008, 2011 and 2013, and published rural-specific centiles for 2016, MICS 2018 and 2021. It is not a second primary outcome. Reconstruction is approximate, particularly in MIS 2011.</p>
 <p>Pooled <code>score_A</code> (34 indicators, all seven waves) is the principal complementary longitudinal outcome; <code>score_B</code> (72 indicators, 2008–2021) is the richer alternative and is intentionally missing in 1997. Complete-case survey weights sum to one per wave. Indicators use pooled weighted means and SDs; PC1 is the leading eigenvector of the weighted correlation matrix, oriented with a positive electricity loading. One pooled score centering and SD normalization gives each index pooled mean zero and SD one. Scores retain their full precision and fixed scale across waves, without within-wave reranking or standardization. Both include continuous persons per sleeping room.</p>
-<p>The executable chain and required restricted inputs are documented in <a href="documentation/jde_revision/wealth_generation_A.md">Assignment A wealth provenance</a>. Run <code>Rscript --vanilla utils/jde_generate_wealth.R</code> to regenerate the ignored export from raw data. The generator preserves corrected WI_02 reconstruction and final WI_03 rules/PCA; it needs no private score CSV as an upstream dependency. The join below preserves primary outcomes, weights and household keys. MICS export weights are on the original scale; production retains its existing integer truncation after multiplication by one million.</p>
+<p>The executable chain and required restricted inputs are documented in <code>README.md</code>. Run <code>Rscript --vanilla utils/wealth_generate_all.R</code> to regenerate the ignored export from raw data. The generator preserves within-wave rural-only PCA reconstruction (<code>utils/wealth_build_rural_pca.R</code>) and pooled fixed-scale asset indices (<code>utils/wealth_build_pooled_index.R</code>); it needs no private score CSV as an upstream dependency. The join below preserves primary outcomes, weights and household keys. MICS export weights are on the original scale; production retains its existing integer truncation after multiplication by one million.</p>
 <p>MICS caveats remain: electricity includes off-network sources; pit-latrine categories differ; TV/fridge structural skips are treated as nonownership; and electric/gas cooking uses stove type where actual fuel categories are unavailable. Boat is excluded, and bank account enters B only. Agreement of ranks does not remove these measurement differences. Missing pooled scores reflect item nonresponse and remain missing.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/jde_attach_wealth.R"</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/wealth_attach_scores.R"</span>)</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>wealth_score_path <span class="ot">&lt;-</span> <span class="st">"data/derived/wealth_indices/WI03_household_scores_export.csv"</span></span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(wealth_score_path)) {</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">source</span>(<span class="st">"utils/jde_generate_wealth.R"</span>, <span class="at">local =</span> <span class="fu">new.env</span>())</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">source</span>(<span class="st">"utils/wealth_generate_all.R"</span>, <span class="at">local =</span> <span class="fu">new.env</span>())</span>
 <span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>wealth_scores <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(wealth_score_path, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>wealth_years <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">1997</span>, <span class="dv">2008</span>, <span class="dv">2011</span>, <span class="dv">2013</span>, <span class="dv">2016</span>, <span class="dv">2018</span>, <span class="dv">2021</span>)</span>
@@ -627,7 +627,7 @@ Figure&nbsp;5.1: Comparison of original and recomputed rural wealth index percen
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/jde_household_metadata.R"</span>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"utils/data_extract_household_head.R"</span>)</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>metadata_paths <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"1997"</span> <span class="ot">=</span> <span class="st">"data/raw/dhs/DHS_1997/MDHR31DT/MDHR31FL.DTA"</span>,</span>
 <span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"2008"</span> <span class="ot">=</span> <span class="st">"data/raw/dhs/DHS_2008/MDHR51DT/MDHR51FL.DTA"</span>,</span>
