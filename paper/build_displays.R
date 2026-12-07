@@ -90,7 +90,6 @@ buf_comp  <- read_csv("output/sensitivity/buffer_radius_comparison_5_10_15km.csv
 buf_flags <- read_csv("output/sensitivity/buffer_radius_balance_flags.csv", show_col_types = FALSE)
 alt_cf    <- read_csv("output/sensitivity/alternative_counterfactuals_estimates.csv", show_col_types = FALSE)
 perm_dec  <- read_csv("output/sensitivity/permanent_decree_timing_h1.csv", show_col_types = FALSE)
-cic_q     <- read_csv("output/sensitivity/changes_in_changes_quantiles.csv", show_col_types = FALSE)
 rosen_sum <- read_csv("output/sensitivity/rosenbaum_bounds_summary.csv", show_col_types = FALSE)
 rosen_gam <- read_csv("output/sensitivity/rosenbaum_bounds_by_gamma.csv", show_col_types = FALSE)
 mig_wom   <- read_csv("output/migration/women_migration_estimates.csv", show_col_types = FALSE)
@@ -851,39 +850,7 @@ figS2 <- ggplot(buf_plot_df, aes(x = k_lab, y = estimate, colour = radius)) +
 save_pub(figS2, "figS2_buffer_radius_event_study", width = 8.4, height = 6.9)
 
 # ==============================================================================
-# SUPPLEMENT FIGURE S3: Changes-in-Changes Quantile Profile (with 15 km Placebo Caveat)
-# ==============================================================================
-cic_df <- cic_q |>
-  filter(outcome == "wealth_centile_rural_weighted", grepl("^Q", statistic)) |>
-  mutate(
-    quantile = as.integer(sub("^Q", "", statistic)),
-    arm_lab = factor(
-      ifelse(arm == "5km", "5 km buffer (unweighted CiC)", "15 km buffer (unweighted CiC; adverse placebo)"),
-      levels = c("5 km buffer (unweighted CiC)", "15 km buffer (unweighted CiC; adverse placebo)")
-    ),
-    period_lab = ifelse(grepl("main", period), "Main (2008-2021)", "Placebo (1997-2008)")
-  )
-
-figS3 <- ggplot(cic_df, aes(x = quantile, y = estimate, colour = period_lab, fill = period_lab)) +
-  geom_hline(yintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
-  geom_ribbon(aes(ymin = ci_lower, ymax = ci_upper), alpha = 0.16, colour = NA) +
-  geom_line(linewidth = 0.75) +
-  geom_point(size = 1.6) +
-  facet_wrap(~ arm_lab, ncol = 2) +
-  scale_colour_manual(values = c("Main (2008-2021)" = PAL$navy, "Placebo (1997-2008)" = PAL$orange)) +
-  scale_fill_manual(values = c("Main (2008-2021)" = PAL$navy, "Placebo (1997-2008)" = PAL$orange)) +
-  scale_x_continuous(breaks = seq(10, 90, by = 20)) +
-  labs(
-    x = "Wealth distribution quantile",
-    y = "Unweighted CiC effect (centile points; 95% CI)",
-    colour = NULL, fill = NULL
-  ) +
-  theme_pub(9.8)
-
-save_pub(figS3, "figS3_cic_quantiles", width = 8.4, height = 4.1)
-
-# ==============================================================================
-# SUPPLEMENT FIGURE S4: Polished H3 Pooled & Dynamic Plot (PA/EA Support Annotated)
+# SUPPLEMENT FIGURE S3: Polished H3 Pooled & Dynamic Plot (PA/EA Support Annotated)
 # ==============================================================================
 h3_panel_a <- h3_res |>
   filter(effect %in% c("Multi vs common controls", "Strict vs common controls", "Strict - Multi")) |>
@@ -906,7 +873,7 @@ h3_panel_a <- h3_res |>
     )
   )
 
-pS4a <- ggplot(h3_panel_a, aes(x = design, y = estimate, colour = contrast, shape = contrast)) +
+pS3a <- ggplot(h3_panel_a, aes(x = design, y = estimate, colour = contrast, shape = contrast)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0.18, linewidth = 0.65, position = position_dodge(0.5)) +
   geom_point(size = 2.8, position = position_dodge(0.5)) +
@@ -930,7 +897,7 @@ h3_dyn_df <- h3_es |>
   ) |>
   filter(!is.na(estimate))
 
-pS4b <- ggplot(h3_dyn_df, aes(x = k_lab, y = estimate, colour = cat_lab, shape = cat_lab)) +
+pS3b <- ggplot(h3_dyn_df, aes(x = k_lab, y = estimate, colour = cat_lab, shape = cat_lab)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
   geom_vline(xintercept = 5.5, linetype = "dotted", colour = PAL$crimson, linewidth = 0.5) +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high),
@@ -949,8 +916,8 @@ pS4b <- ggplot(h3_dyn_df, aes(x = k_lab, y = estimate, colour = cat_lab, shape =
   theme_pub(9.5) +
   theme(legend.position = "top", axis.text.x = element_text(size = 8.2))
 
-figS4 <- (pS4a / pS4b) + plot_layout(heights = c(1.0, 1.12))
-save_pub(figS4, "figS4_h3_pa_type", width = 8.8, height = 7.2)
+figS3 <- (pS3a / pS3b) + plot_layout(heights = c(1.0, 1.12))
+save_pub(figS3, "figS3_h3_pa_type", width = 8.8, height = 7.2)
 
 # ==============================================================================
 # CANONICAL PUBLICATION TABLES (CSV exports consumed by manuscript & supplement)
