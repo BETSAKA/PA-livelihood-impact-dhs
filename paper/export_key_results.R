@@ -1,10 +1,8 @@
-# Scripted export of the principal results for the supplementary material.
-# Replaces the former hand-maintained summary table.
-# Reads ONLY the validated C-phase exports in output/ (no re-estimation):
+# Scripted export of headline estimates and 80% cluster-robust MDEs.
+# Reads ONLY validated canonical aggregate exports in output/ (no re-estimation):
 #   output/main_results/h1_wealth_primary_estimates.csv  (C01 endpoint 2x2, C03 staggered did2s)
-#   output/main_results/h2_inequality_estimates.csv          (C15 registered signed-z, 2x2 + staggered)
-# MDE at 80% power uses cluster-robust t quantiles with df = G - 1,
-# the same convention as the power chapter (11-power-analysis.qmd).
+#   output/main_results/h2_inequality_estimates.csv      (C15 registered signed-z; C16-C17 corrective SDs)
+# MDE at 80% power uses cluster-robust t quantiles with df = G - 1.
 
 suppressPackageStartupMessages(library(tidyverse))
 
@@ -20,77 +18,101 @@ mde_80 <- function(se, G) (qt(0.975, G - 1) + qt(0.80, G - 1)) * se
 
 pick_h1 <- function(spec, term) {
   r <- h1 |> filter(spec_id == spec, term == !!term)
-  stopifnot(nrow(r) == 1)
+  stopifnot(nrow(r) == 1L)
   r
 }
-pick_h2 <- function(analysis_regex, term) {
+
+pick_h2 <- function(spec, analysis_regex, term) {
   r <- h2 |>
     filter(
-      spec_id == "C15",
+      spec_id == spec,
       grepl(analysis_regex, analysis),
       row_type == "effect",
       term == !!term
     )
-  stopifnot(nrow(r) == 1)
+  stopifnot(nrow(r) == 1L)
   r
 }
 
 rows <- bind_rows(
   pick_h1("C01", "treat_post") |>
     transmute(
-      design = "2x2 DID",
-      outcome = "Wealth percentile",
-      estimate,
-      std_error = std.error,
-      clusters = n_clusters,
-      conf_low = conf.low,
-      conf_high = conf.high
+      spec_id,
+      design = "2x2 DID (2008-2021)",
+      outcome = "Relative rural wealth rank (centiles 0-100)",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Primary registered H1 outcome"
     ),
   pick_h1("C03", "treat_on::1") |>
     transmute(
-      design = "Staggered did2s",
-      outcome = "Wealth percentile",
-      estimate,
-      std_error = std.error,
-      clusters = n_clusters,
-      conf_low = conf.low,
-      conf_high = conf.high
+      spec_id,
+      design = "Staggered did2s (7 waves)",
+      outcome = "Relative rural wealth rank (centiles 0-100)",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Main staggered H1 extension"
     ),
-  pick_h2("endpoint DID", "treat_post") |>
+  pick_h2("C15", "endpoint DID", "treat_post") |>
     transmute(
-      design = "2x2 DID",
-      outcome = "Registered within-cluster z-score",
-      estimate,
-      std_error = std.error,
-      clusters = n_clusters,
-      conf_low = conf.low,
-      conf_high = conf.high
+      spec_id,
+      design = "2x2 DID (2008-2021)",
+      outcome = "Registered signed within-cluster z-score",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Transparency only; not an inequality measure (MDE does not measure inequality power)"
     ),
-  pick_h2("staggered static did2s", "treat_on::1") |>
+  pick_h2("C15", "staggered static did2s", "treat_on::1") |>
     transmute(
-      design = "Staggered did2s",
-      outcome = "Registered within-cluster z-score",
-      estimate,
-      std_error = std.error,
-      clusters = n_clusters,
-      conf_low = conf.low,
-      conf_high = conf.high
+      spec_id,
+      design = "Staggered did2s (7 waves)",
+      outcome = "Registered signed within-cluster z-score",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Transparency only; not an inequality measure (MDE does not measure inequality power)"
+    ),
+  pick_h2("C16", "endpoint DID", "treat_post") |>
+    transmute(
+      spec_id,
+      design = "2x2 DID (2008-2021)",
+      outcome = "Village SD of rural wealth centiles (corrective H2)",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Corrective cluster-level dispersion measure (principal)"
+    ),
+  pick_h2("C16", "staggered static did2s", "treat_on::1") |>
+    transmute(
+      spec_id,
+      design = "Staggered did2s (7 waves)",
+      outcome = "Village SD of rural wealth centiles (corrective H2)",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Corrective cluster-level dispersion measure (principal)"
+    ),
+  pick_h2("C17", "endpoint DID", "treat_post") |>
+    transmute(
+      spec_id,
+      design = "2x2 DID (2008-2021)",
+      outcome = "Village SD of pooled asset Index A (corrective H2)",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Corrective cluster-level dispersion measure (fixed-scale SD)"
+    ),
+  pick_h2("C17", "staggered static did2s", "treat_on::1") |>
+    transmute(
+      spec_id,
+      design = "Staggered did2s (7 waves)",
+      outcome = "Village SD of pooled asset Index A (corrective H2)",
+      estimate, std_error = std.error, clusters = n_clusters,
+      conf_low = conf.low, conf_high = conf.high,
+      note = "Corrective cluster-level dispersion measure (fixed-scale SD)"
     )
 ) |>
   mutate(mde_80 = mde_80(std_error, clusters)) |>
-  select(
-    design,
-    outcome,
-    estimate,
-    std_error,
-    clusters,
-    conf_low,
-    conf_high,
-    mde_80
-  )
+  select(spec_id, design, outcome, estimate, std_error, clusters, conf_low, conf_high, mde_80, note)
 
-stopifnot(nrow(rows) == 4L, all(rows$clusters == c(187, 437, 187, 437)))
+stopifnot(nrow(rows) == 8L, all(rows$clusters == c(187, 437, 187, 437, 187, 437, 187, 437)))
 
 write_csv(rows, "paper/tables/key_results.csv")
-message("Wrote paper/tables/key_results.csv from validated exports")
-print(rows, n = 4)
+message("Wrote paper/tables/key_results.csv from validated canonical exports (8 rows).")
+print(rows |> select(-note), n = 8)
