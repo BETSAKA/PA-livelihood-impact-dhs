@@ -295,7 +295,7 @@ make_wave_map <- function(yr, panel_title) {
         face = "bold", size = 10, hjust = 0.5, colour = PAL$dark,
         margin = margin(t = 2, b = 3)
       ),
-      panel.border = element_rect(colour = "#CCCCCC", fill = NA, linewidth = 0.45),
+      panel.border = element_blank(),
       legend.position = "none",
       plot.margin = margin(3, 3, 3, 3)
     )
@@ -319,31 +319,31 @@ legend_panel <- ggplot() +
   annotate("text", x = 2.0, y = 1.5, label = "Excluded (urban or pre-2008)", size = 3.0, hjust = 0, colour = "#444444") +
   theme_void() +
   theme(
-    panel.background = element_rect(fill = "#FAFAFA", colour = "#CCCCCC", linewidth = 0.45),
+    panel.background = element_rect(fill = "#FAFAFA", colour = NA),
     plot.margin = margin(18, 4, 3, 4)
   )
 
 row_label_panel <- function(txt) {
   ggplot() +
     annotate("text", x = 0.5, y = 0.5, label = txt, angle = 90, fontface = "bold",
-             size = 3.8, colour = PAL$dark) +
+             size = 3.7, colour = PAL$dark) +
     theme_void() +
     theme(plot.margin = margin(0, 0, 0, 0))
 }
 
-row1 <- (row_label_panel("2\u00d72 DID") |
+row1 <- (row_label_panel("Baseline design: 2\u00d72 DID") |
            make_wave_map(1997, "DHS 1997") |
            make_wave_map(2008, "DHS 2008") |
            make_wave_map(2021, "DHS 2021") |
            legend_panel) +
-  plot_layout(widths = c(0.16, 1, 1, 1, 1.08))
+  plot_layout(widths = c(0.18, 1, 1, 1, 1.08))
 
-row2 <- (row_label_panel("Staggered DID") |
+row2 <- (row_label_panel("Added for staggered DID") |
            make_wave_map(2011, "MIS 2011") |
            make_wave_map(2013, "MIS 2013") |
            make_wave_map(2016, "MIS 2016") |
            make_wave_map(2018, "MICS 2018")) +
-  plot_layout(widths = c(0.16, 1, 1, 1, 1.08))
+  plot_layout(widths = c(0.18, 1, 1, 1, 1.08))
 
 fig2 <- (row1 / row2) +
   plot_annotation(
@@ -367,7 +367,7 @@ if (file.exists("paper/figures/fig3_theory_of_change.svg") && requireNamespace("
   webshot2::webshot(
     tf_html,
     "paper/figures/fig3_theory_of_change.png",
-    vwidth = 1120, vheight = 720, zoom = 2.5, cliprect = "viewport"
+    vwidth = 1120, vheight = 700, zoom = 2.5, cliprect = "viewport"
   )
   unlink(tf_html)
   stopifnot(file.exists("paper/figures/fig3_theory_of_change.png"),
@@ -686,14 +686,13 @@ p6b <- ggplot(sens_pooled, aes(x = estimate, y = spec, colour = design, shape = 
   labs(
     title = "B. Fixed-scale pooled asset indices (separate scale: pooled SD units)",
     x = "Estimated effect (pooled asset-index standard deviations; 95% CI)",
-    y = NULL, colour = NULL, shape = NULL,
-    caption = "*Approximate post-match calibration concentrates 2011 control weights (~34% in one cluster).\nDotted lines in Panel A mark Primary 10 km benchmark estimates."
+    y = NULL, colour = NULL, shape = NULL
   ) +
   theme_pub(9.8) +
   theme(panel.grid.major.y = element_blank(), legend.position = "none")
 
-fig6 <- (p6a / p6b) + plot_layout(heights = c(3.2, 1.3))
-save_pub(fig6, "fig6_h1_sensitivity", width = 9.0, height = 7.6)
+fig6 <- (p6a / p6b) + plot_layout(heights = c(3.2, 1.25))
+save_pub(fig6, "fig6_h1_sensitivity", width = 9.0, height = 7.4)
 
 # ==============================================================================
 # FIGURE 7: Exploratory Selective In-/Out-Migration & Stayer Sensitivity
@@ -786,14 +785,13 @@ p7c <- ggplot(stayer_df, aes(x = estimate, y = short_lab)) +
   coord_cartesian(xlim = c(-4, 30)) +
   labs(
     title = "C. Descriptive H1 sensitivity: restricting to long-term residents (2008-2021)",
-    x = "Relative rural wealth rank (centile points; 95% CI)", y = NULL,
-    caption = "All exploratory migration outcomes are null (endpoint BH p \u2265 0.71; staggered BH p = 0.91; placebo Holm p = 1.00).\nPanel C conditions on post-treatment residence history of women aged 15-49; repeated cross-sections cannot observe whole-household out-migration."
+    x = "Relative rural wealth rank (centile points; 95% CI)", y = NULL
   ) +
   theme_pub(9.5) +
   theme(panel.grid.major.y = element_blank())
 
-fig7 <- (p7a / p7b / p7c) + plot_layout(heights = c(1.35, 1.05, 1.12))
-save_pub(fig7, "fig7_migration_and_stayers", width = 8.6, height = 7.7)
+fig7 <- (p7a / p7b / p7c) + plot_layout(heights = c(1.35, 1.05, 1.05))
+save_pub(fig7, "fig7_migration_and_stayers", width = 8.6, height = 7.4)
 
 # ==============================================================================
 # SUPPLEMENT FIGURE S2: Event-Study Comparison Across 5 km, 10 km, 15 km
@@ -878,12 +876,11 @@ figS3 <- ggplot(cic_df, aes(x = quantile, y = estimate, colour = period_lab, fil
   labs(
     x = "Wealth distribution quantile",
     y = "Unweighted CiC effect (centile points; 95% CI)",
-    colour = NULL, fill = NULL,
-    caption = "Exploratory unweighted Changes-in-Changes (qte::CiC). At 15 km, the 1997-2008 placebo ATE is +19.5 (SE 1.9), precluding causal interpretation."
+    colour = NULL, fill = NULL
   ) +
   theme_pub(9.8)
 
-save_pub(figS3, "figS3_cic_quantiles", width = 8.4, height = 4.3)
+save_pub(figS3, "figS3_cic_quantiles", width = 8.4, height = 4.1)
 
 # ==============================================================================
 # SUPPLEMENT FIGURE S4: Polished H3 Pooled & Dynamic Plot (PA/EA Support Annotated)
@@ -947,14 +944,13 @@ pS4b <- ggplot(h3_dyn_df, aes(x = k_lab, y = estimate, colour = cat_lab, shape =
   labs(
     title = "B. Pooled staggered event study by IUCN category (unestimable strict bins omitted)",
     x = "Years relative to earliest legal protection instrument (2-year bins)",
-    y = "Rural wealth rank (centile points; 95% CI)", colour = NULL, shape = NULL,
-    caption = "Strict PAs have zero observations in 5 of 10 non-reference bins (-7/-6, -5/-4, +4/+5, +8/+9, \u2265+10) and only 1-3 EAs in estimable bins."
+    y = "Rural wealth rank (centile points; 95% CI)", colour = NULL, shape = NULL
   ) +
   theme_pub(9.5) +
   theme(legend.position = "top", axis.text.x = element_text(size = 8.2))
 
-figS4 <- (pS4a / pS4b) + plot_layout(heights = c(1.0, 1.15))
-save_pub(figS4, "figS4_h3_pa_type", width = 8.8, height = 7.4)
+figS4 <- (pS4a / pS4b) + plot_layout(heights = c(1.0, 1.12))
+save_pub(figS4, "figS4_h3_pa_type", width = 8.8, height = 7.2)
 
 # ==============================================================================
 # CANONICAL PUBLICATION TABLES (CSV exports consumed by manuscript & supplement)
