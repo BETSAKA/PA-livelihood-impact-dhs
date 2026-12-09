@@ -353,26 +353,36 @@ fig2 <- (row1 / row2) +
 save_pub(fig2, "fig2_survey_exposure_map", width = 9.4, height = 7.4)
 
 # ==============================================================================
-# FIGURE 3: Render Editable Conceptual DAG SVG -> PNG (300 DPI equivalent)
+# FIGURE 3: Render Editable Draw.io SVG (.drawio.svg) -> PNG (300 DPI equivalent)
 # ==============================================================================
-if (file.exists("paper/figures/fig3_theory_of_change.svg") && requireNamespace("webshot2", quietly = TRUE)) {
-  svg_txt <- paste(readLines("paper/figures/fig3_theory_of_change.svg", warn = FALSE), collapse = "\n")
+fig3_src <- "paper/figures/fig3_theory_of_change.drawio.svg"
+if (file.exists(fig3_src) && requireNamespace("webshot2", quietly = TRUE)) {
+  svg_txt <- paste(readLines(fig3_src, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  # Strip optional XML/DOCTYPE prolog written by Draw.io before embedding in HTML
+  svg_inline <- sub("^[\\s\\S]*?(<svg\\b)", "\\1", svg_txt, perl = TRUE)
+  # Read intrinsic SVG dimensions (adapts automatically if resized in Draw.io)
+  svg_tag <- regmatches(svg_inline, regexpr("<svg[^>]*>", svg_inline, perl = TRUE))
+  w_m <- regmatches(svg_tag, regexpr('\\bwidth="([0-9.]+)', svg_tag, perl = TRUE))
+  h_m <- regmatches(svg_tag, regexpr('\\bheight="([0-9.]+)', svg_tag, perl = TRUE))
+  svg_w <- if (length(w_m) && nzchar(w_m)) ceiling(as.numeric(sub('^width="', "", w_m))) else 1120L
+  svg_h <- if (length(h_m) && nzchar(h_m)) ceiling(as.numeric(sub('^height="', "", h_m))) else 700L
+
   html_txt <- paste0(
     "<!DOCTYPE html><html><head><meta charset='utf-8'>",
-    "<style>html,body{margin:0;padding:0;background:#fff;overflow:hidden;}</style>",
-    "</head><body>", svg_txt, "</body></html>"
+    "<style>html,body{margin:0;padding:0;background:#fff;overflow:hidden;}svg{display:block;}</style>",
+    "</head><body>", svg_inline, "</body></html>"
   )
   tf_html <- tempfile(fileext = ".html")
-  writeLines(html_txt, tf_html)
+  writeLines(html_txt, tf_html, useBytes = TRUE)
   webshot2::webshot(
     tf_html,
     "paper/figures/fig3_theory_of_change.png",
-    vwidth = 1120, vheight = 700, zoom = 2.5, cliprect = "viewport"
+    vwidth = svg_w, vheight = svg_h, zoom = 2.5, cliprect = "viewport"
   )
   unlink(tf_html)
   stopifnot(file.exists("paper/figures/fig3_theory_of_change.png"),
             file.info("paper/figures/fig3_theory_of_change.png")$size > 10000)
-  message("Rendered fig3_theory_of_change.png from editable SVG.")
+  message(sprintf("Rendered fig3_theory_of_change.png (%dx%d @ 2.5x) from %s.", svg_w, svg_h, fig3_src))
 }
 
 # ==============================================================================
