@@ -90,6 +90,7 @@ buf_comp  <- read_csv("output/sensitivity/buffer_radius_comparison_5_10_15km.csv
 buf_flags <- read_csv("output/sensitivity/buffer_radius_balance_flags.csv", show_col_types = FALSE)
 alt_cf    <- read_csv("output/sensitivity/alternative_counterfactuals_estimates.csv", show_col_types = FALSE)
 perm_dec  <- read_csv("output/sensitivity/permanent_decree_timing_h1.csv", show_col_types = FALSE)
+coll_2008 <- read_csv("output/sensitivity/collective_2008_timing_h1.csv", show_col_types = FALSE)
 rosen_sum <- read_csv("output/sensitivity/rosenbaum_bounds_summary.csv", show_col_types = FALSE)
 rosen_gam <- read_csv("output/sensitivity/rosenbaum_bounds_by_gamma.csv", show_col_types = FALSE)
 mig_wom   <- read_csv("output/migration/women_migration_estimates.csv", show_col_types = FALSE)
@@ -620,6 +621,8 @@ sens_centiles <- bind_rows(
   pick_row(alt_cf,  grepl("Entropy balancing", analysis) & term == "treat_post","Entropy balancing (no matching)",   "2. Counterfactuals & legal timing", "2x2 Endpoint (2008-2021)"),
   pick_row(alt_cf,  grepl("Default GenMatch.*static", analysis) & term == "treat_on::1", "Default GenMatch",         "2. Counterfactuals & legal timing", "Staggered (7 waves)"),
   pick_row(perm_dec,grepl("permanent staggered static", analysis) & term == "treat_on::1","Permanent decrees only",  "2. Counterfactuals & legal timing", "Staggered (7 waves)"),
+  pick_row(coll_2008,grepl("2x2 DID", analysis) & term == "treat_post",                 "Collective 2008 order\u2020", "2. Counterfactuals & legal timing", "2x2 Endpoint (2008-2021)"),
+  pick_row(coll_2008,grepl("staggered static", analysis) & term == "treat_on::1",       "Collective 2008 order\u2020", "2. Counterfactuals & legal timing", "Staggered (7 waves)"),
 
   # Group 3: Spatial buffer width
   pick_row(buf_comp, radius == "15 km" & grepl("endpoint", analysis),  "15 km buffer", "3. Spatial buffer width", "2x2 Endpoint (2008-2021)"),
@@ -1135,11 +1138,13 @@ tableS5 <- bind_rows(
     transmute(spec_id, group = paste0("Buffer ", radius), analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters),
   perm_dec |> filter(grepl("static", analysis, ignore.case = TRUE)) |>
     transmute(spec_id, group = "Timing", analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters),
+  coll_2008 |> filter(row_type == "effect") |>
+    transmute(spec_id, group = "Timing", analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters),
   h1_meas |> filter(spec_id %in% c("C22", "C23", "C24"), term %in% c("treat_post", "treat_on::1")) |>
     transmute(spec_id, group = "No regression controls", analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters)
 ) |>
   mutate(across(c(estimate, se, conf_low, conf_high), ~ round(.x, 3)), p_value = fmt_p(p_value))
-stopifnot(nrow(tableS5) == 14L)
+stopifnot(nrow(tableS5) == 16L)
 write_csv(tableS5, "paper/tables/tableS5_buffers_nocov_timing.csv")
 
 # S6: Rosenbaum summary (primary weighted outcome with Gamma=1.0, 1.5, 2.0 upper-bound p)

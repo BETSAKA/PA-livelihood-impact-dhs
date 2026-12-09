@@ -4771,3 +4771,89 @@ prep_sc$counts
 - **Design effectivement monocohorte.** Sous datation permanente, l'adoption échelonnée s'effondre sur une seule cohorte observée (2015) : l'event-study ne peut pas soutenir des dynamiques fines et les binnes « −6 à −5 », « 4 à 5 », « 8 à 9 » et « 10 et plus » (indices −3, +2, +4 et +5) sont **non estimables** par construction (aucune observation) ; elles ne sont ni tracées ni rapportées comme des zéros.
 - **Pré-periods non propres.** Les AP redatées en cohorte 2015 incluent celles datées 2009 et 2014 dans le scénario principal (décisions collectives, protections temporaires) : leurs observations 2008–2013 peuvent donc correspondre à des années de protection ou de gestion temporaires déjà effectives. Les coefficients de pré-period du scénario permanent ne sont pas des pré-tendances « non traitées » au sens propre et sous-estiment, le cas échéant, les écarts au contrefactuel non traité.
 - **Portée.** L'exercice explore la sensibilité des estimations au moment retenu de l'entrée en traitement ; il ne date pas le début opérationnel de la protection et n'identifie pas d'effet distinct du statut permanent. Aucune affirmation directionnelle sur un biais n'est possible sans hypothèse d'identification supplémentaire.
+
+## Sensibilité à la datation du traitement : arrêté collectif de 2008 (`18633/2008`)
+
+En symétrie du test sur les décrets permanents (borne tardive), cette section évalue la sensibilité des résultats H1 à une **borne précoce** faisant débuter le traitement dès l'arrêté interministériel collectif de protection temporaire n° 18633/2008 (17 octobre 2008, publié au JO le 10 novembre 2008), rattaché par proxy SAPM à 34 des 52 AP éligibles (ainsi qu'aux 5 arrêtés site-spécifiques du 2 décembre 2008, publiés au JO le 15 décembre 2008).
+
+Comme toutes les grappes rurales traitées de ces 39 AP dans l'enquête DHS 2008 ont été enquêtées à partir du 20 décembre 2008 (donc après la signature et la publication au JO), cette variante place l'ensemble des 39 AP de 2008 en **cohorte 2008** (entrée en traitement antérieure à l'enquête DHS 2008, DHS 1997 devenant l'unique vague pré-traitement), tandis que les 13 AP postérieures à 2008 conservent leur date de signature vérifiée et la règle du 1er juin du reste de l'étude. L'appartenance `GROUP` (`Treatment` / `Control` / `Excluded`) étant strictement identique entre les classifications principale et *blanket* sur l'ensemble des 3 175 grappes × 7 vagues (`0` divergence), **aucun ré-appariement n'est nécessaire**.
+
+```{r}
+#| label: c2008-scenario-run
+#| message: false
+#| warning: false
+source("utils/pa_collective_2008_scenario.R")
+
+c2008_inv <- pa_c2008_verify_invariance()
+c2008_res <- pa_c2008_run_estimations(export = TRUE)
+
+c2008_res$cohort_support |>
+  gt() |>
+  fmt_number(columns = -cohort, decimals = 0) |>
+  cols_label(
+    cohort = "Cohorte",
+    n_pas = "AP",
+    n_waves_before = "Vagues avant",
+    n_waves_after = "Vagues après",
+    n_hh_before = "Ménages avant",
+    n_hh_after = "Ménages après",
+    n_cl_before = "Grappes avant",
+    n_cl_after = "Grappes après"
+  ) |>
+  tab_caption("Support des cohortes sous datation par l'arrêté collectif de 2008 (cohorte 2008 antérieure à DHS 2008)")
+```
+
+```{r}
+#| label: c2008-scenario-estimates
+#| message: false
+#| warning: false
+c2008_summary <- c2008_res$estimates |>
+  filter(row_type == "effect") |>
+  transmute(
+    Spécification = analysis,
+    Coefficient = estimate,
+    `É.-t.` = std.error,
+    `IC 95 %` = sprintf("[%+.2f, %+.2f]", conf.low, conf.high),
+    `p` = p.value,
+    N = n_obs,
+    Grappes = n_clusters
+  )
+
+c2008_summary |>
+  gt() |>
+  fmt_number(columns = c(Coefficient, `É.-t.`), decimals = 2) |>
+  fmt_number(columns = p, decimals = 3) |>
+  fmt_number(columns = c(N, Grappes), decimals = 0) |>
+  tab_caption("Effets H1 (centile de richesse rurale, 10 km) sous datation par l'arrêté collectif de 2008")
+```
+
+```{r}
+#| label: c2008-scenario-es-figure
+#| message: false
+#| warning: false
+#| fig-cap: "Event-study H1 (did2s, binnes de 2 ans) sous datation par l'arrêté collectif de 2008 (référence −2/−1 fixée à 0 ; seulement 2 grappes traitées dans la binne de référence)."
+c2008_es_df <- c2008_res$estimates |>
+  filter(row_type == "effect_dynamic") |>
+  mutate(
+    bin = sub("^rel_year_2yr2::", "", term),
+    bin = factor(bin, levels = setdiff(pa_c2008_es_levels, "never"))
+  )
+
+ggplot(c2008_es_df, aes(bin, estimate)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey45") +
+  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0.2, colour = "#2C5282") +
+  geom_point(size = 2.6, colour = "#2C5282") +
+  scale_x_discrete(labels = pa_c2008_bin_label) +
+  labs(
+    x = "Année relative au traitement (binnes de 2 ans)",
+    y = "Effet estimé (centiles de richesse)",
+    title = "Event-study H1 — arrêté collectif de 2008 (avant DHS 2008)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+```
+
+Deux constats ressortent de cette borne précoce :
+
+- **Perte du placebo 1997–2008 et estimation 2×2 1997–2021.** DHS 2008 devenant post-traitement pour 31 des 35 grappes traitées, le test placebo 1997–2008 n'est plus disponible et le 2×2 pré-post propre devient **1997–2021**, qui reste positif mais imprécis (**+8,67 centiles**, é.-t. 8,33, *p* = 0,300 ; 128 grappes).
+- **Effondrement du support de base échelonné.** Dans le `did2s` à 7 vagues, l'effet statique passe à **−2,45 centiles** (é.-t. 7,64, *p* = 0,749), car toute la ligne de base pré-traitement de la cohorte 2008 (39 AP sur 52) repose sur **8 grappes en DHS 1997** (253 ménages, 11 ans avant l'arrêté), tandis que les vagues 2008 et 2013 entrent dans la période post-traitement. Aucune estimation n'étaye un appauvrissement généralisé, mais la significativité du gain échelonné principal dépend du choix de dater l'entrée en traitement au premier acte nominatif plutôt qu'à l'arrêté collectif de 2008.
