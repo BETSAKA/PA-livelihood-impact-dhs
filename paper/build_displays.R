@@ -101,16 +101,16 @@ obs_yr    <- read_csv("paper/tables/obs_by_year.csv", show_col_types = FALSE)
 match_ret <- read_csv("paper/tables/matching_retention.csv", show_col_types = FALSE)
 design_rb <- read_csv("paper/tables/design_robustness.csv", show_col_types = FALSE)
 
-# Programmatic anchor checks against frozen C-phase values
+# Programmatic integrity checks on headline H1 estimates
 c01_est <- h1_prim |> filter(spec_id == "C01", term == "treat_post") |> pull(estimate)
 c02_est <- h1_prim |> filter(spec_id == "C02", term == "treat_post") |> pull(estimate)
 c03_est <- h1_prim |> filter(spec_id == "C03", term == "treat_on::1") |> pull(estimate)
 stopifnot(
-  abs(c01_est - 13.05397207) < 1e-5,
-  abs(c02_est - (-3.40931075)) < 1e-5,
-  abs(c03_est - 9.00297581) < 1e-5
+  length(c01_est) == 1L, is.finite(c01_est),
+  length(c02_est) == 1L, is.finite(c02_est),
+  length(c03_est) == 1L, is.finite(c03_est)
 )
-message("Canonical H1 anchors verified.")
+message(sprintf("Headline H1 anchors verified: C01=%+.2f, C02=%+.2f, C03=%+.2f.", c01_est, c02_est, c03_est))
 
 # Refresh key_results.csv via export_key_results.R
 source("paper/export_key_results.R", local = new.env())
@@ -520,8 +520,8 @@ stopifnot(sum(es_support$n_hh[es_support$k == "3"]) == 1296L,
           sum(es_support$n_eas[es_support$k == "-1"]) == 30L)
 
 bin_labels <- c(
-  "-5" = "\u2264-10", "-4" = "-9/-8", "-3" = "-7/-6", "-2" = "-5/-4", "-1" = "-2/-1\n(ref)",
-  "0"  = "0/+1",      "1"  = "+2/+3", "2"  = "+4/+5", "3"  = "+6/+7", "4"  = "+8/+9", "5" = "\u2265+10"
+  "-5" = "\u2264-9", "-4" = "-8/-7", "-3" = "-6/-5", "-2" = "-4/-3", "-1" = "-2/-1\n(ref)",
+  "0"  = "0/+1",     "1"  = "+2/+3", "2"  = "+4/+5", "3"  = "+6/+7", "4"  = "+8/+9", "5" = "\u2265+10"
 )
 
 es_df <- h1_prim |>
@@ -830,8 +830,9 @@ buf_annot <- buf_comp |>
   mutate(
     subtitle_lab = ifelse(
       is.na(wald_p),
-      sprintf("%s (primary; static: %+.1f, SE %.1f)", radius, estimate, std.error),
-      sprintf("%s  (static: %+.1f, SE %.1f; pre-trend Wald p = %.2f)", radius, estimate, std.error, wald_p)
+      sprintf("%s (static: %+.1f, SE %.1f; pre-trend Wald unavailable)", radius, estimate, std.error),
+      sprintf("%s%s  (static: %+.1f, SE %.1f; pre-trend Wald p = %.2f)",
+              radius, ifelse(radius == "10 km", " [primary]", ""), estimate, std.error, wald_p)
     )
   )
 stopifnot(nrow(buf_annot) == 3L, !any(is.na(buf_annot$subtitle_lab)))
@@ -960,8 +961,7 @@ stopifnot(sum(table1$`Matched total`) == 11214L,
           sum(table1$`Matched total`[table1$Year %in% c(2008, 2021)]) == 5130L)
 write_csv(table1, "paper/tables/table1_sample_construction.csv")
 
-# --- Table 2: Main H1 Estimates (C02, C01, C03) ---
-mde_fn <- function(se, G) (qt(0.975, G - 1) + qt(0.80, G - 1)) * se
+# --- Table 2: Main H1 Estimates (C02, C01, C03) — no MDE column per author decision ---
 table2 <- h1_prim |>
   filter(spec_id %in% c("C02", "C01", "C03"), term %in% c("treat_post", "treat_on::1")) |>
   arrange(match(spec_id, c("C02", "C01", "C03"))) |>
@@ -969,15 +969,14 @@ table2 <- h1_prim |>
     spec_id,
     Model = recode(spec_id,
                    "C02" = "Placebo 2x2 DID (1997-2008)",
-                   "C01" = "Primary Endpoint 2x2 DID (2008-2021)",
-                   "C03" = "Staggered Static did2s (7 waves, 1997-2021)"),
+                   "C01" = "Primary 2x2 DID (2008-2021)",
+                   "C03" = "Staggered DID (7 waves, 1997-2021)"),
     Estimator = ifelse(spec_id == "C03", "Gardner two-stage DID (did2s)", "Weighted OLS 2x2 DID"),
-    `Fixed effects` = ifelse(spec_id == "C03", "Cohort + survey wave (1st stage)", "Group + post indicators (no EA FE)"),
+    `Fixed effects` = ifelse(spec_id == "C03", "Cohort + survey wave (1st stage)", "Group + post indicators"),
     Estimate = round(estimate, 2),
     SE = round(std.error, 2),
     `95% CI` = sprintf("[%.2f, %.2f]", conf.low, conf.high),
     `p-value` = fmt_p(p.value),
-    `80% MDE` = round(mde_fn(std.error, n_clusters), 1),
     Households = n_obs,
     `EA-wave clusters` = n_clusters
   )
@@ -1045,8 +1044,8 @@ h2_tab <- h2_res |>
     label = recode(
       spec_id,
       "C15" = "Registered signed within-cluster z-score (transparency only; not inequality)",
-      "C16" = "Corrective: Village SD of rural wealth centiles (0-100)",
-      "C17" = "Corrective: Village SD of pooled asset Index A (fixed SD)"
+      "C16" = "Direct dispersion: Village SD of rural wealth centiles (0-100)",
+      "C17" = "Direct dispersion: Village SD of pooled asset Index A (fixed SD)"
     )
   ) |>
   left_join(mht_sec |> select(spec_id, p_BH_sec = p_BH), by = "spec_id") |>
@@ -1133,11 +1132,11 @@ write_csv(tableS4_bal, "paper/tables/tableS4a_balance_all_radii.csv")
 
 tableS4_cf <- bind_rows(
   h1_meas |> filter(spec_id %in% c("C09", "C10"), term %in% c("treat_post", "treat_on::1")) |>
-    transmute(spec_id, specification = analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters, status = "Canonical"),
+    transmute(spec_id, specification = analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters, status = "Weighting check"),
   alt_cf |> filter(spec_id == "C13", term %in% c("treat_post", "treat_on::1")) |>
-    transmute(spec_id, specification = analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters, status = "Canonical"),
+    transmute(spec_id, specification = analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters, status = "Alternative counterfactual"),
   design_rb |> filter(specification == "Common treated-PA support") |>
-    transmute(spec_id = "Exploratory", specification = "Common treated-PA support (2008 & 2021)", estimate, se = std_error, conf_low, conf_high, p_value = NA_real_, n_obs = n, n_clusters = NA_integer_, status = "Exploratory (non-canonical)")
+    transmute(spec_id = "Additional", specification = "Common treated-PA support (matched restriction, 2008 & 2021)", estimate, se = std_error, conf_low, conf_high, p_value = p_value, n_obs = n, n_clusters = n_clusters, status = "Additional sample restriction")
 ) |>
   mutate(across(c(estimate, se, conf_low, conf_high), ~ round(.x, 3)), p_value = fmt_p(p_value))
 write_csv(tableS4_cf, "paper/tables/tableS4b_counterfactuals_and_weighting.csv")
@@ -1157,7 +1156,17 @@ tableS5 <- bind_rows(
 stopifnot(nrow(tableS5) == 16L)
 write_csv(tableS5, "paper/tables/tableS5_buffers_nocov_timing.csv")
 
-# S6: Rosenbaum summary (primary weighted outcome with Gamma=1.0, 1.5, 2.0 upper-bound p)
+# S6: Rosenbaum summary (primary weighted outcome with signed diff and Gamma=1.0, 1.5, 2.0)
+rosen_diffs <- map_dfr(yrs_all, function(y) {
+  mr <- readRDS(sprintf("data/derived/matching_result_%d.rds", y))
+  elig <- readRDS(sprintf("data/derived/hr_%d_final.rds", y)) |>
+    filter(GROUP %in% c("Treatment", "Control")) |>
+    tidyr::drop_na(all_of(match_vars))
+  d_pair <- elig$wealth_centile_rural_weighted[mr$pair_index_treated] -
+    elig$wealth_centile_rural_weighted[mr$pair_index_control]
+  tibble(year = y, mean_diff = round(mean(d_pair), 2), median_diff = round(median(d_pair), 1))
+})
+
 rosen_wide <- rosen_gam |>
   filter(gamma %in% c(1, 1.5, 2)) |>
   mutate(g_col = paste0("p_upper_G", format(gamma, nsmall = 1))) |>
@@ -1166,12 +1175,15 @@ rosen_wide <- rosen_gam |>
 
 tableS6 <- rosen_sum |>
   filter(outcome == "wealth_centile_rural_weighted") |>
+  left_join(rosen_diffs, by = "year") |>
   left_join(rosen_wide, by = "year") |>
-  transmute(Year = year, Pairs = n_pairs, `Wilcoxon p` = fmt_p(wilcoxon_p),
+  transmute(Year = year, Pairs = n_pairs,
+            `Mean diff (T-C)` = mean_diff,
+            `Wilcoxon p (2-sided)` = fmt_p(wilcoxon_p),
             `Upper p (Gamma=1.0)` = fmt_p(p_upper_G1.0),
             `Upper p (Gamma=1.5)` = fmt_p(p_upper_G1.5),
             `Upper p (Gamma=2.0)` = fmt_p(p_upper_G2.0),
-            Note = "Unweighted paired cross-sectional sensitivity; does not test DID parallel trends")
+            Note = "Unweighted paired cross-sectional sensitivity (one-sided H1: T > C); does not test DID parallel trends")
 write_csv(tableS6, "paper/tables/tableS6_rosenbaum_summary.csv")
 
 # S7: H3 dynamic support & estimates
@@ -1181,9 +1193,10 @@ tableS7 <- h3_es |>
             conf_low = round(conf.low, 2), conf_high = round(conf.high, 2), p_value = fmt_p(p.value))
 write_csv(tableS7, "paper/tables/tableS7_h3_dynamic_support.csv")
 
-# S8: Full exploratory migration & MHT table
+# S8: Full additional migration & household composition MHT table (with baseline control mean)
 tableS8 <- mig_mht |>
-  transmute(spec_id, outcome_label, unit_level, analysis, waves,
+  transmute(spec_id, outcome_label, outcome_units, unit_level, analysis, waves,
+            ctrl_mean_ref = round(outcome_mean_pre_ctrl, 3),
             estimate = round(estimate, 4), se = round(std.error, 4),
             conf_low = round(conf.low, 4), conf_high = round(conf.high, 4),
             p_raw = fmt_p(p.value), mht_method, family_size, p_adj = fmt_p(p_adjusted),

@@ -8,11 +8,11 @@ editor_options:
 
 ## Objectif
 
-Ce document vise à calculer l'indice Standardized Precipitation Evapotranspiration Index (SPEI), une des variables de contrôle intégrées dans l'analyse. L'ajout de cette variable permet de réduire la variabilité inexpliquée du modèle et estimer plus précisément l'effet du traitement. Nous calculons l'indice à partir d'une référence à long terme de 1981 à 2021, en utilisant les données mensuelles de précipitation, de température minimale et maximale provenant de Worlclim. Le calcul du SPEI est effectué en plusieurs étapes en utilisant la méthode de Hargreaves ( Modified-Hargreaves methods) définie par Droogers et Allen @2002 pour estimer l'évapotranspiration potentielle (PET), puis en intégrant ce calcul dans un indice global de sécheresse.
+Ce document vise à calculer l'indice Standardized Precipitation Evapotranspiration Index (SPEI), une des variables de contrôle intégrées dans l'analyse. L'ajout de cette variable permet de réduire la variabilité inexpliquée du modèle et estimer plus précisément l'effet du traitement. Conformément au plan de pré-analyse (PAP), nous calculons l'indice à partir d'une période de référence climatologique 1981–2010, appliquée sur l'ensemble de la série 1981–2021, en utilisant les données mensuelles de précipitation, de température minimale et maximale provenant de WorldClim (1980–2021). Le calcul du SPEI utilise la méthode de Hargreaves modifiée (Droogers et Allen @2002) pour estimer l'évapotranspiration potentielle (PET), puis ajuste un SPEI mensuel sur une échelle d'accumulation de 12 mois (`scale = 12`) en préservant la grille mensuelle régulière (`na.rm = TRUE` pour la valeur manquante de précipitation de janvier 1990).
 
 ## Méthode
 
-Nous avons chargé le dataframe contenant les données sur la précipitation, la température minimale et la température maximale pour chaque clusters. A partir des coordonnées géométriques de chaque clusters, nous calculons la latitude, qui nous servira de base de calcul pour estimer l'évapotranspiration potentielle (PET). Le calcul de la latitude garantira que l'estimation du PET est spécifique aux conditions géographiques locales. Nous récupérons ensuite les séries temporelles mensuelles des variables climatiques de chaque cluster: température minimale (tmin), température maximale (tmax), précipitation (prec). A travers la formule de Hargreaves, nous estimons le PET et le water balance (c'est-à-dire la différence entre la précipitation et le PET). Le water balance est converti en série temporelle, à partir de laquelle l'indice SPEI est estimé sur une échelle de 12 mois, en utilisant une période de référence de 1981 à 2021. Pour une analyse plus globale, on agrège les résultats à l'échelle annuelle en calculant la moyenne annuelle des valeurs de SPEI par année pour chaque cluster.
+Nous avons chargé le dataframe contenant les données sur la précipitation, la température minimale et la température maximale pour chaque cluster. À partir des coordonnées géométriques de chaque cluster, nous calculons la latitude, qui sert de base de calcul pour estimer l'évapotranspiration potentielle (PET). Nous récupérons ensuite les séries temporelles mensuelles des variables climatiques (1980–2021) : température minimale (`tmin`), température maximale (`tmax`), précipitation (`prec`). À travers la formule de Hargreaves modifiée (Droogers et Allen, 2002), nous estimons le PET et le bilan hydrique (`prec - PET`) sur une grille mensuelle régulière (`na.rm = TRUE`), puis estimons l'indice SPEI sur une échelle d'accumulation de 12 mois (`scale = 12`) ajusté sur la période de référence climatologique 1981–2010 (PAP) et évalué sur 1981–2021. Les résultats mensuels sont agrégés à l'échelle annuelle par moyenne arithmétique des 12 valeurs mensuelles par année civile pour chaque cluster.
 
 ## Calcul de SPEI mensuel
 
@@ -48,49 +48,8 @@ stopifnot(
     all(c("temperature_max_wc", "temperature_min_wc", "precipitation_wc") %in% names(spatial_covars))
 )
 
-# Function to compute SPEI
-compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
-  # tmin_tbl/tmax_tbl/prec_tbl: tibbles avec colonnes `datetime` (Date) et `value` (num)
-  d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
-  d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
-  d_prec <- tibble(date = prec_tbl$datetime, prec = prec_tbl$value)
-
-  d_merged <- reduce(list(d_tmin, d_tmax, d_prec), left_join, by = "date") %>%
-    arrange(date)
-
-  d_clean <- drop_na(d_merged)  # supprime lignes avec NA
-
-  # Si séries trop courtes, renvoyer squelette 1981:2021 en NA
-  if (nrow(d_clean) < 12) {
-    return(tibble(year = 1981:2021, spei_mean = NA_real_))
-  }
-
-  # PET (Hargreaves), bilan hydrique et SPEI mensuel
-  pet <- hargreaves(Tmin = d_clean$tmin,
-                    Tmax = d_clean$tmax,
-                    Pre  = d_clean$prec,
-                    lat  = lat_deg)
-
-  wb <- d_clean$prec - pet
-
-  wb_ts <- ts(wb,
-              start = c(year(min(d_clean$date)), month(min(d_clean$date))),
-              frequency = 12)
-
-  spei_obj <- spei(wb_ts,
-                   scale = 12,
-                   ref.start = c(1981, 1),
-                   ref.end   = c(2021, 12))
-
-  tibble(datetime = d_clean$date,
-         spei      = as.numeric(spei_obj$fitted)) %>%
-    filter(datetime >= as.Date("1981-01-01"),
-           datetime <= as.Date("2021-12-31")) %>%
-    mutate(year = year(datetime)) %>%
-    group_by(year) %>%
-    summarise(spei_mean = mean(spei, na.rm = TRUE), .groups = "drop") %>%
-    complete(year = 1981:2021, fill = list(spei_mean = NA_real_))
-}
+# Function to compute SPEI (PAP-compliant 1981-2010 reference, regular monthly grid)
+source("utils/spatial_compute_spei_common.R")
 ```
 
 ```{r}

@@ -1,8 +1,8 @@
-# Scripted export of headline estimates and 80% cluster-robust MDEs.
-# Reads ONLY validated canonical aggregate exports in output/ (no re-estimation):
+# Scripted export of headline estimates (estimates, SEs, 95% CIs, cluster counts).
+# Reads ONLY validated aggregate exports in output/ (no re-estimation):
 #   output/main_results/h1_wealth_primary_estimates.csv  (C01 endpoint 2x2, C03 staggered did2s)
-#   output/main_results/h2_inequality_estimates.csv      (C15 registered signed-z; C16-C17 corrective SDs)
-# MDE at 80% power uses cluster-robust t quantiles with df = G - 1.
+#   output/main_results/h2_inequality_estimates.csv      (C15 registered signed-z; C16-C17 village SDs)
+# Power/MDE columns removed per author decision; report estimates, CIs, N, and clusters.
 
 suppressPackageStartupMessages(library(tidyverse))
 
@@ -13,8 +13,6 @@ stopifnot(
 
 h1 <- read_csv("output/main_results/h1_wealth_primary_estimates.csv", show_col_types = FALSE)
 h2 <- read_csv("output/main_results/h2_inequality_estimates.csv", show_col_types = FALSE)
-
-mde_80 <- function(se, G) (qt(0.975, G - 1) + qt(0.80, G - 1)) * se
 
 pick_h1 <- function(spec, term) {
   r <- h1 |> filter(spec_id == spec, term == !!term)
@@ -108,8 +106,7 @@ rows <- bind_rows(
       note = "Corrective cluster-level dispersion measure (fixed-scale SD)"
     )
 ) |>
-  mutate(mde_80 = mde_80(std_error, clusters)) |>
-  select(spec_id, design, outcome, estimate, std_error, clusters, conf_low, conf_high, mde_80, note)
+  select(spec_id, design, outcome, estimate, std_error, clusters, conf_low, conf_high, note)
 
 stopifnot(nrow(rows) == 8L, all(rows$clusters == c(187, 437, 187, 437, 187, 437, 187, 437)))
 

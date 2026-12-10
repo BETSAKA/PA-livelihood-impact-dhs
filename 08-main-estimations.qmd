@@ -675,8 +675,22 @@ h1_primary_results <- bind_rows(
            n_clusters = n_distinct(dat2$cluster_uid)),
   broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
     mutate(spec_id = "C04", analysis = "Staggered event study (2-yr bins)",
+           row_type = "effect",
            n_obs = nobs(did2s_es_2yr),
-           n_clusters = n_distinct(dat2$cluster_uid))
+           n_clusters = n_distinct(dat2$cluster_uid)),
+  {
+    w10 <- fixest::wald(did2s_es_2yr, keep = "^rel_year_2yr2::-[2-5]$")
+    tibble(
+      term = "joint_pretrend_bins_-5_to_-2",
+      estimate = NA_real_, std.error = NA_real_,
+      statistic = as.numeric(w10$stat), p.value = as.numeric(w10$p),
+      conf.low = NA_real_, conf.high = NA_real_,
+      spec_id = "C04", analysis = "10 km - joint pretrend test (Wald, pretreatment bins)",
+      row_type = "wald_test",
+      n_obs = nobs(did2s_es_2yr),
+      n_clusters = n_distinct(dat2$cluster_uid)
+    )
+  }
 ) %>%
   mutate(
     outcome = yvar,

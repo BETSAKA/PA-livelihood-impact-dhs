@@ -1,7 +1,7 @@
 # =====================================================================
-# Précalcul du SPEI annuel (échelle 12, référence 1981–2021) pour
-# l'ensemble des grappes DHS au tampon de 15 km — produit
-# data/derived/spatial_covars_spei_staggered_15km.rds
+# Précalcul du SPEI annuel (échelle 12, référence 1981–2010, grille
+# mensuelle régulière na.rm = TRUE) pour l'ensemble des grappes DHS au
+# tampon de 15 km — produit data/derived/spatial_covars_spei_staggered_15km.rds
 #
 # Entrée : extraction long format au tampon de 15 km
 # (spatial_covars_staggered_15km.rds : worldclim tmin/tmax/précipitations
@@ -30,6 +30,7 @@
 library(SPEI) # Calcul de l'indice SPEI
 library(tidyverse) # Manipulation de données
 library(sf) # Géométries des grappes
+source("utils/spatial_compute_spei_common.R")
 
 argv <- commandArgs(trailingOnly = TRUE)
 in_path <- if (length(argv) >= 1) {
@@ -152,83 +153,15 @@ clusters_sf <- sf::st_as_sf(
 ) |>
   dplyr::mutate(lat = LATNUM)
 
-# ---- SPEI (identique au bloc 15 km du chapitre 09) ------------------
-compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
-  d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
-  d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
-  d_prec <- tibble(date = prec_tbl$datetime, prec = prec_tbl$value)
-
-  d_merged <- reduce(list(d_tmin, d_tmax, d_prec), left_join, by = "date") %>%
-    arrange(date)
-
-  d_clean <- drop_na(d_merged)
-
-  if (nrow(d_clean) < 12) {
-    return(tibble(year = 1981:2021, spei_mean = NA_real_))
-  }
-
-  pet <- SPEI::hargreaves(
-    Tmin = d_clean$tmin,
-    Tmax = d_clean$tmax,
-    Pre = d_clean$prec,
-    lat = lat_deg
-  )
-
-  wb <- d_clean$prec - pet
-
-  wb_ts <- ts(
-    wb,
-    start = c(
-      lubridate::year(min(d_clean$date)),
-      lubridate::month(min(d_clean$date))
-    ),
-    frequency = 12
-  )
-
-  spei_obj <- SPEI::spei(
-    wb_ts,
-    scale = 12,
-    ref.start = c(1981, 1),
-    ref.end = c(2021, 12)
-  )
-
-  tibble(datetime = d_clean$date, spei = as.numeric(spei_obj$fitted)) |>
-    filter(
-      datetime >= as.Date("1981-01-01"),
-      datetime <= as.Date("2021-12-31")
-    ) |>
-    mutate(year = lubridate::year(datetime)) |>
-    group_by(year) |>
-    summarise(spei_mean = mean(spei, na.rm = TRUE), .groups = "drop") |>
-    tidyr::complete(year = 1981:2021, fill = list(spei_mean = NA_real_))
-}
-
+# ---- SPEI (référence 1981–2010, grille mensuelle régulière) ---------
 t0 <- Sys.time()
-cat(">> calcul SPEI (", format(t0), ")...\n")
-spei_list <- vector("list", nrow(clusters_sf))
-for (i in seq_len(nrow(clusters_sf))) {
-  r <- clusters_sf[i, ]
-  s <- compute_spei_annual(
-    tmin_tbl = r$temperature_min_wc[[1]],
-    tmax_tbl = r$temperature_max_wc[[1]],
-    prec_tbl = r$precipitation_wc[[1]],
-    lat_deg = r$lat
-  )
-  spei_list[[i]] <- tibble(
-    datetime = as.Date(paste0(s$year, "-01-01")),
-    variable = "spei_scale12_mean",
-    unit = "annual",
-    value = s$spei_mean
-  )
-  if (i %% 250 == 0 || i == nrow(clusters_sf)) {
-    cat(sprintf(
-      ">> %d/%d grappes (%.1f min)\n",
-      i,
-      nrow(clusters_sf),
-      as.numeric(difftime(Sys.time(), t0, units = "mins"))
-    ))
-  }
-}
+cat(">> calcul SPEI 15 km (réf. 1981–2010,", format(t0), ")...\n")
+spei_list <- compute_spei_all_clusters(
+  clusters_sf,
+  ref_start = c(1981, 1),
+  ref_end = c(2010, 12),
+  scale = 12L
+)
 clusters_sf <- clusters_sf |> dplyr::mutate(spei_wc = spei_list)
 
 # ---- garde-fous et sauvegarde ---------------------------------------

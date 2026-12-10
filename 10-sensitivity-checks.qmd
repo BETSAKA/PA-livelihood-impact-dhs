@@ -800,49 +800,8 @@ stopifnot(
 cat("SPEI 5km :", nrow(spatial_covars_5km),
     "grappes chargées depuis data/derived_robustness\n")
 
-# Function to compute SPEI
-compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
-  # tmin_tbl/tmax_tbl/prec_tbl: tibbles avec colonnes `datetime` (Date) et `value` (num)
-  d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
-  d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
-  d_prec <- tibble(date = prec_tbl$datetime, prec = prec_tbl$value)
-
-  d_merged <- reduce(list(d_tmin, d_tmax, d_prec), left_join, by = "date") %>%
-    arrange(date)
-
-  d_clean <- drop_na(d_merged)  # supprime lignes avec NA
-
-  # Si séries trop courtes, renvoyer squelette 1981:2021 en NA
-  if (nrow(d_clean) < 12) {
-    return(tibble(year = 1981:2021, spei_mean = NA_real_))
-  }
-
-  # PET (Hargreaves), bilan hydrique et SPEI mensuel
-  pet <- hargreaves(Tmin = d_clean$tmin,
-                    Tmax = d_clean$tmax,
-                    Pre  = d_clean$prec,
-                    lat  = lat_deg)
-
-  wb <- d_clean$prec - pet
-
-  wb_ts <- ts(wb,
-              start = c(year(min(d_clean$date)), month(min(d_clean$date))),
-              frequency = 12)
-
-  spei_obj <- spei(wb_ts,
-                   scale = 12,
-                   ref.start = c(1981, 1),
-                   ref.end   = c(2021, 12))
-
-  tibble(datetime = d_clean$date,
-         spei      = as.numeric(spei_obj$fitted)) %>%
-    filter(datetime >= as.Date("1981-01-01"),
-           datetime <= as.Date("2021-12-31")) %>%
-    mutate(year = year(datetime)) %>%
-    group_by(year) %>%
-    summarise(spei_mean = mean(spei, na.rm = TRUE), .groups = "drop") %>%
-    complete(year = 1981:2021, fill = list(spei_mean = NA_real_))
-}
+# Function to compute SPEI (PAP-compliant 1981-2010 reference, regular monthly grid)
+source("utils/spatial_compute_spei_common.R")
 
 # Latitude géodésique depuis la géométrie (centroïde)
 spatial_covars_spei_5km <- spatial_covars_5km %>%
@@ -2416,49 +2375,8 @@ Cette partie calcule l'évolution annuelle du SPEI, à l'échelle de 12 mois, po
 # Load data 
 spatial_covars_15km <- read_rds("data/derived/spatial_covars_staggered_15km.rds")
 
-# Function to compute SPEI
-compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
-  # tmin_tbl/tmax_tbl/prec_tbl: tibbles avec colonnes `datetime` (Date) et `value` (num)
-  d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
-  d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
-  d_prec <- tibble(date = prec_tbl$datetime, prec = prec_tbl$value)
-
-  d_merged <- reduce(list(d_tmin, d_tmax, d_prec), left_join, by = "date") %>%
-    arrange(date)
-
-  d_clean <- drop_na(d_merged)  # supprime lignes avec NA
-
-  # Si séries trop courtes, renvoyer squelette 1981:2021 en NA
-  if (nrow(d_clean) < 12) {
-    return(tibble(year = 1981:2021, spei_mean = NA_real_))
-  }
-
-  # PET (Hargreaves), bilan hydrique et SPEI mensuel
-  pet <- hargreaves(Tmin = d_clean$tmin,
-                    Tmax = d_clean$tmax,
-                    Pre  = d_clean$prec,
-                    lat  = lat_deg)
-
-  wb <- d_clean$prec - pet
-
-  wb_ts <- ts(wb,
-              start = c(year(min(d_clean$date)), month(min(d_clean$date))),
-              frequency = 12)
-
-  spei_obj <- spei(wb_ts,
-                   scale = 12,
-                   ref.start = c(1981, 1),
-                   ref.end   = c(2021, 12))
-
-  tibble(datetime = d_clean$date,
-         spei      = as.numeric(spei_obj$fitted)) %>%
-    filter(datetime >= as.Date("1981-01-01"),
-           datetime <= as.Date("2021-12-31")) %>%
-    mutate(year = year(datetime)) %>%
-    group_by(year) %>%
-    summarise(spei_mean = mean(spei, na.rm = TRUE), .groups = "drop") %>%
-    complete(year = 1981:2021, fill = list(spei_mean = NA_real_))
-}
+# Function to compute SPEI (PAP-compliant 1981-2010 reference, regular monthly grid)
+source("utils/spatial_compute_spei_common.R")
 
 # Latitude géodésique depuis la géométrie (centroïde)
 spatial_covars_spei_15km <- spatial_covars_15km %>%
