@@ -187,79 +187,81 @@ The pre-analysis plan (PAP) was preregistered on the Open Science Framework in N
 
 pap_concordance <- tibble::tribble(
   ~Component, ~Preregistered, ~Implemented, ~Status,
+
   "Primary outcome (H1)",
-    "Rural wealth percentile derived from a rural-only PCA wealth index",
-    "Survey-weighted wealth centiles (1-100) calculated within the national
-    rural household distribution using published national wealth scores
-    (hv271 / wscore). In MIS 2016, MICS 2018, and DHS 2021, the published
-    national score for rural households is an exact positive linear
-    rescaling of the published rural-specific PCA score (hv271a / wscorer),
-    making survey-weighted rural centiles mathematically equivalent (100%
-    exact agreement in 2016 and 2018; 99.974% in 2021, with 4/15,364
-    households differing by 1 centile from 5-decimal storage rounding).
-    MIS 2013 also embeds separate urban and rural scoring weights in hv271
-    despite not releasing hv271a, whereas DHS 1997, DHS 2008, and MIS 2011
-    use a single pooled urban-rural PCA. For these earlier waves, empirical
-    robustness is tested via rural-only PCA reconstructions (C05).
-    Fixed-scale pooled asset indices provide complementary longitudinal
-    measures (C06-C08).",
-    "Preregistered outcome; mathematically equivalent in 2016-2021, empirically tested via C05 for 1997-2013",
+    "Rural wealth centiles derived from a rural-only PCA wealth index.",
+    "Survey-weighted rural wealth centiles derived from published wealth indices. These are equivalent to rural-specific indices for 2016, 2018 and 2021. Sensitivity to alternative rural-only indices is assessed for earlier surveys. Two fixed-scale asset indices complement the analysis.",
+    "Preregistered outcome with measurement adaptations (S3).",
+
   "Primary comparison",
-    "Matched two-period DID (DHS 2008-2021) and pre-treatment placebo (DHS 1997-2008)",
-    "Implemented directly (C01, C02).",
-    "Preregistered",
+    "Matched 2x2 DID (2008-2021) and pre-treatment placebo (1997-2008).",
+    "Implemented as specified.",
+    "Preregistered.",
+
   "Spatial exposure and PA exclusions",
-    "Rural survey clusters within 10 km of terrestrial PAs created after 2008 (excluding pre-2008 PAs), with 5 km and 15 km checks",
-    "Same 10 km threshold and 5/15 km checks. Treatment dates reconstructed from verifiable site-specific legal instruments. Rivière Nosivolo (WDPAID 555697874) excluded from treated and control pools for linear river geometry; post-registration sensitivity including Nosivolo added.",
-    "Radius preregistered; legal dating and Nosivolo exclusion documented in S2",
-  "Matching specification and diagnostics",
-    "Genetic matching on five year-2000 geographical covariates (forest cover rate, elevation, slope, population density, travel time to cities), |SMD| <= 0.10 target, calipers, Q-Q plots, and inspection of excluded observations",
-    "Wave-specific 1:1 greedy genetic allocation without replacement (custom implementation retaining 100% of eligible treated HHs with adaptive caliper widening) on tree cover area (ha), elevation (m), slope (degrees), mean WorldPop pixel count, and travel time (min). Default GenMatch, unmatched adjusted DID, entropy balancing, Q-Q plots (chapter 06), excluded-observation summaries, and 3-stage overlap plots reported.",
-    "Preregistered method; custom implementation and covariate units audited in S4",
-  "Control variables and SPEI",
-    "Five 2000 geographical covariates, household head sex and age, and prior-year SPEI (1981-2010 reference period)",
-    "Exact same covariates and single prior-year SPEI (spei_wc_n_1, 1981-2010 reference period).",
-    "Preregistered",
+    "Rural households within 10 km of newly established terrestrial PAs, excluding areas near pre-2008 PAs. Sensitivity checks at 5 and 15 km.",
+    "Preregistered distances retained. Treatment dates reconstructed from site-specific legal instruments. Rivière Nosivolo excluded because of its river-corridor geometry and included in a sensitivity analysis.",
+    "Preregistered exposure definition with adaptations (S2).",
+
+  "Matching and balance diagnostics",
+    "Genetic matching on five geographical covariates measured in 2000, with calipers, standardized mean differences below 0.10, Q-Q plots and examination of excluded observations.",
+    "Wave-specific genetic matching without replacement, adapted to retain all eligible treated households. Balance and overlap diagnostics, alternative matching procedures and weighting strategies are reported.",
+    "Preregistered method with implementation adaptations (S4).",
+
+  "Control variables",
+    "Five baseline geographical covariates, household head sex and age, and prior-year SPEI using the 1981-2010 reference period.",
+    "Implemented as specified.",
+    "Preregistered.",
+
   "Inference and clustering",
-    "Weighted DID combining sampling and matching weights; standard errors clustered at the enumeration area (EA) level",
-    "Implemented as EA-by-survey-wave clustering in repeated cross-sections (BJS Theorem 3 conservative cluster-robust variance for staggered BJS; cluster-robust WLS for separate untreated pre-trends; heteroskedasticity-robust HC1 SEs for cluster-level H2). Regional clustering and TWFE wild cluster score bootstrap added.",
-    "Preregistered; repeated-cross-section clustering and additional inference checks in S5",
-  "Conditional staggered extension",
-    "Conditional on insufficient statistical power in 2x2 DHS: add intermediate MIS waves using a staggered DID estimator (citing Borusyak, Jaravel & Spiess)",
-    "Implemented with MIS 2011, 2013, 2016 plus harmonized and cleaned MICS 2018 (1,532 non-interviewed records removed) using Borusyak, Jaravel & Spiess (2024) imputation via didimputation 0.6.0 (GitHub commit e378dc1). Gardner's (2022) did2s is retained in S5 robustness and HonestDiD.",
-    "Anticipated conditional extension; MICS 2018 added; BJS primary and Gardner retained in S5",
-  "Statistical power and MDEs",
-    "Prospective 2x2 power calculation reported in PAP (conditioning the MIS extension)",
-    "Original calculation did not account for cluster-level correlation; preserved with audit in replication package (11-power-analysis.qmd). Omitted from publication in favor of estimates, 95% CIs, sample sizes, and cluster counts.",
-    "Preserved in replication package; omitted from publication (details below)",
+    "DID regressions combining sampling and matching weights, with standard errors clustered at the survey cluster level.",
+    "Standard errors clustered by survey cluster and wave, with appropriate variance estimators for staggered DID and cluster-level outcomes. Alternative clustering and bootstrap inference are examined.",
+    "Preregistered approach with additional inference checks (S5).",
+
+  "Staggered DID extension",
+    "Inclusion of intermediate MIS waves if the primary 2x2 DID provides insufficient statistical power, using the estimator of Borusyak et al.",
+    "MIS 2011, 2013 and 2016 and MICS 2018 incorporated into a staggered DID using the BJS estimator. Gardner's estimator is retained for complementary analyses.",
+    "Anticipated extension, with an additional survey wave (S5).",
+
+  "Statistical power",
+    "Prospective power calculation for the primary 2x2 DID.",
+    "The original calculation and a revised calculation accounting for cluster-level correlation are retained in the replication package. Statistical uncertainty is reported through confidence intervals.",
+    "Documented in the replication package.",
+
   "Pseudo-panel analysis (PAP Sec. 4.3.3)",
-    "Synthetic cohort pseudo-panel by province, head birth-year quartile, and head sex",
-    "Implemented and retained in replication package (10-sensitivity-checks.qmd; 48 cohorts across 6 waves excluding MIS 2013 which lacks region identifiers), omitted from main paper due to small cell sizes and incomplete wave coverage.",
-    "Implemented in replication package; omitted from main paper",
+    "Synthetic cohorts defined by province, household head birth-year quartile and sex.",
+    "Implemented across six survey waves. Limited cohort sizes and incomplete geographical information constrain the analysis.",
+    "Reported in the replication package.",
+
   "Heterogeneous effects (PAP Sec. 4.3.5)",
-    "Interaction checks by household head sex, head age, and climate (SPEI)",
-    "Implemented and retained in replication package (10-sensitivity-checks.qmd; 6 waves excluding MICS 2018; no robust interaction effects detected), not promoted to main tables.",
-    "Implemented in replication package; omitted from main paper",
+    "Heterogeneity by household head sex, age and climatic conditions.",
+    "Implemented across six survey waves. No robust patterns of heterogeneity emerge.",
+    "Reported in the replication package.",
+
   "H2: Local wealth inequality",
-    "Signed within-cluster wealth z-score",
-    "Signed z-score reproduced for transparency only (its construction forces unweighted within-cluster mean 0 and variance 1). Evaluated substantively via two additional cluster-level SD outcomes (rural centile SD and Pooled Index A SD).",
-    "Construct correction documented in S6",
+    "Standardized within-cluster household wealth score.",
+    "Preregistered estimates reported for transparency. Two direct measures of within-cluster wealth dispersion address the limitations of the original indicator.",
+    "Adapted outcome measures (S6).",
+
   "H3: Protection strictness",
-    "Heterogeneity by governance model proxied by IUCN strict (II-IV) vs multiple-use (V-VI) categories",
-    "Formal IUCN proxy retained in a single pooled common-control regression with direct contrast test (fixing separate-subsample comparison). Only 4 strict PAs enter the sample.",
-    "Preregistered proxy; pooled estimator documented in S6",
+    "Differences in effects between strict and multiple-use PAs, using IUCN categories as a proxy for governance.",
+    "Preregistered classification retained. Effects are estimated using a common control group and formally compared. Limited coverage of strict PAs constrains inference.",
+    "Preregistered hypothesis with adapted estimation (S6).",
+
   "Multiple hypothesis testing",
-    "Benjamini-Hochberg (BH) adjustment for secondary tests (exact test groupings not uniquely fixed in PAP)",
-    "Explicit operational test groups: registered secondary outcomes (m = 2, BH), additional H2 dispersion outcomes (m = 2, BH), and non-preregistered migration outcomes (m = 7, BH for 2x2 DID (2008-2021) and Staggered DID; Holm for 2x2 Placebo DID (1997-2008)).",
-    "Operational reporting convention documented in S6 and S7",
+    "Benjamini-Hochberg adjustment for secondary hypotheses.",
+    "Benjamini-Hochberg adjustments applied separately to the preregistered secondary hypotheses, additional inequality measures and migration outcomes. Holm adjustments applied to migration placebo tests.",
+    "Preregistered principle with explicit test groupings (S6-S7).",
+
   "Migration and household composition",
-    "Excluded from control variables as a potential post-treatment outcome",
-    "Remains excluded from controls; analysed as non-preregistered additional outcomes (7 indicators + descriptive female residence-history sensitivity) using the same evaluation design.",
-    "Additional non-preregistered analysis (S7)",
-  "Rosenbaum bounds and added sensitivities",
-    "Rosenbaum sensitivity bounds proposed in PAP",
-    "Implemented as unweighted cross-sectional paired Wilcoxon bounds (limits noted in S5). Added: robustness battery across eight DID estimator classes, FE/exclusion/inference checks, HonestDiD parallel-trends sensitivity, legal timing chronologies, Nosivolo and early-2008 PA sensitivities, and common treated-PA support.",
-    "Rosenbaum implemented with cross-sectional limits; added sensitivities labelled non-preregistered (S2, S4, S5)"
+    "Migration excluded from control variables because it may be affected by PA creation.",
+    "Migration remains excluded from controls. Seven migration and demographic outcomes and a residence-history sensitivity analysis complement the primary analysis.",
+    "Additional analyses (S7).",
+
+  "Sensitivity analyses",
+    "Rosenbaum sensitivity bounds.",
+    "Rosenbaum bounds reported with their limitations. Additional checks examine alternative DID estimators, parallel-trends assumptions, matching, weighting, treatment timing, sample composition and statistical inference.",
+    "Preregistered and additional analyses (S2, S4-S5)."
 )
 
 style_sup_table(
@@ -274,31 +276,37 @@ style_sup_table(
 
 ## Conditional staggered extension and omission of power calculations
 
-In the registered PAP, adding intermediate MIS waves and estimating a staggered DID model was made conditional on insufficient statistical power in the two-period DHS comparison. The prospective power calculation in the PAP did not account for intra-cluster correlation across survey enumeration areas; an audit accounting for EA-level clustering is preserved in the replication package (`11-power-analysis.qmd`) alongside the original PAP. Following established guidance distinguishing prospective design planning from post-estimation inference, we do not report prospective or revised power/MDE tables in the manuscript or these Supplementary Materials. Instead, we report point estimates, 95% confidence intervals, household sample sizes, and survey cluster counts for every specification. Because the two-period matched sample spans only 187 EA-wave clusters and yields wide confidence intervals, implementing the anticipated staggered extension (with MIS 2011, 2013, 2016 and harmonized MICS 2018) materially improves precision while allowing direct examination of dynamic pre- and post-designation patterns.
+Our PAP anticipated including intermediate MIS waves if the primary 2x2 DID provided insufficient statistical power. The original power calculation did not account for intra-cluster correlation. Both the original and revised calculations are available in the replication package (11-power-analysis.qmd). Given the wide confidence intervals obtained with the two DHS waves, we extend the analysis to include MIS 2011, 2013 and 2016, as well as MICS 2018. This improves the precision of our estimates and allows us to examine how effects evolve following PA creation.
 
-Following the PAP, our reference staggered DID estimator is the imputation estimator of @Borusyak2024 (BJS), implemented via `didimputation` v0.6.0 (pinned at GitHub commit `e378dc1`: `remotes::install_github("kylebutts/didimputation@e378dc1")`). Pinning this commit is essential for reproducibility: CRAN releases through v0.5.1 (including v0.3.0 and v0.5.1) contained a weighting bug (GitHub Issue #33) that scaled the design matrix by `w` before forming `Z0` and `Z1`, squaring weights in the untreated Gram matrix and distorting standard errors under non-uniform weights (by +3.0% under fractional matching weights and up to −24.8% on 2-year post-treatment horizons). Commit `e378dc1` resolves Issue #33 and matches exact WLS BJS to machine precision (`< 1e-9`). A thin wrapper (`utils/bjs_imputation.R`) enforces the v0.6.0 version guard and adds only two strictly necessary extensions not natively supported by `did_imputation()`: (i) 2-year binned untreated-sample pre-trend regressions with cluster-robust joint Wald $F$-tests (BJS §4.3; Issue #31), and (ii) the full $M \times M$ BJS Theorem 3 covariance matrix for multi-target H3 contrasts (`Strict − Multi`; Issue #20), independently validated via cluster bootstrap. @Gardner2022 (`did2s`) is retained explicitly in Section S5 as an alternative staggered estimator and for `HonestDiD` sensitivity bounds, which require a single joint pre/post covariance matrix.
+As specified in our PAP, we use the imputation estimator of @Borusyak2024 (BJS). We rely on version 0.6.0 of the didimputation package (GitHub commit e378dc1), which corrects an error affecting the calculation of standard errors with non-uniform weights in earlier versions. We complement the package with two routines for testing pre-treatment trends over two-year intervals and estimating the uncertainty of differences between protection categories. Their implementation and validation are documented in the replication package. We also retain the estimator of @Gardner2022 for comparison and for assessing sensitivity to departures from parallel trends (Section S5).
 
-Two additional PAP components—the synthetic-cohort pseudo-panel (PAP §4.3.3, constructed across 48 province $\times$ head-birth-quartile $\times$ sex cells over six waves excluding MIS 2013, which lacks subnational region identifiers) and heterogeneous effects by household head sex, head age, and prior-year SPEI (PAP §4.3.5, six waves excluding MICS 2018)—are implemented and preserved in the replication package (`10-sensitivity-checks.qmd`). Neither is promoted to the main paper because of sparse pseudo-panel cell sizes, incomplete wave coverage, and the absence of robust interaction effects.
+Two further analyses specified in our PAP are available in the replication package (10-sensitivity-checks.qmd). The first constructs a pseudo-panel of 48 synthetic cohorts defined by province, household head birth-year quartile and sex. It excludes MIS 2013 because geographical identifiers are unavailable and is constrained by small cohort sizes. The second examines heterogeneous effects by household head sex, age and climatic conditions, using six survey waves excluding MICS 2018. These analyses provide limited additional insights and are therefore not presented in the main paper.
 
-## Survey harmonization and MICS 2018 data cleaning
+## Survey harmonization and sample preparation
 
-The seven survey waves combine three Demographic and Health Surveys (DHS-III 1997 `MDHR31`, DHS-V 2008-2009 `MDHR51`, DHS-VIII 2021 `MDHR81`), three Malaria Indicator Surveys (MIS 2011 `MDHR61`, MIS 2013 `MDHR6A`, MIS 2016 `MDHR71`), and the 2018 Multiple Indicator Cluster Survey (MICS6 `hh.sav`). Household rosters, dwelling characteristics, asset lists, and displaced GPS coordinates are harmonized following published DHS-MIS-MICS harmonization protocols [@bolgrien_harmonized_2025].
+Our analysis combines three Demographic and Health Surveys (DHS 1997, 2008-2009 and 2021), three Malaria Indicator Surveys (MIS 2011, 2013 and 2016), and the 2018 Multiple Indicator Cluster Survey (MICS). We harmonize information on household composition, housing characteristics, asset ownership and geographical location across surveys, drawing on existing harmonization protocols [@bolgrien_harmonized_2025].
 
-MICS 2018 required one data correction: among the 14,421 listed rural households in `hh.sav`, **1,532 households were not interviewed** (non-interview status `HH46 != 1`, carrying zero sampling weight and placeholder wealth scores). We filter these non-interviewed records upstream before wealth ranking, cluster dispersion calculation, and matching. In the cleaned 10 km sample, MICS 2018 contains 12,889 completed rural households and 10,568 eligible rural households (excluding 2,321 households near pre-2008 PAs or Rivière Nosivolo), yielding 996 treated and 996 matched control households across 42 treated and 61 control survey clusters (1,992 matched households total). Because MICS 2018 enters only the staggered analysis, this cleaning does not affect the preregistered 2008-2021 two-period DID.
+For MICS 2018, we exclude the 1,532 listed rural households that were not interviewed (HH46 != 1) before constructing wealth indicators and performing matching. Of the 12,889 interviewed rural households, 10,568 meet our geographical eligibility criteria at 10 km. After matching, the sample comprises 1,992 households across 103 survey clusters.
+
+Our analysis combines three Demographic and Health Surveys (DHS 1997, 2008-2009 and 2021), three Malaria Indicator Surveys (MIS 2011, 2013 and 2016), and the 2018 Multiple Indicator Cluster Survey (MICS). We harmonize information on household composition, housing characteristics, asset ownership and geographical location across surveys, drawing on existing harmonization protocols [@bolgrien_harmonized_2025].
+
+For MICS 2018, we exclude the 1,532 listed rural households that were not interviewed (HH46 != 1) before constructing wealth indicators and performing matching. Of the 12,889 interviewed rural households, 10,568 meet our geographical eligibility criteria at 10 km. After matching, the sample comprises 1,992 households across 103 survey clusters.
 
 ## Climate control (SPEI)
 
-Following the PAP, every covariate-adjusted regression includes a single climatic control: the Standardized Precipitation-Evapotranspiration Index (1981-2010 reference period) averaged over the calendar year preceding each survey (`spei_wc_n_1`: 1996 for DHS 1997, 2007 for DHS 2008, 2010 for MIS 2011, 2012 for MIS 2013, 2015 for MIS 2016, 2017 for MICS 2018, and 2020 for DHS 2021).
+Following our PAP, covariate-adjusted regressions control for climatic conditions using the Standardized Precipitation-Evapotranspiration Index (SPEI), calculated with a 1981-2010 reference period and averaged over the calendar year preceding each survey.
 
-# S2. Protected Area Database and Legal Chronology {#sec-s2}
+# S2. Protected area database and legal chronology {#sec-s2}
 
-Official manuals for Madagascar's System of Protected Areas (*Système des Aires Protégées de Madagascar*, SAPM) prescribe a sequential creation process [@SAPMManual2008; @SAPMGuide2009]: biological and socioeconomic inventories, environmental assessment, identification of customary rights and local consultation, temporary protection by ministerial order (*arrêté*), management delegation, boundary delimitation, management and safeguard planning, and permanent classification by decree. In October 2008, *Arrêté interministériel n° 18633/2008* placed 97 proposed PAs and 29 priority sites under collective temporary protection. In practice, operational steps unfolded unevenly across sites; estimated effects therefore capture exposure to the heterogeneous conservation-policy package initiated by formal legal designation rather than uniform enforcement or benefit sharing.
+Official guidelines for Madagascar's System of Protected Areas (*Système des Aires Protégées de Madagascar*, SAPM) distinguish several stages in PA creation, from biological and socioeconomic inventories and local consultations to temporary protection by ministerial order, management delegation and permanent protection by decree [@SAPMManual2008; @SAPMGuide2009]. In October 2008, an interministerial order (n° 18633/2008) placed 97 proposed PAs and 29 priority sites under temporary protection. In practice, the timing and implementation of these stages varied considerably across sites.
 
-Rather than relying on unverified status years in the World Database on Protected Areas (WDPA), we compiled a site-level legal and spatial inventory drawing on primary Malagasy legal instruments (*Journal Officiel* decrees and ministerial orders) and published spatial conservation boundaries from the DataSuds V3 dataset of "Dynamic spatial conservation boundaries and internal zoning of Madagascar from 2000 to 2025" [@Bedecarrats2026DynamicPA] (the associated *Scientific Data* data-descriptor article is currently under revision). The exact study inventory and boundaries used in all estimations are archived in `data/derived/pa_treatment_dates_provenance.csv` and `output/descriptive/pa_legal_timeline_detailed.csv` (which records signature dates, *Journal Officiel* publication dates, legal references, and verification notes for all sites).
+To account for this variation, we reconstruct the legal chronology of each PA using official decrees and ministerial orders rather than relying on the designation years recorded in the World Database on Protected Areas (WDPA). We combine these legal records with the historical PA boundaries documented in @Bedecarrats2026DynamicPA. The legal references, signature and publication dates, verification notes and treatment dates used in our analysis are available in the replication package (data/derived/pa_treatment_dates_provenance.csv and output/descriptive/pa_legal_timeline_detailed.csv).
 
-## Legal chronology of the 53 post-2008 terrestrial protected areas
+## Legal chronology of newly established terrestrial protected areas
 
-Table S2 reports the WDPAID, IUCN management category, site-specific temporary protection order, primary treatment instrument (*First nominative act*), permanent creation decree, effective main cohort, and collective 2008 annex membership for all 53 inventoried post-2008 terrestrial PAs. Of these 53 PAs, 52 constitute the analytical treatment universe (48 multiple-use IUCN Categories V-VI and 4 strict IUCN Categories II-IV), alongside 64 pre-2008 PAs whose surrounding buffers are excluded from both treated and control pools. Official legal texts can be searched on Madagascar's national legal portal (<https://cnlegis.gov.mg/>) using the act number and signature date reported in Table S2 (the portal does not provide stable per-document URLs).
+Table S2 documents the legal chronology of the 53 terrestrial PAs established from 2008 onward, including their temporary protection orders, permanent creation decrees and treatment dates under our main specification. After excluding Rivière Nosivolo, our analysis covers 52 PAs (48 multiple-use and 4 strict PAs). Areas surrounding the 64 PAs established before 2008 are excluded from both treatment and control groups.
+
+The legal documents can be retrieved from Madagascar's national legal portal (https://cnlegis.gov.mg/) using the reference numbers and signature dates provided in Table S2.
 
 ```{r}
 #| label: s2-legal-timeline
@@ -328,19 +336,21 @@ style_sup_table(
 
 ## Exclusion of Rivière Nosivolo (WDPAID 555697874) and sensitivity check
 
-**Rivière Nosivolo** (WDPAID `555697874`, IUCN Category V, permanent decree 2015-757 of 28 April 2015, published in the *Journal Officiel* on 23 May 2016) is excluded from both treated and control pools across all three spatial radii (5, 10, and 15 km) and all timing scenarios in the primary analysis. Unlike the 52 compact terrestrial PAs, Rivière Nosivolo is a narrow linear freshwater corridor following river channels: its mapped polygon covers approximately **67.5 km$^2$** with a total perimeter of **954 km**, corresponding to a proxy average channel width ($2 \times \mathrm{Area}/\mathrm{Perimeter}$) of roughly **140 m** (documented in `01-treatment-assignment.qmd`). Applying a 10 km terrestrial buffer around this river network creates an exposed footprint of roughly **4,500 km$^2$**—a combined buffer-to-PA area ratio of **66.6**—making its 10 km catchment substantively non-comparable to compact terrestrial PAs (Supplementary Figure S2-1). Survey clusters within the buffer radius of Rivière Nosivolo are excluded from all primary regressions rather than reassigned to controls.
+Unlike the other terrestrial PAs in our study, Rivière Nosivolo (WDPAID 555697874) protects a narrow river network. Its surface area of 67.5 km² and perimeter of 954 km imply an average width of approximately 140 m. Applying a 10 km buffer around this network results in an exposure area of approximately 4,500 km², nearly 67 times the area under protection (Supplementary Figure S2-1). This spatial configuration makes the definition of exposure used in our analysis less appropriate for this PA. We therefore exclude surrounding survey clusters from both the treatment and control groups at all three distances (5, 10 and 15 km).
 
 ![**Supplementary Figure S2-1.** Geometry of Rivière Nosivolo (WDPAID 555697874) and its excluded 10 km spatial buffer alongside neighboring terrestrial protected areas and survey clusters; Source: WDPA (cf. replication package, chapter 1).](../output/descriptive/map_nosivolo_excluded_buffer.png){width=78%}
 
-As a post-registration sensitivity check, we re-estimated the 10 km classification, genetic matching, and H1 models treating Rivière Nosivolo as an eligible 53rd treated PA under otherwise identical rules (reclassifying 13 previously excluded clusters as treated across the seven waves while leaving the control pool unchanged). Results are reported alongside the early-2008 PA exclusion check in Table S2b below.
+To assess the implications of this exclusion, we repeat the matching and H1 estimations at 10 km, including Rivière Nosivolo among the treated PAs. This adds 13 survey clusters to the treatment group across the seven survey waves without changing the pool of eligible controls. The results are reported in Table S2b.
 
-## DHS 2008 fieldwork overlap, interview-to-treatment assignment, and alternative legal chronologies
+## Treatment assignment and overlap with DHS 2008 fieldwork
 
-**Interview-to-treatment assignment and multi-PA overlap.** In the primary specification, treatment status is assigned on a nominal survey-wave basis using a fixed reference date of **1 June** of each survey year (`survey_ref_date = YYYY-06-01`, `01-treatment-assignment.qmd` and `08-main-estimations.qmd`). A PA with primary legal date $d$ enters effective treatment cohort $g_{\mathrm{eff}} = \mathrm{year}(d) + \mathbf{1}[d > \mathrm{year}(d)\text{-06-01}]$, and treated households are coded as post-treatment (`treat_on = 1`) whenever `survey_ref_date >= treatment_date` (equivalently `DHSYEAR >= g_eff`). Where a rural survey cluster falls within the exposure radius of more than one eligible post-2008 PA, it is assigned to the PA with the **earliest primary `treatment_date`** (breaking exact date ties by shortest Euclidean distance to the PA boundary). Any cluster falling within the radius of a pre-2008 PA (or Rivière Nosivolo) is unconditionally excluded even if it also lies within 10 km of a post-2008 PA.
+*Treatment assignment*. We use 1 June of each survey year as a common reference date for determining treatment status. PAs designated after this date are considered treated from the following calendar year. Where a survey cluster falls within the buffer of several newly established PAs, we assign it to the earliest designated PA or, in the case of identical designation dates, to the nearest PA. Clusters located within the buffer of a pre-2008 PA or Rivière Nosivolo are excluded regardless of their proximity to newly established PAs.
 
-**DHS 2008 fieldwork overlap.** Five PAs received site-specific temporary protection orders signed on **2 December 2008** (published in the *Journal Officiel* on 15 December 2008): Complexe Tsimembo Manambolomaty (`166880`), Complexe Zones Humides Mangoky Ihotry (`555697877`), Forêt Naturelle de Tsitongambarika (`555697878`), Massif d'Ibity (`555697897`), and Ranobe PK 32 (`555549460`). Under the June 1 rule, these five PAs belong to effective cohort `2009`, so DHS 2008-2009 serves as their nominal pre-treatment baseline. Verifying actual household interview dates confirms that **276 of the 1,063 matched treated DHS 2008 households (26.0%)**, distributed across **nine survey clusters** around these five PAs, were interviewed between 20 December 2008 and 16 June 2009—**18 to 196 days after signature** of the temporary order. We retain the complete DHS 2008 wave as the preregistered baseline because field enforcement is gradual, durable assets adjust slowly, and excluding individual post-December interviews would break survey-wave alignment; however, immediate or anticipatory responses cannot be ruled out.
+*Overlap with DHS 2008 fieldwork*. Five PAs received temporary protection orders on 2 December 2008: Tsimembo Manambolomaty, Mangoky Ihotry, Tsitongambarika, Ibity and Ranobe PK32. Although DHS 2008 serves as their pre-treatment baseline under our assignment rule, 276 of the 1,063 households in the matched treatment group (26%) were interviewed around these five PAs after the orders were issued, between December 2008 and June 2009.
 
-To test directly whether overlap with these five December 2008 orders drives our findings, we conduct a post-registration sensitivity that **excludes all five December 2008 PAs and every cluster within 10 km of them across all seven survey waves** (preserving the remaining 47 analytical PAs, keeping excluded clusters out of the control pool, and rebuilding genetic matching from scratch on every wave whose eligible frame changes). Table S2b reports both new post-registration sample-universe sensitivities alongside the primary 10 km benchmark.
+We retain DHS 2008 as our baseline on the assumption that conservation measures are implemented gradually and that household asset ownership responds slowly to these interventions. However, we cannot rule out immediate or anticipatory effects.
+
+To assess the sensitivity of our results to this choice, we exclude the five PAs and their surrounding survey clusters from all seven survey waves, retaining 47 PAs. We then repeat genetic matching and H1 estimations at 10 km. Table S2b presents these results alongside those obtained when including Rivière Nosivolo.
 
 ```{r}
 #| label: s2b-nosivolo-early2008
@@ -383,31 +393,35 @@ if (has_nos_e5) {
 }
 ```
 
-Both PA-universe checks yield positive point estimates with wider confidence intervals than the primary 52-PA specification (wave-by-wave balance and support diagnostics are archived in `output/sensitivity/nosivolo_and_early2008_balance_and_support.csv`). Including Rivière Nosivolo (`53 PAs`, reclassifying 13 previously excluded clusters as treated) attenuates the 2008-2021 estimate to `+9.4` centiles (95% CI `[−2.2, 20.9]`, 201 EAs) and the staggered BJS estimate to `+6.8` centiles (95% CI `[−0.9, 14.6]`, 468 EAs), with a near-zero 1997-2008 placebo (`−0.7` centiles, 95% CI `[−18.5, 17.2]`; matching-only `|SMD| <= 0.082` in six waves, `0.132` in 2011). Excluding all five December 2008 PAs across all seven waves (`47 PAs`, dropping 42 treated clusters and rebuilding genetic matching from scratch) attenuates the staggered BJS estimate to `+5.4` centiles (95% CI `[−3.0, 13.8]`, 339 EAs) and reduces the 2008-2021 two-period estimate more sharply to `+3.0` centiles (95% CI `[−10.3, 16.4]`, 147 EAs; placebo `+4.5`, 95% CI `[−14.6, 23.6]`; matching-only `|SMD| <= 0.093` in six waves, `0.229` in 2011). Notably, dropping the same five cohort-2009 PAs from the existing matched sample *without* rebuilding matching (`D04`, Table S5c) leaves the staggered BJS estimate at `+8.8` centiles (95% CI `[1.0, 16.5]`); the larger attenuation when rebuilding matching from scratch reflects both the loss of 26% of treated baseline households and sensitivity to redrawing matched control clusters across waves.
+Including Rivière Nosivolo reduces the estimated wealth gains to +9.4 centiles (95% CI [−2.2, 20.9]) in the 2008-2021 DID and +6.8 centiles (95% CI [−0.9, 14.6]) in the staggered DID. Excluding the five PAs placed under temporary protection in December 2008 reduces these estimates more substantially, to +3.0 centiles (95% CI [−10.3, 16.4]) and +5.4 centiles (95% CI [−3.0, 13.8]), respectively. However, excluding these five PAs from the existing matched sample without repeating genetic matching yields a staggered estimate of +8.8 centiles (95% CI [1.0, 16.5]; Table S5c). This suggests that the attenuation partly reflects changes in the matched control group rather than solely the exclusion of these PAs. Both alternative samples also exhibit poorer covariate balance in 2011.
 
-**Alternative legal chronologies (`C14` and `C14b`).** Section S5 also reports two alternative legal-onset chronologies (these represent alternative institutional dating definitions rather than statistical bounds on the treatment effect): (i) **permanent creation decrees (`C14`)**, which date onset strictly to permanent decrees (50 PAs with pre-2022 decrees; catchments of Ivohiboro and Tsinjoarivo Ambalaomby remain excluded rather than entering controls, shifting cohort-2009 and cohort-2014 sites to cohort 2015 and altering cohort composition), and (ii) the **October 2008 collective temporary protection order (`C14b`)** (*Arrêté interministériel n° 18633/2008*, signed 17 October 2008 and published 10 November 2008, assigning 34 proxy-linked PAs plus the 5 December 2008 sites to effective cohort 2008). Because the earliest treated rural interview in DHS 2008 took place on 20 December 2008, `C14b` moves 31 of 35 treated DHS 2008 clusters (943 of 1,063 treated households) into the post-treatment period; consequently, the two-period DID shifts from 2008-2021 to **1997-2021** (a different time window and estimand), while the staggered first-stage untreated baseline for 39 of 52 PAs relies on only eight DHS 1997 clusters (253 households across seven PAs).
+**Alternative legal chronologies.** We consider two alternative definitions of PA creation dates (Section S5). The first uses permanent creation decrees rather than the earliest site-specific legal instrument. Areas surrounding PAs without a permanent decree before 2022 are excluded from both treatment and control groups.
 
-# S3. Measurement of Household Wealth {#sec-s3}
+The second uses the October 2008 collective temporary protection order, supplemented by the five site-specific orders issued in December 2008. Under this chronology, 943 of the 1,063 households (89%) in the 2008 treatment group are classified as already exposed to conservation. The staggered DID consequently loses most of its 2008 pre-treatment observations, leaving only eight survey clusters in 1997 to establish baseline conditions for the PAs concerned. Alternatively, using 1997 rather than 2008 as the baseline for the 2x2 DID allows us to retain these PAs in the analysis but prevents us from conducting a pre-treatment placebo test.
 
-## Survey sources and construction of survey-weighted rural wealth centiles
+# S3. Measurement of household wealth {#sec-s3}
 
-Household microdata come from restricted-access public releases of the DHS Program (<https://dhsprogram.com/>: DHS 1997 `MDHR31FL`, DHS 2008-2009 `MDHR51FL`, MIS 2011 `MDHR61FL`, MIS 2013 `MDHR6AFL`, MIS 2016 `MDHR71FL`, DHS 2021 `MDHR81FL`) and UNICEF MICS (<https://mics.unicef.org/>: MICS6 2018 `hh.sav`).
+## Survey sources and construction of rural wealth centiles
 
-Our primary outcome (`wealth_centile_rural_weighted`) measures each household's **relative position (1-100) in Madagascar's national rural wealth distribution** within its survey wave. Crucially, the reference distribution is **all completed interviewed rural households in each survey wave prior to geographical eligibility filtering and matching** (not the matched subsample). Within each wave, weighted percentile cutpoints $q_1, \dots, q_{100}$ of the survey's published national wealth factor score (`hv271` in DHS/MIS; `wscore` in MICS 2018) are computed using `survey::svyquantile(..., quantiles = seq(0.01, 1, 0.01))` with household sampling weights (`hv005 / 1e6`; `hhweight` in MICS). To handle exact ties cleanly across discrete asset combinations, `cut(..., breaks = c(-Inf, thr), labels = 1:100, include.lowest = TRUE, right = TRUE)` assigns each household's integer centile rank using a negligible monotone offset `seq_along(qs) * 1e-10` on cutpoints.
+Household microdata are available upon registration from the DHS Program (https://dhsprogram.com/) and UNICEF MICS (https://mics.unicef.org/). We use the household recode files for the six DHS and MIS surveys (MDHR31FL, MDHR51FL, MDHR61FL, MDHR6AFL, MDHR71FL, MDHR81FL) and the household file for MICS 2018 (hh.sav).
+
+Our primary outcome measures each household's relative position in Madagascar's rural wealth distribution on a scale from 1 to 100. For each survey wave, we calculate weighted percentiles of the published wealth scores (hv271 in DHS and MIS; wscore in MICS), using household sampling weights. Each household is then assigned to the corresponding wealth centile. The reference distribution comprises all interviewed rural households in each survey, before applying geographical exclusions and matching.
+
+Household microdata are available upon registration from the DHS Program (https://dhsprogram.com/) and UNICEF MICS (https://mics.unicef.org/). We use the household recode files for the six DHS and MIS surveys (MDHR31FL, MDHR51FL, MDHR61FL, MDHR6AFL, MDHR71FL, MDHR81FL) and the household file for MICS 2018 (hh.sav).
+
+Our primary outcome measures each household's relative position in Madagascar's rural wealth distribution on a scale from 1 to 100. For each survey wave, we calculate weighted percentiles of the published wealth scores (hv271 in DHS and MIS; wscore in MICS), using household sampling weights. Each household is then assigned to the corresponding wealth centile. The reference distribution comprises all interviewed rural households in each survey, before applying geographical exclusions and matching.
 
 ## Mathematical equivalence vs. empirical robustness across survey waves (`C05`)
 
-The PAP specified deriving rural wealth centiles from a rural-only PCA wealth index. Auditing the original DHS/MIS wealth-index construction scripts and microdata across all seven waves reveals an essential distinction between **mathematical equivalence** in surveys using the composite urban-rural DHS/MICS procedure and **empirical robustness** in earlier surveys constructed with a single pooled urban-rural PCA (Table S3-audit).
+Our PAP specified the construction of wealth centiles using rural-specific PCA indices. However, separate rural wealth scores are not available for all survey waves. We therefore examine the construction of the published indices and assess the implications of using them in our analysis (Table S3-audit).
 
-**Mathematical equivalence in MIS 2016, MICS 2018, and DHS 2021.** Official DHS SPSS syntax files (`Madagascar MIS 2016.sps.txt` and `Madagascar DHS 2021.sps.txt`) and the standard MICS6 protocol implement the composite urban-rural wealth index procedure: three separate PCAs are estimated (on common assets across all households, on urban households alone, and on rural households alone), and the published national composite score (`combscor`, released as `hv271` in DHS/MIS and `wscore` in MICS) is obtained for rural households as a positive linear rescaling of the separate rural-only PCA score (`rurscore`, released as `hv271a` / `wscorer`): $\text{hv271}_{\text{rural}} = \alpha_r + \beta_r \cdot \text{hv271a}$ with $\beta_r > 0$. Direct verification on completed rural households confirms an exact affine mapping in all three waves: $\text{hv271} = -25{,}258.17 + 0.77065 \times \text{hv271a}$ in MIS 2016 ($R^2 = 1.0000$, maximum absolute residual $0.88$ on the $10^5$-scaled integer score), $\text{wscore} = -0.324 + 0.633 \times \text{wscorer}$ in MICS 2018 ($R^2 = 1.0000$, maximum residual $4.1 \times 10^{-14}$), and $\text{hv271} = -35{,}094.71 + 0.71267 \times \text{hv271a}$ in DHS 2021 ($R^2 = 1.0000$, maximum residual $0.85$). Because any strictly increasing linear transformation preserves exact rank orderings, survey-weighted rural centiles computed from the published national score are **mathematically equivalent** to those computed from the published rural-specific PCA score. Concordance diagnostics recovered from `documentation/wealth-index-complex/WI_03/WI03_centile_comparison.csv` (and verified on the cleaned production files using the paper's exact weighted centile construction) confirm **100.000% exact centile agreement** in MIS 2016 ($0/9{,}295$ differences; MAD $= 0.0000$, Spearman $= 1.0000$; matched $0/1{,}210$) and **100.000% exact agreement** in MICS 2018 ($0/12{,}889$ differences; MAD $= 0.0000$, Spearman $= 1.0000$; matched $0/1{,}992$), and **99.974% exact agreement** in DHS 2021 ($4/15{,}364$ rural households differ by exactly 1 centile; MAD $= 0.0003$, weighted MAD $= 0.0002$, Spearman $= 1.0000$; matched $2/3{,}004$, $99.933\%$ agreement). All four single-centile discrepancies in DHS 2021 occur for households lying within one integer unit of a quantile cutpoint, where five-decimal integer storage rounding shifts boundary assignment. (An earlier exploratory check in `04-wealth-indices.qmd` using unweighted `ntile()` yielded $99.987\%$ [$2/15{,}364$] in DHS 2021; the diagnostics reported here use the actual survey-weighted centile construction implemented in all regressions.)
+**Surveys with separate rural wealth scores (2016, 2018 and 2021).** These surveys construct separate wealth indices for urban and rural households before combining them into a national index. For rural households, the national wealth score is a positive linear transformation of the rural-specific score. Since this transformation preserves household rankings, the two scores produce equivalent rural wealth centiles. We verify this equivalence directly using the survey microdata.
 
-**Construction audit of 1997, 2008, 2011, and 2013.** The four earlier surveys do not release a separate rural-specific wealth score (`hv271a`), but they do not all share the same underlying construction:
+**Earlier surveys (1997, 2008, 2011 and 2013).** These surveys do not provide separate rural wealth scores. Examination of the original wealth index construction scripts and statistical reconstruction of asset weights indicates that DHS 1997, DHS 2008 and MIS 2011 use a single PCA for urban and rural households. By contrast, the published MIS 2013 index incorporates distinct weights for urban and rural households, despite the absence of separately published scores.
 
-- **DHS 1997 and DHS 2008-2009 (single pooled PCA):** Original DHS SPSS syntax files (`madagascar 1997 sps.pdf`, `Madagascar DHS 2008.sps`, and `madagascar 2008-09 sps.pdf`) and accompanying DHS workbooks (`madagascar 1997.xlsx`, `madagascar 2008-09.xlsx`) confirm that both waves estimated a single pooled PCA across all urban and rural households combined (`fac1_1` on all $N = 17{,}857$ completed households in 2008), with no separate rural PCA. Microdata regressions of `hv271` on asset and housing indicators confirm identical urban and rural weights (in 2008, pooled $R^2 = 0.9998$ with rural-to-urban slope ratios of $0.98$--$1.02$ across major assets; in 1997, pooled and urban/rural-split $R^2$ are both $0.993$).
-- **MIS 2011 (single pooled PCA):** Although the DHS Program did not publish an SPSS syntax file or factor-score workbook for MIS 2011, regressing `hv271` linearly on household asset, housing, water, sanitation, cooking-fuel, and crowding indicators across the combined urban-and-rural sample achieves **pooled $R^2 = 1.000000$** (RMSE $= 0.29$ on the $10^5$-scaled integer score with SD $= 100{,}000$, matching uniform five-decimal rounding noise $1/\sqrt{12} = 0.289$) with identical urban and rural coefficients (ratio $= 1.000$ across all assets). MIS 2011 therefore likewise used a single pooled urban-rural PCA without separate rural weights.
-- **MIS 2013 (separate urban and rural PCAs embedded in `hv271`):** MIS 2013 also lacks a published SPSS syntax file and does not export `hv271a`, but microdata forensics reveal the opposite structure. A single pooled linear fit across urban and rural households leaves substantial error ($R^2 = 0.9943$, RMSE $= 7{,}548$ on SD $= 99{,}583$), whereas separate urban and rural linear fits both achieve **$R^2 = 1.000000$ (RMSE $= 0.29$, exact five-decimal rounding precision)** with markedly different urban and rural asset weights (e.g., rural-to-urban slope ratios of $2.01$ for refrigerator, $1.54$ for bank account, $1.51$ for car, and $0.70$ for radio) and higher correlation with a rural-only PCA than with a pooled PCA. Published `hv271` in MIS 2013 thus already incorporates a separate rural PCA, even though `hv271a` was not released.
+**Sensitivity to rural-specific wealth indices.** We reconstruct rural-only PCA indices for the four earlier surveys and combine them with the published rural-specific indices available from 2016 onward. The resulting wealth centiles are strongly correlated with those derived from the published national indices, with Spearman correlation coefficients ranging from 0.916 to 0.990 across the four earlier surveys.
 
-**Empirical robustness via rural-only PCA reconstruction (`C05`).** In DHS 1997, DHS 2008, and MIS 2011, using the published national score rather than a rural-only PCA is a genuine departure from the PAP whose consequence must be evaluated **empirically** rather than by mathematical equivalence. Specification `C05` (`utils/wealth_build_rural_pca.R`) implements the preregistered rural-only PCA directly by reconstructing separate rural-only PCA weighted centiles for 1997, 2008, 2011, and—for completeness given the absence of a published script or `hv271a`—2013, paired with the published rural-specific centiles for 2016, 2018, and 2021. Across all completed rural households (`WI03_discrepancy_decomposition.csv`), reconstructed rural-only centiles correlate strongly with the primary production centiles (Spearman $0.952$ in 1997, $0.990$ in 2008, $0.916$ in 2011, and $0.984$ in 2013; MAD $7.11$, $2.54$, $8.26$, and $3.54$ centiles, respectively; note that the larger discrepancy in 2011 and the residual gap in 2013 also reflect unpublished MIS category-grouping details). Crucially, substituting `C05` leaves the estimated H1 impacts closely aligned with the primary specification (`+11.8` centiles, 95% CI `[−0.4, 23.9]` vs. `+13.0`, 95% CI `[0.8, 25.1]` in the 2x2 DID (2008-2021); `+8.4`, 95% CI `[0.2, 16.6]` vs. `+9.0`, 95% CI `[0.8, 17.2]` in the Staggered DID; 2x2 Placebo DID (1997-2008) `−1.4`, 95% CI `[−20.8, 18.0]`; Table S3).
+Using these alternative indices yields estimates close to those of our main specification: +11.8 centiles (95% CI [−0.4, 23.9]) for the 2008-2021 DID and +8.4 centiles (95% CI [0.2, 16.6]) for the staggered DID, compared with +13.0 and +9.0 centiles, respectively, using the published indices (Table S3). We therefore retain the published wealth indices in our main analysis to preserve the original survey measurement procedures.
 
 ```{r}
 #| label: s3-wealth-audit
@@ -446,7 +460,7 @@ wealth_audit <- tibble::tribble(
 
 style_sup_table(
   wealth_audit,
-  caption = "Table S3-audit. Wave-by-wave audit of published national wealth score construction, distinction between mathematical equivalence and empirical robustness, and survey-weighted rural centile concordance across all completed rural households (documentation/wealth-index-complex/WI_03/WI03_centile_comparison.csv and WI03_discrepancy_decomposition.csv).",
+  caption = "Table S3-audit. Construction of published wealth indices and comparison of rural wealth centiles derived from national and rural-specific indices across the seven survey waves.",
   align = "llrllll",
   longtable = FALSE,
   font_size = 7.2,
@@ -454,14 +468,13 @@ style_sup_table(
 )
 ```
 
-## Fixed-scale pooled asset indices (`C06`-`C08`)
+## Wealth indices on a common scale across survey waves
 
-Because within-wave centiles measure relative rank by construction, we construct two fixed-scale pooled asset indices (`utils/wealth_build_pooled_index.R`) using harmonized binary asset/housing indicators plus persons per sleeping room (`cont_persons_per_room`) with a single common centering, scaling, and PCA loading vector across waves (fit on the pooled unweighted rural interviewed household sample, oriented so higher values correspond to durable asset ownership and improved housing, and standardized to pooled mean 0 and SD 1 without within-wave reranking):
+To complement our measure of relative wealth, we construct two asset indices that allow comparisons of material living conditions over time. We harmonize indicators of asset ownership, housing characteristics and household crowding, and apply PCA to the pooled sample of rural households. The same PCA coefficients, centering and scaling parameters are applied across survey waves. Both indices are standardized to a mean of zero and a standard deviation of one across the pooled sample.
 
-- **Pooled Index A (`C06`, `C08`):** combines **34 harmonized indicators** (33 binary + persons per room) available across all seven waves (1997-2021); PC1 explains **11.67%** of total variance. In the 10 km matched sample, 17 households in DHS 2008 have missing values (`n = 5,113` in 2x2 DID (2008-2021); `11,197` in Staggered DID).
-- **Pooled Index B (`C07`, `C08`):** combines **72 harmonized indicators** (71 binary + persons per room; excluding `wall_undetailed` and `roof_undetailed`) available across the six waves from 2008 onward; PC1 explains **9.16%** of total variance. In the 10 km matched sample, 22 households in DHS 2008 and 1 in MICS 2018 are missing (`n = 5,108` in 2x2 DID (2008-2021); `10,575` in Staggered DID).
+Index A combines 34 indicators available across all seven surveys (1997-2021), while Index B combines 72 indicators available from 2008 onward. Their first principal components explain 11.7% and 9.2% of the total variance, respectively. We also estimate the effects of PA creation using both indices after excluding MICS 2018 to assess sensitivity to differences in survey questionnaires.
 
-Complete machine-readable documentation of all 34 and 72 indicators—including source variable mappings across waves, coding rules, missingness by wave, and exact PCA centering/scaling/loading coefficients—is archived in the replication package under `output/descriptive/` (`wealth_pooled_variable_dictionary.csv`, `wealth_pooled_pca_coefficients.csv`, and `wealth_pooled_missingness.csv`). Specification `C08` excludes MICS 2018 to test sensitivity to differences in the MICS asset questionnaire. While fixed-scale indices track durable assets on a common metric over time, they are **not** money-metric measures of income, consumption expenditure, or absolute poverty, and positive point estimates do not establish statistically significant absolute welfare gains across specifications (Table S3).
+The harmonized indicators, coding rules, missing values and PCA coefficients are documented in the replication package (output/descriptive/). Unlike rural wealth centiles, these indices capture changes in asset ownership and housing conditions on a common scale over time. They nevertheless remain indirect measures of material living conditions rather than measures of income, consumption or absolute poverty.
 
 ```{r}
 #| label: s3-wealth-table
@@ -486,28 +499,30 @@ tbl_s3 <- readr::read_csv("tables/tableS3_wealth_measurement.csv", show_col_type
 
 style_sup_table(
   tbl_s3,
-  caption = "Table S3. H1 estimates under rural-only PCA wealth centiles (C05) and fixed-scale pooled asset Indices A and B (C06-C08) within 10 km of newly established PAs. 2x2 DID (2008-2021) and 2x2 Placebo DID (1997-2008) models are weighted two-period DID regressions; Staggered DID models use BJS (2024) imputation via didimputation 0.6.0 (excluding 1997 for Index B, and excluding MICS 2018 in C08). All regressions include the PAP control vector (five 2000 geographical covariates, head sex and age, and prior-year SPEI) with EA x wave clustered standard errors (BJS Theorem 3 conservative variance for staggered models).",
+  caption = "Table S3. Estimated effects of PA creation within 10 km using rural-specific wealth centiles and two asset indices constructed on a common scale across survey waves. Index B excludes DHS 1997, and specification C08 excludes MICS 2018. All regressions include the covariates specified in the PAP, with standard errors clustered by survey cluster and wave.",
   align = "lllrrrrrr",
   longtable = FALSE,
   font_size = 8.0
 )
 ```
 
-# S4. Matching and Weighting {#sec-s4}
+# S4. Matching and weighting {#sec-s4}
 
-## Custom genetic matching algorithm and caliper mechanics
+## Genetic matching and caliper adjustment
 
-Our primary matched sample is generated by a custom two-step implementation of genetic matching (`utils/matching_genetic.R`, using `rgenoud` v5.9-0.11, `Matching` v4.10-15, and `cobalt` v5.0.0; wave-specific seed `20260301 + year`). It differs deliberately from a default call to `Matching::GenMatch` (which is estimated separately in Table S4b) in two respects:
+Following our PAP, we use genetic matching with adaptive caliper widening to achieve absolute standardized mean differences below 0.1. We implement a variant of the algorithm that additionally seeks to retain all eligible treated households. Matching is performed separately for each survey wave in two stages.
 
-1. **Weight optimization (`rgenoud::genoud`):** Within each survey wave, a genetic algorithm (`pop.size = 200`, `max.generations = 50`, `wait.generations = 5`, domain `[0.01, 1000]^5`, `BFGS = TRUE`) searches over five positive diagonal scaling weights $w = (w_1, \dots, w_5)$ for the five standardized year-2000 geographical covariates $X$. Each candidate weight vector $w$ defines squared weighted Euclidean distances $d_{ij}(w) = \sum_{k=1}^5 w_k (z_{ik} - z_{jk})^2$ between treated household $i$ and eligible control household $j$ (where $z$ denotes covariates standardized by eligible-sample SDs). Rather than optimizing balance-test p-values via `GenMatch`'s default lexical criterion, the objective directly minimizes the maximum absolute standardized mean difference $\max_k |\mathrm{SMD}_k|$ (standardized by the unweighted treated SD) produced by the deterministic 1:1 greedy allocation below.
-2. **Deterministic 1:1 greedy allocation without replacement and two-loop caliper widening:** Given the optimized weights $w$, treated households are ordered by minimum distance to eligible controls (hardest-to-match treated units first, with deterministic record-order tie-breaking; no outcome or post-treatment variables are ever used) and matched 1:1 without replacement to the nearest remaining control within a distance caliper $\tau = f \cdot m \cdot \mathrm{SD}(d_{\min})$, where $f$ is the outer `caliper_factor` (initialized at `0.25`) and $m$ is the inner feasibility multiplier `caliper_widen` (initialized at `1.00`).
-   - *Inner feasibility loop:* If any treated household has zero eligible controls within $\tau$, `caliper_widen` is multiplied by `1.5` (`1.00 -> 1.50 -> 2.25 -> 3.375`, up to 10 steps) until every treated household has at least one feasible match.
-   - *Outer balance/completion loop:* If greedy allocation without replacement fails to match 100% of treated households or leaves $\max_k |\mathrm{SMD}_k| > 0.10$, `caliper_factor` is multiplied by `1.5` (`0.25 -> 0.375 -> 0.5625 -> ...`, up to `> 2.5`) and assignment is rerun.
-   - *Interpretation of Table S4c multipliers:* The effective caliper multiplier reported in Table S4c equals $(f / 0.25) \times m$, and the actual caliper width in distance-SD units is $f \times m$. For example, in 2008 and 2016 no widening was required (`1.00x`, `0.250 SD`); in 1997, 2011, and 2013 inner widening reached `2.25x` (`0.563 SD`); in 2018 the outer factor widened once to `0.375` (`1.50x`, `0.375 SD`); and in 2021 inner widening reached `3.375x` (`0.844 SD`). Retaining 100% of eligible treated households is therefore enforced by adaptive caliper widening and is **not** by itself evidence of tight covariate overlap.
+First, a genetic algorithm implemented with rgenoud optimizes the relative weights assigned to the five standardized geographical covariates in the matching distance. Unlike the default GenMatch procedure, our algorithm directly minimizes the largest absolute standardized mean difference across these covariates.
 
-## Reconciliation of matching covariates, units, and spatial eligibility
+Second, each treated household is matched to its nearest available control without replacement, starting with the households that are most difficult to match. We initially restrict the maximum permitted matching distance using a caliper of 0.25 standard deviations of the nearest-control distances. If some treated households cannot be matched or covariate balance remains unsatisfactory, we progressively widen the caliper by a factor of 1.5.
 
-All five baseline geographical covariates are extracted via `mapme.biodiversity` over exact circular buffers around each displaced public cluster centroid in Madagascar's projected coordinate system (EPSG:29702; area **314.02 km$^2$** at 10 km, not clipped to coastlines). Table S4-cov reconciles the PAP descriptions with the exact extracted variables and units verified in the upstream datasets:
+Table S4c reports the final caliper widths for each survey wave, ranging from 0.25 to 0.84 standard deviations. Retaining all treated households limits changes in the composition of the treatment group but may require accepting less comparable controls. We therefore complement balance statistics with overlap diagnostics and examine alternative matching procedures (Table S4b).
+
+The full algorithm, optimization parameters and caliper adjustment procedure are documented in the replication package (utils/matching_genetic.R).
+
+## Matching covariates and spatial exposure
+
+The five baseline geographical covariates are extracted using mapme.biodiversity R package within circular buffers around the published survey cluster coordinates, without clipping buffers to coastlines. Table S4-cov describes the variables and units corresponding to the covariates specified in our PAP.
 
 ```{r}
 #| label: s4-cov-dictionary
@@ -523,7 +538,7 @@ cov_dict <- tibble::tribble(
 
 style_sup_table(
   cov_dict,
-  caption = "Table S4-cov. Exact source datasets, reference years, and units of the five baseline matching covariates, reconciled against the PAP.",
+  caption = "Table S4-cov. Data sources, reference years and units of the five matching covariates specified in the PAP.",
   align = "llll",
   longtable = FALSE,
   font_size = 7.6,
@@ -531,11 +546,19 @@ style_sup_table(
 )
 ```
 
-**Spatial eligibility, GPS displacement, and cumulative radii.** Because DHS, MIS, and MICS randomly displace rural cluster coordinates by up to 5 km (with 1% displaced up to 10 km) to protect respondent confidentiality, exposure near the boundary is measured with spatial error. Misclassification is most acute at the 5 km threshold, where random displacement can move genuinely exposed villages outside the circle and unexposed villages inside it. Moreover, the 5 km, 10 km, and 15 km specifications define **cumulative overlapping circles** (with changing eligible control pools and wave-specific matching), not mutually exclusive distance rings; differences across radii should not be interpreted as an identified spatial gradient.
+To preserve respondent confidentiality, survey providers randomly displace the geographical coordinates of rural survey clusters by up to 5 km, and up to 10 km for 1% of clusters. This procedure introduces spatial measurement error into both the geographical covariates and the classification of households as exposed or unexposed to conservation. The latter is particularly consequential at shorter exposure distances.
 
-## Balance across radii, overlap diagnostics, and excluded observations
+Our alternative exposure distances (5, 10 and 15 km) define nested buffers rather than distinct distance bands. Since geographical eligibility and matching also vary across specifications, differences in estimated effects cannot be interpreted directly as evidence of a spatial gradient.
 
-Table S4a reports the maximum matching-only `|SMD|` across all 21 radius-by-wave combinations together with 10 km combined estimation-weight (`w_all = w_svy x w_match`) and calibrated diagnostics. At 10 km, matching-only `|SMD|` is below `0.10` in all seven waves (`0.014` to `0.076`). Three of the 14 alternative-radius cells exceed `0.10` without retuning: **5 km in 2011 (`0.105`)**, **15 km in 1997 (`0.184`)**, and **15 km in 2013 (`0.130`)**. Incorporating sampling weights loosens covariate balance in six of the seven 10 km waves (`0.085` in 2018 to `0.348` in 2016). We therefore do not claim combined-weight balance below `0.10`; instead, all primary regressions include the preregistered five geographical covariates as **regression adjustment for residual covariate imbalance** [@Ho2007] (not chosen post hoc after inspecting imbalance), and Table S4b tests weighting refinements directly. Full covariate-by-wave SMDs (before matching, after matching, combined weights, and calibrated weights) and comparisons of excluded, unmatched control, matched control, and treated households are archived in `output/diagnostics/covariate_balance_detailed.csv` and `output/diagnostics/excluded_observations_summary.csv` (pre- and post-matching Q-Q plots and histograms are archived in chapter `06-matching.qmd` of the replication package). Across all seven waves, zero eligible households are dropped for missing matching covariates; excluded observations consist strictly of geographically excluded households near pre-2008 PAs or Rivière Nosivolo (`971` to `3,125` rural HHs per wave) and unmatched eligible control households (`3,391` to `9,235` per wave), which are on average less forested, closer to cities, and slightly wealthier than matched controls.
+## Covariate balance and excluded observations
+
+Table S4a presents covariate balance across survey waves and exposure distances. At 10 km, genetic matching achieves absolute standardized mean differences below 0.1 for all five covariates in all seven waves. This criterion is also met in most waves at 5 and 15 km.
+
+Incorporating household sampling weights reduces covariate balance in six of the seven survey waves at 10 km, with maximum standardized mean differences reaching 0.35. As specified in our PAP, we complement matching with regression adjustment for the five geographical covariates to account for residual imbalance [@Ho2007]. We also examine alternative weighting procedures (Table S4b).
+
+No households are excluded because of missing matching covariates. Sample exclusions result from geographical eligibility criteria and the selection of matched controls. Unmatched controls tend to live in less forested areas, closer to cities, and are slightly wealthier than matched controls.
+
+Detailed balance statistics, comparisons of excluded and retained households, and graphical diagnostics are available in the replication package (06-matching.qmd and output/diagnostics/).
 
 ```{r}
 #| label: s4a-balance-table
@@ -553,25 +576,30 @@ tbl_s4a <- readr::read_csv("tables/tableS4a_balance_all_radii.csv", show_col_typ
 
 style_sup_table(
   tbl_s4a,
-  caption = "Table S4a. Maximum absolute standardized mean differences (|SMD|) across all 21 exposure-radius by survey-wave combinations under matching-only weights, plus 10 km combined estimation weights (w_all = w_svy x w_match) and approximate post-match calibration. KL divergence reports the total-weight-scaled Kullback-Leibler divergence sum_i w_i log(w_i / q_i) of calibrated control weights w against original combined control weights q preserving sum w_i = sum q_i (10 km only; 2018 already satisfied |SMD| <= 0.10 with zero adjustment).",
+  caption = "Table S4a. Maximum absolute standardized mean differences by survey wave and exposure distance, using matching weights alone and, at 10 km, combined sampling and matching weights before and after calibration. Kullback-Leibler divergence measures the extent to which calibration modifies the original control weights while preserving their total.",
   align = "lcrccrr",
   longtable = FALSE,
   font_size = 8.0
 )
 ```
 
-Supplementary Figure S1 displays propensity-score overlap across all seven 10 km waves at three stages—before matching (all eligible rural households), after genetic matching (matching weights), and under combined estimation weights (`w_svy x w_match`)—holding the logistic propensity score (estimated once per wave on the eligible sample) fixed across columns. Genetic matching substantially narrows propensity-score separation in every wave (for example, reducing the treated-minus-control mean score gap from `0.046` to `0.001` in 2008 and from `0.110` to `0.020` in 2021), whereas applying survey sampling weights partially re-opens separation in 2011 (`0.076`), 2013 (`0.062`), 2016 (`0.046`), and 2021 (`0.055`). Tail diagnostics (`output/diagnostics/propensity_overlap_tails.csv`) also reveal upper-tail support limits in intermediate waves—most notably in MIS 2011, where **23.2%** of eligible treated households have pre-matching propensity scores above the maximum eligible control score (and 4.4% in 2013, 5.3% in 2016, and 0% in 1997, 2008, 2018, and 2021). Propensity-score overlap is presented as a complementary diagnostic alongside covariate-level balance (`covariate_balance_detailed.csv`), not as a substitute for it.
+Supplementary Figure S4.1 examines overlap between treated and control households using propensity scores estimated from the five baseline geographical covariates. Genetic matching substantially improves overlap in all seven survey waves, although incorporating sampling weights partially reduces this improvement in several waves.
 
-![**Supplementary Figure S1.** Propensity-score overlap across all seven survey waves (10 km) at three stages: before matching (eligible rural households), after 1:1 genetic matching (matching weights), and under combined estimation weights (sampling x matching weights). Logistic propensity scores are estimated once per wave on the five baseline 2000 geographical covariates in the eligible sample and held fixed across columns. Quantitative summaries and upper-tail diagnostics are archived in `output/diagnostics/propensity_overlap_summary.csv` and `propensity_overlap_tails.csv`.](figures/propensity_overlap.png){width=96%}
+Limited common support remains a concern, particularly in MIS 2011, where 23.2% of eligible treated households have propensity scores exceeding the highest score among eligible controls. The corresponding proportions are 4.4% in 2013, 5.3% in 2016 and zero in the other four waves. These diagnostics complement the assessment of covariate balance and highlight the limitations of retaining all treated households.
 
-## Weighting refinements, alternative counterfactuals, and common treated-PA support
+![**Supplementary Figure S4.1.** Propensity-score distributions across the seven survey waves (10 km) before matching, after genetic matching and after incorporating sampling weights. Propensity scores are estimated separately for each wave using the five baseline geographical covariates and held constant across weighting scenarios. Detailed overlap diagnostics are available in the replication package (output/diagnostics/).](figures/propensity_overlap.png){width=96%}
 
-Table S4b compares the primary 10 km matched estimates against weighting refinements, alternative counterfactual designs targeting different populations, and a common treated-PA restriction:
+## Alternative weighting and comparison groups
 
-1. **Fractional weighting (`C09`):** Redistributes each retained control cluster's total matching weight uniformly across all eligible interviewed households in that cluster (`n = 5,717` in 2x2 DID (2008-2021); `12,743` in Staggered DID). This preserves cluster-level matching weights, cluster support, and matching-only covariate balance identically, while modestly increasing household effective sample size; it does not eliminate combined-weight imbalance introduced by survey weights.
-2. **Approximate post-match calibration (`C10`, 10 km):** Adjusts matched control combined weights by minimizing total-weight-scaled relative entropy $\sum_i w_i \log(w_i / q_i)$ subject to combined-weight $|\mathrm{SMD}_k| \le 0.10$ on all five matching covariates in every wave while keeping treated weights and per-wave control weight totals fixed (`utils/weights_entropy_calibration.R`). Calibration is feasible in all seven waves (2018 requires zero adjustment), but concentrates MIS 2011 control weight sharply—roughly **34%** of the 2011 control weight falls in a single survey cluster (maximum within-cluster multiplier `6.6x`, reducing 2011 control household ESS by ~40% and cluster ESS by ~15%). Calibrated estimates are reported transparently with this concentration caveat rather than treated as uniformly superior.
-3. **Alternative counterfactual designs (`C13`):** Compare the custom matched design against (i) unmodified default `Matching::GenMatch` (1:1 with replacement, no caliper, staggered BJS, `+5.7` centiles, 95% CI `[−2.7, 14.1]`, `n = 10,428`, 355 clusters), (ii) unmatched survey-weighted regression adjustment on all 22,999 eligible 2008-2021 rural households (`+9.6` centiles, 95% CI `[−0.9, 20.0]`, 745 clusters), and (iii) pooled entropy balancing without genetic matching on the same 22,999 eligible households (`+9.3` centiles, 95% CI `[−0.3, 18.9]`). Note that unmatched regression and entropy balancing target the full eligible rural population rather than the matched subset.
-4. **Common treated-PA support (additional matched-sample restriction):** Because repeated cross-sections sample different PAs across waves (27 PAs in DHS 2008 and 33 PAs in DHS 2021, 36 distinct PAs across both waves), we restrict the existing 2008-2021 matched sample to the **24 treated PAs sampled in both 2008 and 2021** alongside all matched control clusters (`n = 4,750`, 175 clusters: 72 treated EAs and 103 control EAs; matching is not rebuilt). This additional sample restriction yields `+14.7` centiles (95% CI `[2.4, 27.1]`), indicating that the positive 2008-2021 estimate is not driven by PAs appearing in only one of the two waves—though restricting PA composition does not convert repeated cross-sections into a household panel.
+Table S4b examines the sensitivity of our results to alternative weighting procedures, methods for constructing the control group and changes in the composition of treated PAs across survey waves.
+
+**Fractional weighting.** We redistribute the total matching weight of each retained control cluster equally among all eligible households interviewed in that cluster. This preserves the geographical composition and covariate balance of the matched sample while increasing the number of households included in the estimation.
+
+**Calibration of combined weights.** We adjust control weights to achieve absolute standardized mean differences below or equal to 0.1 after incorporating sampling weights, while minimizing departures from the original weights. Although this improves covariate balance in all waves where adjustment is needed, it concentrates 34% of the control weight in a single survey cluster in 2011. Improved balance therefore comes at the expense of effective sample size and geographical representation.
+
+**Alternative comparison groups.** We compare our main specification with three alternative approaches: genetic matching with replacement using the default GenMatch procedure, regression adjustment without matching, and entropy balancing without matching. All three yield positive but less precise estimates. The latter two approaches use the full geographically eligible sample rather than the matched subset, which may affect the population represented by the estimates.
+
+**Common PA coverage across survey waves.** DHS 2008 and DHS 2021 cover 27 and 33 newly established PAs, respectively, of which 24 are represented in both surveys. Restricting the existing matched treatment group to these 24 PAs yields an estimated effect of +14.7 centiles (95% CI [2.4, 27.1]). This suggests that the estimated wealth gains are not driven by changes in the PAs represented across the two surveys, although household composition may still vary within their surrounding areas.
 
 ```{r}
 #| label: s4b-counterfactuals-table
@@ -605,7 +633,7 @@ tbl_s4b <- tbl_s4b_raw |>
 
 style_sup_table(
   tbl_s4b,
-  caption = "Table S4b. H1 rural wealth centile estimates (10 km) under weighting refinements (C09-C10), alternative counterfactual designs (C13), and the additional common treated-PA support restriction (24 treated PAs sampled in both 2008 and 2021, applied to the existing matched sample). All regressions include the PAP control vector with prior-year SPEI and EA x wave clustered standard errors.",
+  caption = "Table S4b. Estimated effects of PA creation on rural wealth centiles (10 km) using alternative weighting procedures, alternative comparison groups and a matched sample restricted to PAs represented in both DHS 2008 and DHS 2021. All regressions include the covariates specified in the PAP, with standard errors clustered by survey cluster and wave.",
   align = "llrrrrrrl",
   longtable = FALSE,
   font_size = 7.7,
@@ -613,7 +641,7 @@ style_sup_table(
 )
 ```
 
-Table S4c summarizes wave-specific matching retention, cluster support, combined-weight effective sample sizes (ESS), pre- and post-match matching-only maximum `|SMD|`, and effective caliper multipliers and widths for the primary 10 km specification.
+Table S4c summarizes matching diagnostics at 10 km by survey wave, including household retention, survey cluster coverage, effective sample sizes, covariate balance before and after matching, and final caliper widths.
 
 ```{r}
 #| label: s4c-retention-table
@@ -636,22 +664,24 @@ tbl_s4c <- readr::read_csv("tables/matching_retention.csv", show_col_types = FAL
 
 style_sup_table(
   tbl_s4c,
-  caption = "Table S4c. Wave-specific matching retention, cluster support, combined-weight effective sample sizes (ESS), matching-only maximum |SMD|, effective caliper multipliers relative to the 0.25 SD base, and final caliper widths in distance-SD units (10 km).",
+  caption = "Table S4c. Matching diagnostics by survey wave (10 km): household retention, survey cluster coverage, effective sample sizes under combined weights, maximum absolute standardized mean differences before and after matching, and caliper adjustments relative to the initial width of 0.25 standard deviations.",
   align = "crrrrrrrrrrr",
   longtable = FALSE,
   font_size = 7.8
 )
 ```
 
-# S5. Sensitivity Analyses {#sec-s5}
+# S5. Sensitivity analyses {#sec-s5}
 
-## Spatial buffers, alternative legal chronologies, and no-covariate specifications
+## Exposure distances, treatment dates and no-covariate specifications
 
-Table S5a compiles H1 sensitivity estimates across spatial buffer widths (`C11-C12`), alternative legal-onset chronologies (`C14`, `C14b`), and no-covariate specifications (`C22-C24`), benchmarked against the primary 10 km estimates (`C01-C03`).
+Table S5a examines the sensitivity of our estimates to alternative exposure distances, definitions of PA creation dates and the inclusion of regression covariates.
 
-- **Spatial buffer width (`C11-C12`):** Widening the exposure circle to 15 km yields smaller positive point estimates of `+7.3` centiles (95% CI `[−2.5, 17.2]`, 242 EAs) in 2008-2021 and `+6.1` centiles (95% CI `[−0.4, 12.5]`, 569 EAs) in the staggered BJS specification. Narrowing to 5 km yields imprecise estimates of `+1.1` centiles (95% CI `[−15.2, 17.4]`, 98 EAs) in 2008-2021 and `−4.5` centiles (95% CI `[−16.0, 7.0]`, 263 EAs; placebo `−13.1`, 95% CI `[−40.4, 14.3]`) staggered. Cluster support at 5 km is roughly half as dense as at 10 km and GPS displacement up to 5 km introduces substantial boundary misclassification. Supplementary Figure S2a displays the three BJS event studies with consistent two-year bin boundaries (`<= -9`, `-8/-7`, `-6/-5`, `-4/-3`, omitted `-2/-1`, `0/+1` through `>= +10`), visually distinguishing separate untreated-sample pre-trends from post-treatment imputed horizons: joint pre-trend Wald tests over the four pre-treatment bins do not reject parallel pre-trends in any band (`5 km: p = `r fmt_p(w5$p.value)``; `10 km: p = `r fmt_p(w10$p.value)``; `15 km: p = `r fmt_p(w15$p.value)``).
-- **Alternative legal chronologies (`C14`, `C14b`):** Using permanent creation decrees (`C14`, 50 PAs with pre-2022 decrees) yields a staggered BJS estimate of `+8.0` centiles (95% CI `[−0.1, 16.2]`, `n = 10,848`, 426 EAs). Using the October 2008 collective temporary protection order (`C14b`) shifts the two-period DID to **1997-2021** (`+7.9` centiles, 95% CI `[−8.6, 24.5]`, `n = 3,620`, 128 EAs) and yields a negative, imprecise staggered BJS estimate (`−2.8` centiles, 95% CI `[−17.6, 11.9]`), reflecting both the change in treatment assignment and the fact that untreated baseline support for 39 of 52 PAs shrinks to eight DHS 1997 clusters.
-- **No-covariate specifications (`C22-C24`):** Dropping all regression covariates while retaining matching, combined weights, and fixed effects yields `+12.2` centiles (95% CI `[−1.0, 25.4]`) in 2008-2021, `−1.4` (95% CI `[−21.2, 18.5]`) in the 1997-2008 placebo, and `+8.9` (95% CI `[−0.1, 17.8]`) in the staggered BJS specification (joint untreated pre-trend Wald `p = 0.708`).
+**Exposure distances.** Extending the exposure distance to 15 km yields smaller positive estimates of +7.3 centiles (95% CI [−2.5, 17.2]) in the 2008-2021 DID and +6.1 centiles (95% CI [−0.4, 12.5]) in the staggered DID. At 5 km, estimates are considerably less precise, with +1.1 centiles (95% CI [−15.2, 17.4]) and −4.5 centiles (95% CI [−16.0, 7.0]), respectively. The 5 km specification includes substantially fewer survey clusters and is particularly sensitive to the displacement of survey coordinates. Supplementary Figure S5.1 presents the corresponding event studies. Joint tests of pre-treatment trends do not reject the parallel trends assumption at any of the three exposure distances.
+
+**Alternative legal chronologies.** Dating PA creation from permanent decrees yields a staggered estimate of +8.0 centiles (95% CI [−0.1, 16.2]). Using the October 2008 collective temporary protection order yields a negative and imprecise staggered estimate of −2.8 centiles (95% CI [−17.6, 11.9]). As discussed in Section S2, this alternative chronology substantially reduces the number of pre-treatment observations. Using 1997 as the baseline for the 2x2 DID yields an estimate of +7.9 centiles (95% CI [−8.6, 24.5]), but precludes a pre-treatment placebo test.
+
+**Regression adjustment.** Removing all regression covariates while retaining genetic matching, combined weights and fixed effects barely changes our estimates: +12.2 centiles (95% CI [−1.0, 25.4]) in the 2008-2021 DID and +8.9 centiles (95% CI [−0.1, 17.8]) in the staggered DID. The placebo estimate also remains close to zero.
 
 ```{r}
 #| label: s5a-buffers-timing-table
@@ -671,7 +701,7 @@ tbl_s5a <- s5_tbl |>
 
 style_sup_table(
   tbl_s5a,
-  caption = "Table S5a. H1 rural wealth centile estimates across spatial buffer widths (5, 10, and 15 km; C01-C03, C11-C12), alternative legal chronologies (permanent decrees C14 and October 2008 collective order C14b, where the two-period contrast covers 1997-2021), and no-covariate models (C22-C24). All covariate-adjusted models use the PAP control vector with prior-year SPEI and EA x wave clustered standard errors.",
+  caption = "Table S5a. Estimated effects of PA creation on rural wealth centiles using alternative exposure distances (5, 10 and 15 km), alternative legal chronologies and specifications without regression covariates. The October 2008 collective protection order specification uses 1997 instead of 2008 as the baseline. All models use standard errors clustered by survey cluster and wave.",
   align = "lllrrrrrr",
   longtable = FALSE,
   font_size = 7.8,
@@ -679,28 +709,31 @@ style_sup_table(
 )
 ```
 
-![**Supplementary Figure S2a.** BJS (2024) imputation event-study estimates of protected-area creation on rural wealth centiles (0-100) within 5 km, 10 km (primary), and 15 km circles. Open circles denote pre-treatment leads from the separate untreated-sample regression (relative to the omitted `-2/-1` reference diamond), and filled circles denote post-treatment BJS imputed horizons (relative to the pooled untreated counterfactual). Panel headers report the static staggered BJS estimate, 95% CI, and joint pre-trend Wald p-value over the four pre-treatment bins (`<= -9`, `-8/-7`, `-6/-5`, `-4/-3`). Error bars show pointwise 95% cluster-robust confidence intervals.](figures/figS2_buffer_radius_event_study.png){width=96%}
+![**Supplementary Figure S5.1.**  Event-study estimates of the effects of PA creation on rural wealth centiles at three exposure distances (5, 10 and 15 km), using the BJS (2024) estimator. Open circles denote pre-treatment estimates relative to the reference period (one to two years before treatment), and filled circles denote post-treatment effects relative to the imputed counterfactual. Panel headers report average treatment effects, 95% confidence intervals and joint tests of pre-treatment trends. Error bars denote 95% cluster-robust confidence intervals.](figures/figS2_buffer_radius_event_study.png){width=96%}
 
-## Event-study two-year binning and support composition
+## Event-study binning and sample composition
 
-Because the seven surveys are irregularly spaced across 1997-2021, single-year relative-time indicators have highly uneven observation counts and gaps. Following @Borusyak2024, we group nominal event time ($t - g_{\mathrm{eff}}$) into two-year bins (`<= -9`, `-8/-7`, `-6/-5`, `-4/-3`, omitted `-2/-1`, `0/+1`, `+2/+3`, `+4/+5`, `+6/+7`, `+8/+9`, `>= +10`). Supplementary Figure S2b displays annual counts of treated matched households alongside the two-year bin totals (5,607 treated matched households total across 41 distinct PAs over all seven waves; in 2008-2021, 36 distinct PAs appear in either wave and 24 PAs appear in both waves). Because post-treatment bins draw on shifting subsets of PAs (for example, `+6/+7` draws heavily on 2015-cohort PAs sampled in DHS 2021, whereas `>= +10` reflects earlier 2009-cohort PAs), dynamic estimates combine duration of exposure with changing geographical composition and should not be read as a balanced panel trajectory.
+Because the seven surveys are unevenly spaced between 1997 and 2021, we group years relative to PA creation into two-year intervals, pooling observations nine or more years before treatment and ten or more years after treatment. The two years preceding PA creation serve as the reference period.
 
-![**Supplementary Figure S2b.** Distribution of treated matched households (10 km; 5,607 total) by annual relative year to first site-specific legal instrument (grey bars) and two-year event-study bins (outlined rectangles with bin totals).](figures/figS2b_count_binned_obs.png){width=94%}
+Supplementary Figure S5.2 presents the distribution of the 5,607 matched treated households across annual event times and the corresponding two-year bins. These households are distributed across 41 PAs, whose representation across event-time bins varies with their creation dates and survey coverage
 
-## Additional staggered DID robustness: alternative estimators, structural specifications, and parallel-trends sensitivity
+![**Supplementary Figure S5.2.** Distribution of matched treated households by year relative to PA creation (10 km). Grey bars represent annual household counts, and outlined rectangles indicate the event-study bins and their total counts.](figures/figS2b_count_binned_obs.png){width=94%}
 
-To evaluate whether our staggered H1 finding depends on the BJS imputation estimator, fixed-effects structure, clustering assumptions, or strict parallel trends, we conducted a post-registration robustness battery archived in `documentation/h1_staggered_did_robustness/` (run with `didimputation` 0.6.0 `@e378dc1` and prior-year SPEI; complete 87-specification table in `tables/res_static_estimators.csv`).
+## Robustness of staggered DID estimates
 
-### Alternative DID estimators across eight classes
+We conduct additional sensitivity analyses to assess the robustness of our staggered DID estimates to alternative estimators, fixed effects, clustering procedures and departures from parallel trends. The results of all 87 specifications are available in the replication package (documentation/h1_staggered_did_robustness/).
 
-Table S5b reports representative specifications across all eight DID estimator classes adapted to repeated cross-sections: (1) two-period OLS and @SantAnna2020 doubly robust repeated-cross-section DID (`DRDID`), (2) our reference @Borusyak2024 imputation (`didimputation` 0.6.0 `@e378dc1`), (3) @Gardner2022 `did2s` (retained explicitly as an alternative two-stage estimator), (4) @Wooldridge2021 extended TWFE (`ETWFE`), (5) @Callaway2021 repeated-cross-section group-time ATT (`did::att_gt`, `panel = FALSE`), (6) @Sun2021 interaction-weighted estimator (`fixest::sunab`), (7) stacked DID [@Cengiz2019; Wing et al. Q-weighted], and (8) conventional TWFE. All 87 estimable static specifications in the full battery produce positive point estimates.
+### Alternative DID estimators
 
-Four methodological findings merit explicit documentation:
+Table S5b compares our main estimates with those obtained using alternative DID estimators adapted to repeated cross-sections: two-period OLS and doubly robust DID [@SantAnna2020], imputation [@Borusyak2024], two-stage DID [@Gardner2022], extended TWFE [@Wooldridge2021], group-time ATT [@Callaway2021], interaction-weighted DID [@Sun2021], stacked DID [@Cengiz2019] and conventional TWFE. All 87 estimable specifications yield positive point estimates.
 
-1. **Exact point-estimate equivalence between BJS and Gardner (`did2s`):** On this dataset with `g_eff` cohort fixed effects, wave fixed effects, and the PAP covariates, our reference @Borusyak2024 (`didimputation` 0.6.0) and @Gardner2022 (`did2s`) estimate the exact same first-stage untreated WLS model and yield **identical static point estimates** (`+9.0` centiles: `8.98`), with slightly narrower standard errors under BJS Theorem 3 conservative cluster variance (`4.17`, 95% CI `[0.8, 17.2]`) than under `did2s` two-stage GMM variance (`4.23`, 95% CI `[0.7, 17.3]`). Note, however, that BJS and `did2s` diverge on pre-treatment event-study leads (Section S5.3.3 below), and `did2s` is retained both as an alternative static estimator and for `HonestDiD`.
-2. **Multi-pre-period vs. single-pre-period baseline implementations:** In this dataset, estimators that pool all untreated pre-periods into the first-stage baseline (BJS, `did2s`, additive ETWFE, stacked DID, TWFE) cluster between `+8.1` and `+9.0` centiles (95% CIs roughly `[0.4, 17.3]`), whereas estimators anchoring each cohort to a single immediately preceding survey wave (`Callaway & Sant'Anna`, `Sun & Abraham`, 2x2 `DRDID`) yield larger point estimates with wider confidence intervals (`+11.6` to `+16.6` centiles). This gap reflects features of our survey schedule—specifically that the dominant 2015 legal cohort corresponds to the 2016 wave-adoption cohort (`g_wave = 2016`, pooling the 2014 and 2015 legal cohorts), and MIS 2013 exhibits a relatively wide treated-minus-control baseline wealth gap (weighted mean `39.97` vs. `47.71` centiles)—rather than a universal property of these estimator classes. Neither group of estimates can be formally labeled unbiased or inflated without untestable baseline assumptions; pooled imputation estimators achieve higher precision by combining multiple untreated waves.
-3. **Model failures on sparse cohort-wave cells:** Full-sample doubly robust (`DR`) and inverse-probability-weighted (`IPW`) @Callaway2021 specifications including the five spatial covariates fail due to singular propensity-score matrices in sparse cohort-wave cells (cohorts 2009, 2014, and 2020 contain as few as 1 to 4 survey clusters in individual waves). Full-sample C&S is therefore estimated via outcome regression (`OR`), unconditionally, or with household-varying covariates (`DR`/`IPW`), while full-covariate `DR`/`IPW` C&S is verified on the dominant `g_wave = 2016` cohort subsample (34 of 41 sampled PAs; `+14.8` centiles, 95% CI `[2.2, 27.4]`).
-4. **TWFE weighting decomposition:** Applying the @deChaisemartin2020 weight decomposition to our weighted, covariate-adjusted TWFE specification confirms **zero negative weights** across all 11 treated cohort-by-wave cells (minimum weight `+0.0174`; `tables/diag_twfe_dcdh_weights.csv`). Absence of negative weights does not eliminate other TWFE limitations (variance-weighted aggregation and homogeneous-slope restrictions), which is why BJS imputation remains preferred to guard against potential TWFE distortion.
+The estimators of @Borusyak2024 and @Gardner2022 produce identical average treatment effects (+9.0 centiles), with nearly identical confidence intervals. Both estimate the same outcome model using untreated observations but differ in their inference procedures and estimation of pre-treatment trends.
+
+In our application, estimators that combine information from multiple untreated periods generally yield estimates between +8.1 and +9.0 centiles. Those relying on a single baseline survey tend to produce larger but less precise estimates, ranging from +11.6 to +16.6 centiles. These differences are partly attributable to the relatively large initial wealth gap between treated and control households in MIS 2013, which serves as the baseline for the main treatment cohort under several estimators.
+
+The limited number of survey clusters in some treatment cohorts prevents estimation of the doubly robust and inverse-probability-weighted specifications of @Callaway2021 with the full set of geographical covariates. These specifications can nevertheless be estimated for the largest treatment cohort, yielding an effect of +14.8 centiles (95% CI [2.2, 27.4]).
+
+Finally, applying the decomposition proposed by @deChaisemartin2020 to our conventional TWFE specification reveals no negative weights across the 11 treated cohort-by-wave cells.
 
 ```{r}
 #| label: s5b-estimator-battery
@@ -730,7 +763,7 @@ tbl_s5b <- rob_static |>
 
 style_sup_table(
   tbl_s5b,
-  caption = "Table S5b. Representative H1 estimates (rural wealth centiles, 10 km) across eight DID estimator classes (post-registration robustness suite using prior-year SPEI, 1981-2010 reference). Full 87-specification output is archived in documentation/h1_staggered_did_robustness/tables/res_static_estimators.csv. Full-sample C&S DR/IPW with spatial covariates fails on sparse 1-4 cluster cells; CS11 uses household demographics and CS14 restricts to the dominant g_wave=2016 cohort (34/41 PAs).",
+  caption = "Table S5b. Estimated effects of PA creation on rural wealth centiles (10 km) using alternative DID estimators. Doubly robust and inverse-probability-weighted specifications with geographical covariates are estimable only for the largest treatment cohort. Results for all 87 specifications are available in the replication package (documentation/h1_staggered_did_robustness/).",
   align = "llllrrrrrr",
   longtable = TRUE,
   font_size = 7.2,
@@ -738,13 +771,17 @@ style_sup_table(
 )
 ```
 
-![**Supplementary Figure S2c.** Forest plot comparing representative static ATT estimates across all eight DID estimator classes (rural wealth centiles, 10 km; pointwise 95% EA x wave cluster-robust confidence intervals). Source: `documentation/h1_staggered_did_robustness/figures/fig1_static_att_forest.png`.](../documentation/h1_staggered_did_robustness/figures/fig1_static_att_forest.png){width=95%}
+![**Supplementary Figure S5.3.** Comparison of average treatment effect estimates across alternative DID estimators (10 km). Error bars denote 95% confidence intervals clustered by survey cluster and wave.](../documentation/h1_staggered_did_robustness/figures/fig1_static_att_forest.png){width=95%}
 
-### Structural, cohort/wave exclusion, and inference sensitivities
+### Sensitivity to model specification, sample composition and model specification
 
-Table S5c summarizes fixed-effects, covariate, cohort/wave exclusion, and inference sensitivity checks recomputed with BJS imputation (`didimputation` 0.6.0, `tables/res_structural_sensitivity.csv`). Adding province (ADM1) fixed effects (`+8.7` centiles, 95% CI `[1.2, 16.3]`), province-by-wave fixed effects (`+8.9`, 95% CI `[1.2, 16.5]`), or region (ADM2)-by-wave fixed effects (`+10.3`, 95% CI `[2.5, 18.1]`, `N = 10,977`, 429 EAs) leaves BJS estimates close to the primary `+9.0` benchmark; additive region (ADM2) fixed effects attenuate the BJS estimate to `+6.6` (95% CI `[−1.1, 14.4]`), and conventional TWFE with additive or wave-interacted region fixed effects attenuates further (`+5.2`, 95% CI `[−1.5, 11.9]`; `+4.5`, 95% CI `[−2.1, 11.0]`). Restricting covariates to strictly time-invariant 2000 geography yields `+9.1` (95% CI `[0.9, 17.2]`). Excluding MICS 2018 increases the BJS estimate to `+10.9` (95% CI `[2.4, 19.5]`); excluding DHS 2021 lowers it to `+5.8` (95% CI `[−4.2, 15.8]`), which simultaneously removes the largest post-treatment wave, shortens maximum exposure duration, and alters PA composition. Cohort exclusions (`D01`-`D05`) likewise alter PA composition and target estimands (`+7.9` to `+10.1` centiles).
+Table S5c examines the sensitivity of our staggered DID estimates to alternative fixed effects, covariates, sample restrictions and inference procedures.
 
-For inference, clustering BJS at region-by-wave (`118` clusters, `+9.0`, 95% CI `[2.6, 15.3]`) or at the 22 GADM ADM2 regions (95% CI `[4.1, 13.9]`) yields narrower confidence intervals than EA-by-wave clustering (`[0.8, 17.2]`). Because asymptotic regional clustering with 22 clusters may understate finite-sample uncertainty, we also report a Webb 6-point wild cluster restricted score bootstrap [@Webb2023; `B = 9,999` replications, seed `20261208`] applied to the single-stage **TWFE** specification (`E04` at EA $\times$ wave: `+8.1`, 95% CI `[0.2, 16.0]`, `p = 0.044`; `E06` at 22 ADM2 regions: 95% CI `[2.3, 13.9]`, `p = 0.011`)—explicitly noting that this Kline-Santos score bootstrap applies to TWFE rather than BJS imputation. For two-stage imputation using strictly never-treated observations in the first stage (`E07`), a 499-replication cluster pairs bootstrap capturing both stages yields `+8.4` (95% CI `[−0.1, 16.9]`). Regional clustering is an additional inference check rather than a general correction for arbitrary spatial correlation across boundaries.
+Introducing province, province-by-wave or region-by-wave fixed effects yields estimates close to or slightly above our main estimate of +9.0 centiles. Including region fixed effects alone reduces the estimated effect to +6.6 centiles (95% CI [−1.1, 14.4]). Restricting regression covariates to baseline geographical characteristics barely changes the estimate.
+
+Excluding MICS 2018 increases the estimated effect to +10.9 centiles (95% CI [2.4, 19.5]), whereas excluding DHS 2021 reduces it to +5.8 centiles (95% CI [−4.2, 15.8]). The latter restriction removes the largest post-treatment survey wave and shortens the observed duration of exposure to conservation. Estimates obtained by excluding individual treatment cohorts range from +7.9 to +10.1 centiles.
+
+Clustering standard errors by region or region and wave yields narrower confidence intervals than our main specification. Given the limited number of regions, we complement these estimates with wild cluster bootstrap inference applied to the conventional TWFE estimator [@Webb2023]. The estimated effect remains statistically significant at the 5% level under both regional and survey cluster-by-wave clustering. Finally, restricting the imputation model to never-treated observations and applying a cluster bootstrap yields an estimated effect of +8.4 centiles (95% CI [−0.1, 16.9]).
 
 ```{r}
 #| label: s5c-structural-table
@@ -771,7 +808,7 @@ tbl_s5c <- rob_struct |>
 
 style_sup_table(
   tbl_s5c,
-  caption = "Table S5c. Structural, covariate, cohort/wave exclusion, and inference sensitivities for staggered H1 (rural wealth centiles, 10 km; using prior-year SPEI, 1981-2010 reference). Webb 6-point wild cluster score bootstrap (E04, E06; B = 9,999) applies to single-stage TWFE; E07 uses a 499-replication cluster pairs bootstrap capturing both imputation stages.",
+  caption = "Table S5c. Sensitivity of staggered DID estimates (10 km) to alternative fixed effects, covariates, sample restrictions and inference procedures. Wild cluster bootstrap inference (E04, E06) applies to conventional TWFE, while the cluster pairs bootstrap (E07) accounts for both stages of the imputation estimator.",
   align = "lllrrrrrr",
   longtable = TRUE,
   font_size = 7.4,
@@ -781,47 +818,21 @@ style_sup_table(
 
 ### Pre-trend tests and Rambachan-Roth HonestDiD sensitivity
 
-Joint pre-trend Wald tests (`tables/res_pretrend_tests.csv`) do not reject parallel pre-trends in the primary BJS separate untreated-sample pre-trend test (`p = 0.654` PAP; `0.708` no covariates), `did2s` (`p = 0.675` PAP; `0.712` no covariates), Sun & Abraham (`p = 0.170`), TWFE (`p = 0.686`), or cluster-level influence-function (IF) varying-base @Callaway2021 tests (`p = 0.487` unconditional, `0.166` static geographical covariates, `0.112` PAP covariates). Note an important methodological contrast between BJS and `did2s` on event-study leads: BJS estimates pre-treatment leads (`-5` to `-2`) on untreated observations only relative to the omitted `-2/-1` bin, yielding larger point estimates with wider CIs (`+7.2`, `+3.0`, `+7.9`, `+14.2` centiles) than `did2s`'s no-intercept Stage-2 residuals (`+1.7`, `-0.7`, `+2.6`, `+6.0`), though the joint Wald test is virtually identical (`p = 0.654` vs. `0.675`). Two diagnostic nuances in `did::att_gt` must also be noted: (i) the package's built-in summary Wald statistic ignores the `clustervars` argument in repeated cross-sections, artificially inflating test statistics compared to true cluster-aggregated influence-function tests; and (ii) universal-base C&S pre-trend tests reject strongly (`p < 0.001`) because anchoring all leads to `g - 1` exposes a 1-EA-vs-1-EA pre-period comparison in the sparse 2020 cohort (`e = -1`). Non-rejection in joint pre-trend tests is not proof of parallel trends, particularly given limited pre-period power.
+Results for the Callaway and Sant'Anna estimator are sensitive to the choice of reference period. Using a common baseline for each treatment cohort leads to rejection of parallel pre-treatment trends, largely driven by a comparison involving only two survey clusters in the 2020 treatment cohort.
 
-Because standard @Rambachan2023 (`HonestDiD`) bounds require a single joint pre- and post-treatment covariance matrix where both leads and lags are normalized to the same reference period ($e = -1$), `HonestDiD` cannot be applied directly to BJS's separated two-baseline event study (untreated-sample leads vs. pooled-counterfactual post-treatment imputation). We therefore implement `HonestDiD` on @Gardner2022 (`did2s`), which shares the exact same Stage-1 untreated imputation while yielding a single joint covariance matrix. Table S5d and Supplementary Figure S2d report 95% robust confidence sets for three Gardner (`did2s`) targets: (1) `did2s` 2-year weighted average post-treatment ATT (`0/+1` to `>= +10`), (2) `did2s` `+6/+7`-year bin, and (3) `did2s` wave-step weighted average post-treatment ATT. Under **smoothness restrictions** ($\Delta^{SD}(M)$, FLCI), `did2s` confidence sets remain strictly positive under exact linear-trend extrapolation ($M = 0$: `[0.5, 20.0]`), but include zero once $M = 0.5$ (`[−3.6, 25.2]`). Under **relative-magnitude restrictions** ($\Delta^{RM}(\bar{M})$, C-LF), `did2s` confidence sets touch or include zero at $\bar{M} = 0.25$ (`[0.0, 21.1]`). Because our event-study bins are irregularly spaced and combine shifting PA cohorts, these bounds are not formal proof of a trend violation, but they show transparently that even modest departures from parallel trends render the staggered estimates statistically inconclusive.
+We further assess the sensitivity of our estimates to departures from parallel trends using the approach of @Rambachan2023. This procedure requires a common normalization and a joint covariance matrix for pre- and post-treatment estimates. We therefore apply it to the Gardner estimator rather than directly to the BJS event study. Both estimators rely on the same first-stage imputation model and yield identical average treatment effect estimates.
 
-```{r}
-#| label: s5d-honestdid-table
+Supplementary Figure S5.4 presents robust 95% confidence sets under two types of restrictions on departures from parallel trends. Under the smoothness restriction, extrapolating a linear pre-treatment trend yields a confidence interval of [0.5, 20.0] centiles. Allowing departures from this linear trend leads the interval to include zero. Under the relative magnitude restriction, the confidence interval also reaches zero when post-treatment changes in trend deviations are bounded by one-quarter of the largest corresponding pre-treatment change.
 
-tbl_s5d <- rob_honest |>
-  filter(grepl("^did2s", target)) |>
-  transmute(
-    Target = target,
-    Restriction = gsub("\\^", "-", method_type),
-    Parameter = case_when(
-      method_type == "Original 95% CI" ~ "Baseline",
-      !is.na(Mbar) ~ paste0("Mbar = ", fmt_num(Mbar, 2)),
-      !is.na(M) ~ paste0("M = ", fmt_num(M, 1)),
-      TRUE ~ "-"
-    ),
-    Method = method,
-    `95% CI` = fmt_ci(lb, ub, 2),
-    `Excludes 0` = if_else(lb > 0 | ub < 0, "Yes", "No")
-  )
+![**Supplementary Figure S5.4.** Rambachan and Roth (2023) HonestDiD 95% robust confidence sets under smoothness ($\Delta^{SD}$) and relative-magnitude ($\Delta^{RM}$) restrictions vs. original pointwise 95% CIs for Gardner (2022) `did2s` post-treatment targets (rural wealth centiles, 10 km).](figures/figS2d_honestdid_gardner.png){width=95%}
 
-style_sup_table(
-  tbl_s5d,
-  caption = "Table S5d. Rambachan and Roth (2023) HonestDiD 95% robust confidence sets for Gardner (2022) did2s post-treatment targets (rural wealth centiles, 10 km; see text for why HonestDiD cannot be applied directly to BJS's separated two-baseline event study). Smoothness restrictions (Delta-SD, FLCI) bound the second difference of trend deviations by M centiles per bin; relative-magnitude restrictions (Delta-RM, C-LF) bound post-treatment trend deviations to at most Mbar times the maximum pre-treatment deviation.",
-  align = "llllrc",
-  longtable = TRUE,
-  font_size = 7.4,
-  col_widths = c("1" = "4.8cm", "2" = "3.5cm")
-)
-```
+## Complementary sensitivity analyses
 
-![**Supplementary Figure S2d.** Rambachan and Roth (2023) HonestDiD 95% robust confidence sets under smoothness ($\Delta^{SD}$) and relative-magnitude ($\Delta^{RM}$) restrictions vs. original pointwise 95% CIs for Gardner (2022) `did2s` post-treatment targets (rural wealth centiles, 10 km).](figures/figS2d_honestdid_gardner.png){width=95%}
 
-## Complementary diagnostics: Rosenbaum bounds and Changes-in-Changes
 
-Two complementary diagnostics from the PAP and replication package are retained with explicit scope boundaries:
+Following our PAP, we calculate Rosenbaum sensitivity bounds for matched household pairs within each survey wave [@Rosenbaum2002]. The results indicate that differences in wealth between matched treated and control households in 2011 and 2021 are sensitive to unobserved differences affecting the probability of treatment (Table S6). These bounds assess the sensitivity of cross-sectional comparisons rather than that of our DID estimates.
 
-- **Rosenbaum sensitivity bounds (`Table S6`):** Computed via `rbounds::psens` on the unweighted 1:1 matched household pairs within each survey wave [@Rosenbaum2002]. Importantly, `psens` implements a **one-sided upper-tail signed-rank test** ($H_1: \mathrm{Treated} > \mathrm{Control}$). In DHS 2008, matched treated households were *poorer* than matched controls (`mean difference = -4.22` centiles), which explains why the two-sided Wilcoxon p-value is `<0.001` while the one-sided upper-tail bound at $\Gamma = 1.0$ is `1.000`. Across positive post-treatment waves (2011 and 2021), upper-bound p-values exceed `0.05` by $\Gamma = 1.5$ to `2.0`. Because this implementation is cross-sectional, unweighted, and unclustered, it assesses hidden bias in within-wave cross-sectional matching only—not sensitivity of the DID estimator to time-varying unobserved confounding (which is addressed more directly by the HonestDiD analysis above).
-- **Changes-in-Changes (CiC):** Unweighted, unclustered quantile estimates (`qte::CiC`, 200 bootstrap replications for 2008-2021 and 100 for 1997-2008 placebos; estimated on 5 km and 15 km matched samples in `10-sensitivity-checks.qmd`, not the primary 10 km sample) yield `+12.44` (SE `3.32`) at 5 km and `+6.73` (SE `1.31`) at 15 km in 2008-2021, but exhibit a severe pre-treatment placebo divergence at 15 km (`+19.47`, SE `1.88`; 5 km placebo `+3.15`, SE `10.31`). Because this implementation omits sampling weights, ignores clustering, and fails the 15 km placebo, it is preserved in the replication package as a cautionary diagnostic and no causal distributional inference is drawn from it.
+We also implement Changes-in-Changes estimators at 5 and 15 km to examine distributional effects. However, the substantial pre-treatment differences detected at 15 km and the limitations of our implementation, which does not incorporate sampling weights or clustering, prevent a credible interpretation of these estimates. The results are available in the replication package (10-sensitivity-checks.qmd).
 
 ```{r}
 #| label: s6-rosenbaum-table
@@ -839,24 +850,26 @@ tbl_s6 <- readr::read_csv("tables/tableS6_rosenbaum_summary.csv", show_col_types
 
 style_sup_table(
   tbl_s6,
-  caption = "Table S6. Rosenbaum sensitivity bounds for unweighted within-wave cross-sectional matched pairs (10 km, rural wealth centiles). 'Mean diff (T-C)' reports the unweighted paired treated-minus-control mean difference; 'Wilcoxon p (2-sided)' is the two-sided paired Wilcoxon signed-rank p-value; 'Upper p' columns report one-sided upper-tail Rosenbaum bounds (rbounds::psens, H1: Treated > Control). In 2008, treated households average 4.22 centiles below controls, yielding a two-sided p < 0.001 alongside a one-sided upper-tail p = 1.000 at Gamma = 1.0. Bounds do not incorporate sampling weights, clustering, or DID parallel trends.",
+  caption = "Table S6. Rosenbaum sensitivity bounds for matched household pairs within each survey wave (10 km, rural wealth centiles). The upper bounds report one-sided p-values for positive wealth differences between treated and control households under increasing levels of hidden bias (Gamma). The analysis does not account for sampling weights, clustering or the DID structure.",
   align = "crrcccc",
   longtable = FALSE,
   font_size = 8.0
 )
 ```
 
-# S6. Local Wealth Inequalities and Differences by Protection Category {#sec-s6}
+# S6. Local wealth inequalities and differences by protection category {#sec-s6}
 
-## Measuring within-cluster wealth dispersion (H2)
+## Measuring local wealth inequality (H2)
 
-For household $i$ in survey cluster $c$, the preregistered H2 outcome is the signed within-cluster z-score $Z_{ic} = (W_{ic} - \bar{W}_c) / s_c$. Under the exact unweighted cluster sample and normalization used to construct $Z_{ic}$, its mean is identically zero and its variance is identically one inside every survey cluster, regardless of whether local wealth inequality widened or narrowed. In a weighted, covariate-adjusted regression on matched observations, $Z_{ic}$ can yield nonzero coefficients solely through differential sampling weights, partial within-cluster control selection, or covariate adjustment—none of which measures changes in local dispersion. Similarly, a Gini coefficient computed on 0-100 wealth centiles cannot measure inequality in material welfare levels: because centiles are ordinal ranks rather than ratio-scale wealth levels, an additive upward shift in all ranks within a village **increases** the mean in the Gini denominator while leaving pairwise absolute rank differences unchanged, mechanically lowering the rank-based Gini even when actual dispersion is unchanged.
+Our PAP proposed measuring local wealth inequality using household wealth scores standardized within each survey cluster. However, this indicator has, by construction, a mean of zero and a standard deviation of one within each cluster, regardless of the actual dispersion of household wealth. Estimated effects on this outcome may therefore reflect differences in sampling weights, matching or regression adjustment rather than changes in inequality. Similarly, a Gini coefficient calculated from wealth centiles may decrease mechanically when all households improve their relative economic standing, even if the dispersion of their ranks remains unchanged.
 
-To report the registered outcome transparently while testing the intended substantive concept, we reproduce the signed z-score (`C15`) without interpreting it as inequality, and evaluate H2 using two direct cluster-level dispersion outcomes (`C16` and `C17`) computed across **all completed interviewed rural households in each cluster prior to matching**: the **unweighted** within-cluster sample standard deviation (`stats::sd`, requiring at least 2 valid households per cluster; missing observations excluded per outcome) of rural wealth centiles (`wealth_sd_cluster`, `C16`) and of fixed-scale Pooled Index A (`wealth_index_A_sd_cluster`, `C17`). Constructing dispersion unweighted across all interviewed rural households prevents within-cluster control subsampling from distorting village spread, though cluster sample sizes vary across surveys and clusters, affecting the precision of each cluster SD. In the cluster-level DID regressions (EA $\times$ wave unit of analysis), observations are weighted by the sum of matched households' combined estimation weights (`sum(w_all)`) with heteroskedasticity-robust (HC1) standard errors.
+We report estimates using the preregistered indicator for transparency and complement them with two direct measures of local wealth dispersion: the within-cluster standard deviation of rural wealth centiles and that of the pooled asset index covering all seven survey waves (Index A).
 
-## Full H2 and H3 estimates across designs
+Both indicators are calculated without weights using all interviewed rural households within each cluster before matching, so that the selection of matched households does not affect the measurement of local dispersion. The DID regressions are estimated at the survey cluster level, using the sum of the combined estimation weights of matched households and heteroskedasticity-robust standard errors.
 
-Table S7a reports complete H2 (`C15-C17`) and pooled common-control H3 (`C18-C20`) estimates across the 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008), and Staggered DID designs, together with Benjamini-Hochberg (BH) adjusted p-values for the 2x2 DID (2008-2021) test groups.
+## Estimates for secondary hypotheses
+
+Table S7a presents the complete results for local wealth inequality (H2) and differences in effects by protection category (H3) across the three DID designs. For the 2008-2021 DID, we also report p-values adjusted for multiple testing using the Benjamini-Hochberg procedure.
 
 ```{r}
 #| label: s7a-secondary-full-table
@@ -934,7 +947,7 @@ tbl_s7a <- bind_rows(h2_eff, h3_eff) |>
 
 style_sup_table(
   tbl_s7a,
-  caption = "Table S7a. Full secondary-hypothesis estimates (H2 and H3, 10 km) across 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008), and Staggered DID designs (point estimate, standard error in parentheses, raw p-value in brackets; PAP controls with prior-year SPEI). 2x2 DID (2008-2021) BH p-values apply separately to the registered secondary test group (C15 signed z-score and C18 strict-minus-multiple-use contrast, m = 2) and the additional H2 dispersion test group (C16 and C17, m = 2). Separate strict-vs-controls and multiple-use-vs-controls subgroup terms are pooled-model diagnostics outside these multiple-testing groups.",
+  caption = "Table S7a. Estimates for local wealth inequality (H2) and differences in effects by protection category (H3) across the three DID designs (10 km). Standard errors are reported in parentheses and unadjusted p-values in brackets. For the 2008-2021 DID, Benjamini-Hochberg adjustments are applied separately to the two preregistered secondary hypotheses and the two additional measures of wealth dispersion. All regressions include the covariates specified in the PAP.",
   align = "llcccr",
   longtable = FALSE,
   font_size = 7.4,
@@ -942,11 +955,17 @@ style_sup_table(
 )
 ```
 
-Neither direct dispersion outcome indicates an increase in local wealth inequality (`C16` village centile SD: `−2.02`, 95% CI `[−5.18, 1.13]`, BH `p = 0.413` in 2008-2021; `−1.81`, 95% CI `[−3.93, 0.31]` staggered BJS; `C17` Pooled Index A SD: `−0.021`, 95% CI `[−0.199, 0.158]`, BH `p = 0.819` in 2008-2021; `+0.000`, 95% CI `[−0.120, 0.121]` staggered BJS). Wide confidence intervals mean that localized distributional shifts or elite capture cannot be ruled out, and repeated cross-sections cannot track gains or losses by baseline household wealth.
+Neither measure of local wealth dispersion provides evidence of increased inequality following PA creation. Estimated effects on the dispersion of rural wealth centiles are negative in both DID designs, while those based on the pooled asset index are close to zero. None of these estimates is statistically significant at the 5% level (Table S7a).
 
-## Protection strictness (H3): support limits and governance proxy caveats
+## Differences in effects by protection category (H3)
 
-Among the 52 newly established terrestrial PAs in our analytical universe, **48 (92.3%)** are classified as multiple-use (IUCN Categories V-VI) and only **4 (7.7%)** as strict (IUCN Categories II-IV; no Category I PAs were created after 2008, and all four strict PAs enter in the 2015 cohort). In the 10 km matched sample, only **2 strict PAs (5 EAs)** appear in 2008-2021 and **1 strict PA (3 EAs)** in 1997-2008, compared with 34 multiple-use PAs (79 EAs) in 2008-2021 and 37 multiple-use PAs (181 EAs) across all seven waves. In the staggered BJS event study, strict PAs have **zero observations in five of the ten non-reference bins** and only 1 to 3 EAs in every estimable bin (Table S7b; Supplementary Figure S3). Note two BJS finite-sample details in sparse strict-PA cells: (i) in bin `+2/+3` `(g = 2015, t = 2018)`, only **1 strict cluster (22 households)** is observed, so BJS Theorem 3's within-$(g,t)$-cell residualization absorbs that cluster's treated residual and leaves only Stage-1 untreated imputation variance (`+20.80` centiles, 95% CI `[6.12, 35.48]`, where leave-out variance would be undefined), and (ii) for the static strict estimate (`+15.7` centiles, 95% CI `[−2.5, 33.8]`), an independent 99-replication cluster bootstrap confirms wider finite-sample uncertainty (`SD = 13.62` vs. Theorem 3 `9.26`, and contrast `Strict − Multi` `SD = 13.12` vs. `9.44`). Furthermore, strict PAs show a large adverse 1997-2008 placebo (`−21.2` centiles, 95% CI `[−35.9, −6.5]`; strict-minus-multiple-use placebo contrast `−20.0`, 95% CI `[−39.3, −0.7]`). Finally, formal IUCN management categories record statutory management objectives and serve only as an imperfect proxy for actual protection strictness; they do **not** directly measure local participation, co-management quality, or enforcement. H3 is therefore empirically inconclusive beyond confirming that the positive headline estimate is identified within the predominantly multiple-use network (`+11.9` centiles, 95% CI `[−0.7, 24.5]` in 2008-2021; `+8.6`, 95% CI `[0.3, 17.0]` staggered BJS).
+Of the 52 newly established terrestrial PAs considered in our analysis, 48 are classified as multiple-use (IUCN Categories V-VI) and four as strict (Categories II-IV). Strict PAs are represented by only five survey clusters in the 2008-2021 DID and three in the placebo analysis. In the staggered event study, half of the event-time intervals contain no observations for strict PAs, and the remaining intervals contain only one to three survey clusters (Table S7b and Supplementary Figure S6.1).
+
+Statistical inference is sensitive to this limited sample coverage. Applying a cluster bootstrap with 99 replications increases the standard error of the staggered estimate for strict PAs from 9.3 to 13.6 centiles, and that of the difference between protection categories from 9.4 to 13.1 centiles. The negative placebo estimate for strict PAs (−21.2 centiles, 95% CI [−35.9, −6.5]) may also reflect differences in sample composition, given that the comparison relies on three survey clusters around a single PA.
+
+Moreover, IUCN categories reflect formal management objectives rather than actual enforcement practices or the extent of local participation in conservation.
+
+The available data therefore do not allow us to establish whether socioeconomic effects differ between protection categories. For multiple-use PAs, however, the estimated wealth gains remain close to those obtained for the full sample: +11.9 centiles (95% CI [−0.7, 24.5]) in the 2008-2021 DID and +8.6 centiles (95% CI [0.3, 17.0]) in the staggered DID.
 
 ```{r}
 #| label: s7b-h3-dynamic-table
@@ -977,50 +996,82 @@ tbl_s7b <- readr::read_csv("tables/tableS7_h3_dynamic_support.csv", show_col_typ
 
 style_sup_table(
   tbl_s7b,
-  caption = "Table S7b. Bin-level sample support and staggered event-study estimates by IUCN management category (10 km, rural wealth centiles). Empty strict-PA bins are reported as unestimable rather than imputed as zero.",
+  caption = "Table S7b. Event-study estimates and sample sizes by IUCN management category and years since PA creation (10 km, rural wealth centiles). Effects are not estimated for intervals without observations.",
   align = "llrrrlrrrr",
   longtable = TRUE,
   font_size = 7.6
 )
 ```
 
-![**Supplementary Figure S3.** H3 estimates by IUCN management category (10 km, rural wealth centiles). Panel A reports pooled two-period (2008-2021), placebo (1997-2008), and seven-wave staggered BJS estimates with strict-PA and EA counts annotated. Panel B displays the staggered BJS event study by category (separate untreated-sample pre-trends relative to `-2/-1`, and BJS post-treatment imputed horizons). Error bars show pointwise 95% EA x wave cluster-robust confidence intervals.](figures/figS3_h3_pa_type.png){width=96%}
+![**Supplementary Figure S6.1.** Estimated effects of PA creation on rural wealth centiles by IUCN management category (10 km). Panel A compares estimates across the three DID designs and reports the number of strict PAs and associated survey clusters. Panel B presents the staggered event study by protection category. Error bars denote 95% confidence intervals clustered by survey cluster and wave.](figures/figS3_h3_pa_type.png){width=96%}
 
-## Multiple-testing conventions
+## Adjustment for multiple testing
 
-Because the PAP specified @Benjamini1995 (BH) false-discovery-rate adjustment for secondary tests without uniquely pinning down test-group membership, we define explicit operational test groups across three categories:
+Our PAP specifies the Benjamini-Hochberg procedure [@Benjamini1995] for secondary hypotheses without defining which tests should be adjusted jointly. We apply the adjustments separately to five sets of tests:
 
-1. **Registered secondary 2x2 DID (2008-2021) test group (`m = 2`, BH):** combines the preregistered H2 signed z-score (`C15`, raw `p = 0.053`, BH `p = 0.105`) and the H3 strict-minus-multiple-use contrast (`C18`, raw `p = 0.450`, BH `p = 0.450`) in the 2x2 DID (2008-2021).
-2. **Additional H2 dispersion test group (`m = 2`, BH):** adjusts the two direct cluster-level dispersion outcomes jointly in the 2x2 DID (2008-2021) (`C16` centile SD, BH `p = 0.413`; `C17` Pooled Index A SD, BH `p = 0.819`).
-3. **Additional migration and household-composition test groups (`m = 7` each):** documented in Section S7 (BH applied separately across the seven 2x2 DID (2008-2021) models and across the seven Staggered DID models; @Holm1979 step-down adjustment across the seven 2x2 Placebo DID (1997-2008) models).
+- The two preregistered secondary hypotheses (H2 and H3) in the 2008-2021 DID.
+- The two additional measures of local wealth dispersion in the 2008-2021 DID.
+- The seven migration and household composition outcomes in the 2008-2021 DID.
+- The same seven outcomes in the staggered DID.
+- The corresponding seven placebo tests (1997-2008), using the Holm procedure [@Holm1979] instead.
 
-Placebo diagnostics, staggered dynamics, and individual subgroup terms lie outside the 2x2 DID (2008-2021) test groups (a broader secondary FDR table for staggered signed z-score dynamics is retained in `output/main_results/mht_exploratory_h2_fdr.csv` and shows no significant terms).
+Individual estimates by protection category and event-study coefficients are reported without these adjustments.
 
-# S7. Migration and Household Composition {#sec-s7}
+# S7. Migration and household composition {#sec-s7}
 
-The PAP excluded migration from the regression control vector because residential mobility may itself respond to PA creation, making post-treatment mobility a potential mediator or collider. To examine whether selective population turnover could account for the estimated wealth shifts, we apply the same 10 km evaluation design to **seven additional, non-preregistered outcomes** (`C26-C32`) alongside a descriptive residence-history sensitivity (`C33-C34`).
+Following our PAP, migration is excluded from the regression covariates because it may itself respond to PA creation. To assess whether changes in population composition could explain the estimated wealth gains, we extend our analysis at 10km to seven additional outcomes and examine the sensitivity of our wealth estimates to household residence histories.
+Outcome definitions and survey harmonization
 
-## Outcome variable dictionary and harmonization
+## Outcome definitions and survey harmonization
 
-Table S8-dict documents the source files, original survey variables across waves, eligibility universes, coding rules, and comparability caveats for all seven outcomes (`utils/migration_build_outcomes.R`). Individual-level outcomes (`C26-C28`) are restricted strictly to **interviewed women aged 15-49** (`IR` in DHS/MIS; completed `WM17 == 1` in MICS 2018 `wm.sav`)—men and women are not pooled because DHS 1997 has no men's file and 2008/2021 `MR` subsamples roughly half of households—weighted by `w_ind = w_ind_svy x w_match`, and control for respondent age (`v012`) in addition to the PAP controls (excluding potentially endogenous respondent education). Household-roster outcomes (`C29-C32`) cover **100% of matched households** (`11,214` HHs across seven waves, including the 21.7%-27.0% of households without an interviewed woman aged 15-49), weighted by `w_all = w_svy x w_match`, with standard PAP controls. Note that `n_ch_else` (`C28`) measures surviving biological children of resident mothers living outside the mother's household (from birth histories available in all seven waves), which reflects residential separation rather than verified departure from the PA catchment.
+Table S8-dict documents the construction and harmonization of the seven indicators across surveys. Three indicators are derived from interviews with women aged 15 to 49: recent in-migration, recent in-migration from urban areas, and the number of surviving children living outside their mother's household. We restrict these analyses to women because equivalent information for men is not consistently available across surveys. The regressions combine individual sampling weights with matching weights and additionally control for respondent age.
+
+The other four indicators are constructed from household rosters and cover the full matched household sample, subject to eligibility for each outcome. These regressions use the same weights and covariates as our main wealth analysis. All variable definitions and harmonization procedures are documented in the replication package (utils/migration_build_outcomes.R).
 
 ```{r}
 #| label: s8-migration-dict
 
 mig_dict <- tibble::tribble(
-  ~Spec, ~Outcome, ~`Source & variables`, ~Waves, ~`Universe, coding & comparability notes`,
-  "C26", "Recent in-migration (<= 5 yrs)", "DHS IR v104 (1997, 2008, 2021); MICS wm WB15 (2018)", "4 waves (97, 08, 18, 21)", "Non-visitor women 15-49 with known duration (0-1 indicator; 95 = lifelong -> 0; visitors 96 and 97-99/NA excluded). Absent in MIS 2011-2016. MICS WB15 lacks a visitor code and yields lower lifelong shares (59.5% vs ~70.6% in DHS).",
-  "C27", "Recent urban-origin in-migration (<= 5 yrs)", "1997 IR s104; 2008/2021 IR v105; 2018 wm WB16A + WB17", "4 waves (97, 08, 18, 21)", "All eligible non-visitor women 15-49 (0-1 indicator; non-recent movers = 0; recent movers with missing origin coded NA, never 0). 1997 s104==3 (chef-lieu de firaisana) coded rural.",
-  "C28", "Surviving children living elsewhere", "DHS/MIS IR v204 + v205; MICS wm CM6 + CM7", "All 7 waves (1997-2021)", "All interviewed women 15-49 (count; childless women CEB=0 coded 0; 0 missing fertility cases; exact CEB = home + elsewhere + dead identity verified across all 7 waves). Measures mother-child separation, not verified PA catchment exit.",
-  "C29", "De jure household size", "DHS/MIS PR hv102; MICS hl.sav usual residents", "All 7 waves (1997-2021)", "All 11,214 matched HHs (count of usual household members). Covers HHs without an interviewed woman 15-49.",
-  "C30", "Adults aged 15-49 in household", "DHS/MIS PR hv102, hv105; MICS hl HL6", "All 7 waves (1997-2021)", "All 11,214 matched HHs (count of usual members aged 15-49).",
-  "C31", "Male share among adults aged 15-49", "DHS/MIS PR hv102, hv104, hv105; MICS hl HL4, HL6", "All 7 waves (1997-2021)", "Matched HHs with >=1 adult aged 15-49 (0-1 share; coded NA for 1,229 HHs with 0 adults aged 15-49).",
-  "C32", "Temporarily absent usual HH member (any)", "DHS/MIS PR hv102==1 & hv103==0; MICS hl HL7==2", "All 7 waves (1997-2021)", "Matched HHs with >=1 usual member (0-1 indicator; 1 visitor-only HH in 2008 coded NA). Sensitive to survey fieldwork seasonality."
+  ~Spec, ~Outcome, ~`Source & variables`, ~Waves, ~`Sample and definition`,
+  "C26", "Recent in-migration (<= 5 years)",
+  "DHS IR v104; MICS wm WB15",
+  "1997, 2008, 2018, 2021",
+  "Women aged 15-49 with known residence duration, excluding visitors where identifiable. Indicator of arrival within the past five years.",
+
+  "C27", "Recent in-migration from urban areas",
+  "DHS IR s104 (1997), v105 (2008, 2021); MICS wm WB16A, WB17",
+  "1997, 2008, 2018, 2021",
+  "Women aged 15-49. Indicator of arrival from an urban area within the past five years. Recent arrivals with unknown origin are excluded.",
+
+  "C28", "Surviving children living elsewhere",
+  "DHS/MIS IR v204, v205; MICS wm CM6, CM7",
+  "All seven waves",
+  "Women aged 15-49. Number of surviving children living outside their mother's household.",
+
+  "C29", "Household size",
+  "DHS/MIS PR hv102; MICS hl",
+  "All seven waves",
+  "Number of usual household members.",
+
+  "C30", "Adults aged 15-49",
+  "DHS/MIS PR hv102, hv105; MICS hl HL6",
+  "All seven waves",
+  "Number of usual household members aged 15-49.",
+
+  "C31", "Male share among adults aged 15-49",
+  "DHS/MIS PR hv102, hv104, hv105; MICS hl HL4, HL6",
+  "All seven waves",
+  "Proportion of men among usual household members aged 15-49. Households without members in this age group are excluded.",
+
+  "C32", "Temporary absence of household members",
+  "DHS/MIS PR hv102, hv103; MICS hl HL7",
+  "All seven waves",
+  "Indicator of at least one usual household member being temporarily absent."
 )
 
 style_sup_table(
   mig_dict,
-  caption = "Table S8-dict. Variable dictionary, source harmonization, and eligibility definitions for the seven additional migration and household-composition outcomes (C26-C32).",
+  caption = "Table S8-dict. Definitions, data sources and survey coverage of the seven migration and household composition indicators.",
   align = "lllll",
   longtable = TRUE,
   font_size = 7.4,
@@ -1028,9 +1079,9 @@ style_sup_table(
 )
 ```
 
-## Complete estimates across designs
+## Estimated effects on migration and household composition
 
-Table S8a reports all 21 regressions across the seven outcomes, together with baseline control-group means (2008 for two-period 2008-2021 models, 1997 for 1997-2008 placebos, and pooled untreated controls for staggered BJS models; weighted by `w_ind` for `C26-C28` and `w_all` for `C29-C32`). Across all 21 regressions, confidence intervals comfortably span zero and all multiplicity-adjusted p-values are large (two-period BH `p >= 0.746`; staggered BJS BH `p = 0.931`; placebo Holm `p = 1.000`). Point estimates are small relative to baseline control means, though confidence intervals are wide enough that modest mobility shifts cannot be ruled out; absence of detected changes in these indicators is not proof that zero migration occurred, nor do repeated cross-sections identify the wealth of movers.
+Table S8a presents the results for all seven outcomes across the three DID designs, together with the corresponding control-group baseline means. None of the 21 estimates is statistically significant, even before adjustment for multiple testing. We find no systematic evidence of changes in migration or household composition following PA creation.
 
 ```{r}
 #| label: s8a-migration-table
@@ -1062,7 +1113,7 @@ tbl_s8a <- readr::read_csv("tables/tableS8_migration_full_mht.csv", show_col_typ
 
 style_sup_table(
   tbl_s8a,
-  caption = "Table S8a. Complete additional migration and household-composition estimates (10 km; PAP controls with prior-year SPEI, plus respondent age for C26-C28; EA x wave clustered SEs). 'Ctrl mean' reports the weighted control-group baseline mean (2008 for 2x2 DID (2008-2021), 1997 for 2x2 Placebo DID (1997-2008), pooled untreated for Staggered DID; w_ind for women 15-49 and w_all for households). 2x2 DID (2008-2021) and Staggered DID p-values are BH-adjusted (m = 7); 2x2 Placebo DID (1997-2008) p-values are Holm-adjusted (m = 7).",
+  caption = "Table S8a. Estimated effects of PA creation on migration and household composition (10 km). Control-group means refer to 2008 for the main 2x2 DID, 1997 for the placebo DID, and pooled untreated controls for the staggered DID. P-values are adjusted using the Benjamini-Hochberg procedure for treatment effects and the Holm procedure for placebo tests, separately across the seven outcomes. All regressions include the PAP covariates, with additional adjustment for respondent age in individual-level analyses and standard errors clustered by survey cluster and wave.",
   align = "llllrrrrrrlr",
   longtable = TRUE,
   font_size = 6.9,
@@ -1070,9 +1121,9 @@ style_sup_table(
 )
 ```
 
-## Descriptive residence-history sensitivity for H1
+## Sensitivity of wealth estimates to household residence histories
 
-Table S8b re-estimates the 2008-2021 two-period H1 model restricting first to matched households with complete female (aged 15-49) residence histories (`C33`, `n = 3,857`; households without an eligible interviewed woman aged 15-49 or with missing duration are coded `NA`, never grouped with lifelong residents) and then to households with **no recorded post-2008 female arrivals** (`C34`, `n = 3,316`). Both restricted point estimates (`+12.7` centiles, 95% CI `[−0.2, 25.6]` and `+12.9` centiles, 95% CI `[−0.0, 25.8]`) closely track the full-sample benchmark (`+13.0`, 95% CI `[0.8, 25.1]`), with slightly wider confidence intervals reflecting the smaller sample sizes.
+Table S8b presents the 2008-2021 DID estimates for households with complete residence histories for women aged 15 to 49 (3,857 households) and for the subset with no recorded female arrivals after 2008 (3,316 households). The estimated wealth gains of +12.7 and +12.9 centiles, respectively, remain close to the full-sample estimate of +13.0 centiles, with slightly wider confidence intervals.
 
 ```{r}
 #| label: s8b-stayer-table
@@ -1095,24 +1146,23 @@ tbl_s8b <- readr::read_csv("../output/migration/h1_stayer_sensitivity_estimates.
 
 style_sup_table(
   tbl_s8b,
-  caption = "Table S8b. Descriptive residence-history sensitivity of the 2x2 DID (2008-2021) H1 estimate (rural wealth centiles, 10 km; PAP controls with prior-year SPEI; EA x wave clustered SEs). Restricting on post-designation arrival status conditions on a post-treatment variable and provides a descriptive sensitivity check rather than an identified causal effect for original residents.",
+  caption = "Table S8b. Sensitivity of estimated wealth gains to household residence histories (2008-2021 DID, 10 km). All regressions include the PAP covariates, with standard errors clustered by survey cluster and wave. Restrictions based on arrival dates provide a descriptive sensitivity analysis rather than a causal estimate for original residents.",
   align = "llrrrrrr",
   longtable = FALSE,
   font_size = 8.0
 )
 ```
 
-Four analytical boundaries apply to Section S7. First, restricting to households with no post-2008 arrivals conditions on a post-treatment variable; Table S8b is strictly a descriptive sensitivity check, not an identified causal effect on original residents. Second, residence durations are collected only for interviewed women aged 15-49, excluding men and older household members. Third, repeated cross-sections cannot observe **whole-household permanent departure** or the baseline wealth of households that exited park peripheries entirely; null proxies cannot rule out selective displacement. Fourth, questionnaire wording differences between MICS 2018 and DHS waves and fieldwork seasonality differences across surveys must be kept in mind when comparing demographic levels over time.
+These analyses have several limitations. Residence histories are available only for interviewed women aged 15 to 49, and repeated cross-sectional surveys cannot identify households that have permanently left areas surrounding PAs. Moreover, restricting the sample according to migration status after PA creation does not identify the causal effect of conservation on original residents. Differences in survey questionnaires and fieldwork seasons may also affect the comparability of some demographic indicators over time.
 
-# Data and Code Availability {#sec-data-code}
+# Data and code availability {#sec-data-code}
 
-All data-preparation scripts, matching routines, econometric estimations, robustness scripts, and publication display builders are organized as a public Quarto replication package at <https://github.com/BETSAKA/PA-livelihood-impact-dhs> (with rendered documentation hosted via GitHub Pages). The preregistered analysis plan is archived on the Open Science Framework (<https://osf.io/bgu5n/>). The reconstructed spatial conservation boundaries and zoning dataset is publicly archived on DataSuds [@Bedecarrats2026DynamicPA] (`doi:10.23708/VN2TWC`, Version 3). Detailed machine-readable appendices are distributed in the repository:
+The replication package, including data preparation, matching, estimation, sensitivity analyses and the code generating all tables and figures, is available at https://github.com/BETSAKA/PA-livelihood-impact-dhs. It includes rendered Quarto documentation and detailed supplementary results.
 
-- **Legal provenance:** `output/descriptive/pa_legal_timeline_detailed.csv`
-- **Pooled wealth indices (`output/descriptive/`):** `wealth_pooled_variable_dictionary.csv`, `wealth_pooled_pca_coefficients.csv`, and `wealth_pooled_missingness.csv`
-- **Matching and overlap diagnostics (`output/diagnostics/`):** `covariate_balance_detailed.csv`, `excluded_observations_summary.csv`, `propensity_overlap_summary.csv`, and `propensity_overlap_tails.csv`
-- **Staggered DID robustness suite (87 specs):** `documentation/h1_staggered_did_robustness/tables/`
+The pre-analysis plan is archived on the Open Science Framework (https://osf.io/bgu5n/). The historical protected area boundaries and zoning data are available on DataSuds [@Bedecarrats2026DynamicPA].
 
-The underlying household survey microdata and displaced GPS coordinates are **registration-restricted public releases** obtainable upon standard project registration from the DHS Program (<https://dhsprogram.com/>: DHS 1997, DHS 2008-2009, MIS 2011, MIS 2013, MIS 2016, DHS 2021) and UNICEF MICS (<https://mics.unicef.org/>: MICS6 Madagascar 2018); redistribution of raw microdata is not permitted under data-use agreements. All tables and figures in the manuscript and these Supplementary Materials are generated programmatically from aggregate CSV/RDS outputs produced by the replication scripts (R 4.5.1, Quarto 1.9.37; key packages: `SPEI` 1.8.1, `Matching` 4.10-15, `rgenoud` 5.9-0.11, `cobalt` 5.0.0, `fixest` 0.13.2, `didimputation` 0.6.0 pinned at GitHub commit `e378dc1` via `remotes::install_github("kylebutts/didimputation@e378dc1")`, `did2s` 1.2.0, `did` 2.1.2, `DRDID` 1.2.3, `HonestDiD` 0.2.6, `WeightIt` 2.1.0, `survey` 4.4-8, `sf` 1.0-21, `terra` 1.8-70), and all numerical values reported in prose have been verified against those exported tables.
+Household survey microdata and displaced geographical coordinates are available upon registration from the DHS Program (https://dhsprogram.com/) and UNICEF MICS (https://mics.unicef.org/). Their redistribution is restricted by the respective data-use agreements.
+
+All analyses were conducted using R 4.5.1. The replication package documents software dependencies, data sources and procedures required to reproduce the manuscript and supplementary material.
 
 # References
