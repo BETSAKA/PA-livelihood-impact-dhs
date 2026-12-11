@@ -169,7 +169,7 @@ f_main <- f_pre  # même formule
 # les Traités de 2021 doivent être effectivement traités à la date de
 # référence de 2021 ; les éventuels Traités déjà traités en 2008 sont
 # signalés explicitement (AP concernées).
-endpoint_check <- dat %>%
+did_2x2_check <- dat %>%
   st_drop_geometry() %>%
   filter(GROUP == "Treatment") %>%
   group_by(DHSYEAR) %>%
@@ -182,14 +182,14 @@ endpoint_check <- dat %>%
                           collapse = ";"),
     .groups = "drop"
   )
-print(endpoint_check)
+print(did_2x2_check)
 
 # Garde-fou strict : pour le dessin principal 2008–2021, tout Traité de
 # 2008 doit être non traité à la date de référence de la baseline, et tout
-# Traité de 2021 doit être traité à celle du end-point. En cas de violation,
+# Traité de 2021 doit être traité à celle de la vague finale (2021). En cas de violation,
 # les AP concernées sont listées (WDPAID, date de traitement, effectifs de
 # grappes et de ménages).
-endpoint_violations_2021 <- dat %>%
+did_2x2_violations_2021 <- dat %>%
   st_drop_geometry() %>%
   filter(GROUP == "Treatment", DHSYEAR == 2021, treated_now == 0) %>%
   count(WDPAID, treatment_date, name = "n_households") %>%
@@ -200,9 +200,9 @@ endpoint_violations_2021 <- dat %>%
 
 stopifnot(
   "07 : des observations Treatment de 2008 sont déjà traitées à la baseline" =
-    all(endpoint_check$n_already[endpoint_check$DHSYEAR == 2008] == 0),
+    all(did_2x2_check$n_already[did_2x2_check$DHSYEAR == 2008] == 0),
   "07 : des observations Treatment de 2021 ne sont pas encore traitées à la date de référence" =
-    all(endpoint_check$n_not_yet[endpoint_check$DHSYEAR == 2021] == 0)
+    all(did_2x2_check$n_not_yet[did_2x2_check$DHSYEAR == 2021] == 0)
 )
 
 h1_m_main_2x2 <- feols(f_main, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
@@ -653,15 +653,15 @@ write_rds(h1_event_study_plot, "paper/figures/h1_event_study_plot.rds")
 # Export C1 : tableau tidy des quatre spécifications H1 primaires (2x2 WLS + BJS)
 h1_primary_results <- bind_rows(
   broom::tidy(h1_m_pre_2x2, conf.int = TRUE) %>%
-    mutate(spec_id = "C02", analysis = "Endpoint placebo DID (1997-2008)",
+    mutate(spec_id = "C02", analysis = "2x2 Placebo DID (1997-2008)",
            row_type = "effect", component = "2x2_placebo",
            estimator = "WLS feols 2x2 (controls_pap)",
            inference = "EA x survey-wave clusters (t-dist)",
            n_obs = nobs(h1_m_pre_2x2),
            n_clusters = n_distinct(pre$cluster_uid)),
   broom::tidy(h1_m_main_2x2, conf.int = TRUE) %>%
-    mutate(spec_id = "C01", analysis = "Main endpoint DID (2008-2021)",
-           row_type = "effect", component = "2x2_endpoint",
+    mutate(spec_id = "C01", analysis = "2x2 DID (2008-2021)",
+           row_type = "effect", component = "2x2_did",
            estimator = "WLS feols 2x2 (controls_pap)",
            inference = "EA x survey-wave clusters (t-dist)",
            n_obs = nobs(h1_m_main_2x2),
@@ -730,14 +730,14 @@ Trois blocs de robustesse H1 (10 km) sont ajoutés à cette étape :
 2. **Pondérations alternatives** (C09–C10) : poids de matching fractionnaires
    et recalibration approximative par entropie après appariement, via le
    chargeur validé (`load_matched_weights`) et le poids d'estimation `w_all`
-   directement, sur le résultat principal (endpoint, placebo, statique
-   échelonnée). Le solde agrégé, le support et l'équilibre des covariables sont
+   directement, sur le résultat principal (2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008),
+   Staggered DID). Le solde agrégé, le support et l'équilibre des covariables sont
    préservés par construction (validation B3) ; les checks sont réassertés ici.
 3. **Sensibilité à l'ajustement par régression** (C22–C25) : analyse
    explicitement **non préenregistrée** (instruction de l'auteur du
    5 décembre 2026, enregistrée au protocole et au manifeste de
-   spécifications avant l'estimation) : spécifications endpoint, placebo,
-   statique échelonnée et event study **sans aucun covariable de régression**
+   spécifications avant l'estimation) : spécifications 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008),
+   Staggered DID et event study **sans aucun covariable de régression**
    (ni SPEI, ni caractéristiques du chef de ménage, ni covariables de
    matching). Appariement d'origine, poids combinés, échantillons
    d'estimation, définitions du traitement, effets fixes, conventions
@@ -761,9 +761,9 @@ c2a_cc <- function(d, vars) {
 }
 c2a_has <- function(controls) !is.null(controls) && nzchar(controls)
 
-# Endpoint / placebo : structure C1 (treat + post + treat_post + contrôles)
-c2a_endpoint <- function(d, y, waves = c(2008, 2021), post_wave = 2021,
-                         controls = fs_controls, cc_extra = NULL) {
+# 2x2 DID (2008-2021) / 2x2 Placebo DID (1997-2008) : structure C1 (treat + post + treat_post + contrôles)
+c2a_2x2 <- function(d, y, waves = c(2008, 2021), post_wave = 2021,
+                    controls = fs_controls, cc_extra = NULL) {
   m <- d |>
     filter(DHSYEAR %in% waves) |>
     mutate(post = as.integer(DHSYEAR == post_wave), treat_post = treat * post)
@@ -777,8 +777,8 @@ c2a_endpoint <- function(d, y, waves = c(2008, 2021), post_wave = 2021,
   )
 }
 c2a_placebo <- function(d, y, controls = fs_controls, cc_extra = NULL) {
-  c2a_endpoint(d, y, waves = c(1997, 2008), post_wave = 2008,
-               controls = controls, cc_extra = cc_extra)
+  c2a_2x2(d, y, waves = c(1997, 2008), post_wave = 2008,
+          controls = controls, cc_extra = cc_extra)
 }
 
 # Staggered BJS : structure C1 (imputation WLS exacte + pré-tendances séparées)
@@ -914,8 +914,8 @@ c2a_add <- function(spec_id, analysis, fit, outcome, units, weight_scheme,
 # Validation de réutilisation : les helpers doivent reproduire exactement
 # les estimations C1 (C01, C02, C03) sur les mêmes données
 stopifnot(
-  "C2a : helper endpoint ne reproduit pas C01" = isTRUE(all.equal(
-    coef(c2a_endpoint(dat, yvar)$model)["treat_post"],
+  "C2a : helper 2x2 DID ne reproduit pas C01" = isTRUE(all.equal(
+    coef(c2a_2x2(dat, yvar)$model)["treat_post"],
     coef(h1_m_main_2x2)["treat_post"])),
   "C2a : helper placebo ne reproduit pas C02" = isTRUE(all.equal(
     coef(c2a_placebo(dat, yvar)$model)["treat_post"],
@@ -955,42 +955,42 @@ inf_2x2 <- "EA x survey-wave clusters (t-dist)"
 inf_bjs <- "BJS Theorem 3 conservative EA x wave clustered SE"
 
 # C05 : centiles ruraux PAP (reconstruits 1997-2013, publiés 2016-2021)
-c2a_add("C05", "PAP rural centile - endpoint DID",
-        c2a_endpoint(dat, "wealth_centile_rural_pap"),
+c2a_add("C05", "PAP rural centile - 2x2 DID (2008-2021)",
+        c2a_2x2(dat, "wealth_centile_rural_pap"),
         "wealth_centile_rural_pap", units_cent, ws_orig, est_2x2, inf_2x2)
-c2a_add("C05", "PAP rural centile - placebo DID",
+c2a_add("C05", "PAP rural centile - 2x2 Placebo DID (1997-2008)",
         c2a_placebo(dat, "wealth_centile_rural_pap"),
         "wealth_centile_rural_pap", units_cent, ws_orig, est_2x2, inf_2x2)
-c2a_add("C05", "PAP rural centile - staggered static BJS",
+c2a_add("C05", "PAP rural centile - Staggered DID",
         c2a_bjs(dat2, "wealth_centile_rural_pap"),
         "wealth_centile_rural_pap", units_cent, ws_orig, est_bjs, inf_bjs)
 
 # C06 : Index A regroupé (échelle fixe) + benchmarks à échantillon commun
-c2a_add("C06", "Pooled Index A - endpoint DID",
-        c2a_endpoint(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_2x2)
-c2a_add("C06", "Pooled Index A - placebo DID",
+c2a_add("C06", "Pooled Index A - 2x2 DID (2008-2021)",
+        c2a_2x2(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_2x2)
+c2a_add("C06", "Pooled Index A - 2x2 Placebo DID (1997-2008)",
         c2a_placebo(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_2x2)
-c2a_add("C06", "Pooled Index A - staggered static BJS",
+c2a_add("C06", "Pooled Index A - Staggered DID",
         c2a_bjs(dat2, "score_A"), "score_A", units_A, ws_orig, est_bjs, inf_bjs)
-c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (endpoint)",
-        c2a_endpoint(dat, yvar, cc_extra = "score_A"),
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (2x2 DID, 2008-2021)",
+        c2a_2x2(dat, yvar, cc_extra = "score_A"),
         yvar, units_cent, ws_orig, est_2x2, inf_2x2, row_type = "benchmark")
-c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (placebo)",
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (2x2 Placebo DID, 1997-2008)",
         c2a_placebo(dat, yvar, cc_extra = "score_A"),
         yvar, units_cent, ws_orig, est_2x2, inf_2x2, row_type = "benchmark")
-c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (static)",
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (Staggered DID)",
         c2a_bjs(dat2, yvar, cc_extra = "score_A"),
         yvar, units_cent, ws_orig, est_bjs, inf_bjs, row_type = "benchmark")
 
 # C07 : Index B regroupé (échelle fixe ; pas de placebo, absent en 1997)
-c2a_add("C07", "Pooled Index B - endpoint DID",
-        c2a_endpoint(dat, "score_B"), "score_B", units_B, ws_orig, est_2x2, inf_2x2)
-c2a_add("C07", "Pooled Index B - staggered static BJS",
+c2a_add("C07", "Pooled Index B - 2x2 DID (2008-2021)",
+        c2a_2x2(dat, "score_B"), "score_B", units_B, ws_orig, est_2x2, inf_2x2)
+c2a_add("C07", "Pooled Index B - Staggered DID",
         c2a_bjs(dat2, "score_B"), "score_B", units_B, ws_orig, est_bjs, inf_bjs)
-c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (endpoint)",
-        c2a_endpoint(dat, yvar, cc_extra = "score_B"),
+c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (2x2 DID, 2008-2021)",
+        c2a_2x2(dat, yvar, cc_extra = "score_B"),
         yvar, units_cent, ws_orig, est_2x2, inf_2x2, row_type = "benchmark")
-c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (static)",
+c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (Staggered DID)",
         c2a_bjs(dat2, yvar, cc_extra = "score_B"),
         yvar, units_cent, ws_orig, est_bjs, inf_bjs, row_type = "benchmark")
 
@@ -1092,12 +1092,12 @@ for (wsp in list(
     list(tag = "C10", w = "approx_calibrated", label = ws_cal))) {
   dw <- if (wsp$w == "fractional") dat_f else dat_c
   d2w <- c2a_build_dat2(dw)
-  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- endpoint DID"),
-          c2a_endpoint(dw, yvar), yvar, units_cent, wsp$label, est_2x2, inf_2x2)
-  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- placebo DID"),
-          c2a_endpoint(dw, yvar, waves = c(1997, 2008), post_wave = 2008),
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- 2x2 DID (2008-2021)"),
+          c2a_2x2(dw, yvar), yvar, units_cent, wsp$label, est_2x2, inf_2x2)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- 2x2 Placebo DID (1997-2008)"),
+          c2a_2x2(dw, yvar, waves = c(1997, 2008), post_wave = 2008),
           yvar, units_cent, wsp$label, est_2x2, inf_2x2)
-  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- staggered static BJS"),
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- Staggered DID"),
           c2a_bjs(d2w, yvar), yvar, units_cent, wsp$label, est_bjs, inf_bjs)
 }
 
@@ -1116,13 +1116,13 @@ c2a_weighting_diagnostics
 ws_nc <- "original (w_all = survey x matching)"
 est_nc_2x2 <- "WLS feols 2x2 (no covariates)"
 est_nc_bjs <- "BJS (2024) WLS imputation (no covariates)"
-c2a_add("C22", "No-covariate endpoint DID",
-        c2a_endpoint(dat, yvar, controls = ""),
+c2a_add("C22", "No-covariate 2x2 DID (2008-2021)",
+        c2a_2x2(dat, yvar, controls = ""),
         yvar, units_cent, ws_nc, est_nc_2x2, inf_2x2)
-c2a_add("C23", "No-covariate placebo DID",
-        c2a_endpoint(dat, yvar, waves = c(1997, 2008), post_wave = 2008, controls = ""),
+c2a_add("C23", "No-covariate 2x2 Placebo DID (1997-2008)",
+        c2a_2x2(dat, yvar, waves = c(1997, 2008), post_wave = 2008, controls = ""),
         yvar, units_cent, ws_nc, est_nc_2x2, inf_2x2)
-c2a_add("C24", "No-covariate staggered static BJS",
+c2a_add("C24", "No-covariate Staggered DID",
         c2a_bjs(dat2, yvar, controls = ""),
         yvar, units_cent, ws_nc, est_nc_bjs, inf_bjs)
 c2a_nc_es <- c2a_bjs(dat2, yvar, controls = "", event_study = TRUE)
@@ -1220,7 +1220,7 @@ inférence hétéroscédasticité-robuste au niveau grappe (correction d'échant
 fini par défaut de `fixest` respectée) ; la statique échelonnée conserve la
 variance corrigée en deux étapes de `did2s`. Corrections multiples : p-values
 brutes exportées pour toutes les spécifications ; ajustement BH **séparé** de la
-famille de révision constituée des deux tests endpoint correctifs (C16, C17) ;
+famille de révision constituée des deux tests 2x2 DID (2008-2021) correctifs (C16, C17) ;
 l'ajustement conjoint de la famille préenregistrée H2/H3 est reporté à
 l'Affectation C4.
 
@@ -1309,7 +1309,7 @@ saveRDS(tab_fixest, "paper/tables/table_DID_zscore.rds")
 # Export tidy C15 : p-values brutes uniquement ; l'ajustement conjoint de la
 # famille préenregistrée H2/H3 est reporté à l'Affectation C4.
 c3_add("C15",
-       "Registered H2 (signed within-cluster z-score): endpoint DID 2008-2021",
+       "Registered H2 (signed within-cluster z-score): 2x2 DID (2008-2021)",
        "Registered - transparent reporting only (not an inequality measure)",
        h2_m_main, h2_main, yvar,
        "z-score (within-cluster mean 0, SD 1, by construction)",
@@ -1317,15 +1317,15 @@ c3_add("C15",
        "WLS feols 2x2 (controls_pap)",
        "Cluster-robust at EA x survey wave")
 c3_add("C15",
-       "Registered H2 (signed within-cluster z-score): placebo DID 1997-2008 (design diagnostic)",
+       "Registered H2 (signed within-cluster z-score): 2x2 Placebo DID (1997-2008) (design diagnostic)",
        "Registered - design diagnostic",
        h2_m_pre, h2_pre, yvar,
        "z-score (within-cluster mean 0, SD 1, by construction)",
        "original: w_all = w_svy x matching weight (household level)",
        "WLS feols 2x2 (controls_pap)",
        "Cluster-robust at EA x survey wave")
-c3_env$counts[[length(c3_env$counts) + 1L]] <- c3_count_hh(h2_main, "C15", "endpoint 2008-2021")
-c3_env$counts[[length(c3_env$counts) + 1L]] <- c3_count_hh(h2_pre, "C15", "placebo 1997-2008")
+c3_env$counts[[length(c3_env$counts) + 1L]] <- c3_count_hh(h2_main, "C15", "2x2 DID (2008-2021)")
+c3_env$counts[[length(c3_env$counts) + 1L]] <- c3_count_hh(h2_pre, "C15", "2x2 Placebo DID (1997-2008)")
 
 # Extraction compacte des deux effets DID
 # (h2_did_row est aussi utilisée par la section secondaire ci-dessous)
@@ -1789,25 +1789,25 @@ c3_u_idxA <- "SD of pooled Index A (fixed scale: pooled mean 0, SD 1)"
 ```
 
 ```{r}
-#| label: c3-cluster-endpoint
-# Endpoint 2008-2021 et placebo 1997-2008 pour les deux résultats correctifs
+#| label: c3-cluster-2x2
+# 2x2 DID (2008-2021) et 2x2 Placebo DID (1997-2008) pour les deux résultats correctifs
 c3_fits <- list(
-  C16_endpoint = c3_fit_2x2(c3_cl, "wealth_sd_cluster", c(2008, 2021), 2021),
-  C16_placebo  = c3_fit_2x2(c3_cl, "wealth_sd_cluster", c(1997, 2008), 2008),
-  C17_endpoint = c3_fit_2x2(c3_cl, "wealth_index_A_sd_cluster", c(2008, 2021), 2021),
-  C17_placebo  = c3_fit_2x2(c3_cl, "wealth_index_A_sd_cluster", c(1997, 2008), 2008)
+  C16_2x2     = c3_fit_2x2(c3_cl, "wealth_sd_cluster", c(2008, 2021), 2021),
+  C16_placebo = c3_fit_2x2(c3_cl, "wealth_sd_cluster", c(1997, 2008), 2008),
+  C17_2x2     = c3_fit_2x2(c3_cl, "wealth_index_A_sd_cluster", c(2008, 2021), 2021),
+  C17_placebo = c3_fit_2x2(c3_cl, "wealth_index_A_sd_cluster", c(1997, 2008), 2008)
 )
 
-c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): endpoint DID 2008-2021",
-       c3_role_pr, c3_fits$C16_endpoint$model, c3_fits$C16_endpoint$data_cc,
+c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): 2x2 DID (2008-2021)",
+       c3_role_pr, c3_fits$C16_2x2$model, c3_fits$C16_2x2$data_cc,
        "wealth_sd_cluster", c3_u_cent, c3_w_cl, c3_est_2x2, c3_inf_2x2)
-c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): placebo DID 1997-2008 (design diagnostic)",
+c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): 2x2 Placebo DID (1997-2008) (design diagnostic)",
        c3_role_pr, c3_fits$C16_placebo$model, c3_fits$C16_placebo$data_cc,
        "wealth_sd_cluster", c3_u_cent, c3_w_cl, c3_est_2x2, c3_inf_2x2)
-c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): endpoint DID 2008-2021",
-       c3_role_co, c3_fits$C17_endpoint$model, c3_fits$C17_endpoint$data_cc,
+c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): 2x2 DID (2008-2021)",
+       c3_role_co, c3_fits$C17_2x2$model, c3_fits$C17_2x2$data_cc,
        "wealth_index_A_sd_cluster", c3_u_idxA, c3_w_cl, c3_est_2x2, c3_inf_2x2)
-c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): placebo DID 1997-2008 (design diagnostic)",
+c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): 2x2 Placebo DID (1997-2008) (design diagnostic)",
        c3_role_co, c3_fits$C17_placebo$model, c3_fits$C17_placebo$data_cc,
        "wealth_index_A_sd_cluster", c3_u_idxA, c3_w_cl, c3_est_2x2, c3_inf_2x2)
 
@@ -1884,19 +1884,19 @@ stopifnot("C3 : ensemble de grappes correctives != ensemble apparié du chapitre
 #| label: c3-exports
 # Export C3 : table tidy complète, directement depuis les objets ajustés ;
 # p-values brutes pour toutes les spécifications ; BH séparé appliqué à la
-# famille de révision = les deux tests endpoint correctifs (C16, C17).
+# famille de révision = les deux tests 2x2 DID (2008-2021) correctifs (C16, C17).
 c3_results <- bind_rows(c3_env$fits) |>
   relocate(spec_id, analysis, row_type, term)
-# Famille corrective de révision : les DEUX tests endpoint uniquement
+# Famille corrective de révision : les DEUX tests 2x2 DID (2008-2021) uniquement
 # (les placebos restent des diagnostics, hors famille substantive — protocole).
 c3_idx <- which(c3_results$spec_id %in% c("C16", "C17") &
                   c3_results$row_type == "effect" &
                   c3_results$term == "treat_post" &
-                  !grepl("placebo", c3_results$analysis))
+                  !grepl("Placebo|placebo", c3_results$analysis))
 c3_results$p_BH <- NA_real_
 c3_results$adjust_family <- NA_character_
 c3_results$adjust_family[c3_idx] <-
-  "corrective_H2_endpoint (revision-stage family; separate BH)"
+  "corrective_H2_2x2 (revision-stage family; separate BH)"
 c3_results$p_BH[c3_idx] <- p.adjust(c3_results$p.value[c3_idx], method = "BH")
 c3_results$adjust_family[c3_results$spec_id == "C15" &
                            c3_results$row_type == "effect" &
@@ -1923,22 +1923,22 @@ c3_results |>
 
 H3 compare les catégories de restriction IUCN : strictes (Ia, Ib, II, III, IV) et multi-usages (V, VI), selon la classification existante. Ces catégories ne décrivent pas directement la gouvernance ni la participation communautaire. Les ménages traités non classifiés sont recensés et exclus de H3, jamais reclassés comme contrôles. L'échantillon apparié à 10 km et les poids combinés originaux sont conservés.
 
-### DID endpoint et placebo : comparaison commune
+### 2x2 DID (2008-2021) et 2x2 Placebo DID (1997-2008) : comparaison commune
 
 Une seule régression par période utilise les contrôles jamais traités comme référence : `Y ~ category * post + controls`. Les effets principaux de catégorie et de période ainsi que les deux interactions sont inclus. Les contrôles sont le SPEI de l'année précédente, le sexe et l'âge du chef de ménage et les cinq covariables statiques de 2000. Le contraste strict moins multi-usages utilise la covariance complète des coefficients, avec clustering EA × vague et correction de petit échantillon de fixest. L'appartenance éventuelle à la catégorie reste fixe pendant le placebo 1997–2008.
 
 ```{r}
 #| label: fig-h3-2x2-did
-#| fig-cap: "Pooled H3 endpoint and placebo estimates against common never-treated controls, and their direct contrast (95% confidence intervals)."
+#| fig-cap: "Pooled H3 2x2 DID (2008-2021) and 2x2 Placebo DID (1997-2008) estimates against common never-treated controls, and their direct contrast (95% confidence intervals)."
 #| error: false
 source("utils/estimation_h3_heterogeneity.R")
-h3_c4 <- c4_endpoint(dat2, controls_pap)
+h3_c4 <- c4_2x2(dat2, controls_pap)
 readRDS("paper/figures/h3_2x2_plot.rds")
 ```
 
 ```{r}
-#| label: tbl-h3-pooled-endpoint
-#| tbl-cap: "Pooled H3 endpoint and placebo coefficients and contrast."
+#| label: tbl-h3-pooled-2x2
+#| tbl-cap: "Pooled H3 2x2 DID (2008-2021) and 2x2 Placebo DID (1997-2008) coefficients and contrast."
 readRDS("paper/tables/h3_2x2_table.rds")
 ```
 
@@ -1985,7 +1985,7 @@ readRDS("paper/tables/h3_event_study_table.rds")
 #| label: h3-secondary-bh
 #| error: false
 h3_c4 <- c4_multiple_testing(h3_c4)
-readRDS("paper/tables/secondary_endpoint_BH_C4.rds")
+readRDS("paper/tables/secondary_2x2_BH_C4.rds")
 ```
 
-Seul le contraste endpoint H3 appartient à la famille secondaire enregistrée avec l'endpoint H2 signé. Les effets H3 par catégorie, les placebos et les résultats échelonnés restent hors famille. La famille corrective C16–C17 est séparée ; les compositions exactes sont exportées et présentées au chapitre 09.
+Seul le contraste 2x2 DID (2008-2021) H3 appartient à la famille secondaire enregistrée avec le 2x2 DID (2008-2021) H2 signé. Les effets H3 par catégorie, les placebos et les résultats échelonnés restent hors famille. La famille corrective C16–C17 est séparée ; les compositions exactes sont exportées et présentées au chapitre 10.

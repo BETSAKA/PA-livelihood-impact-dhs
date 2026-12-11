@@ -492,14 +492,14 @@ h1_headline <- h1_prim |>
   filter(spec_id %in% c("C02", "C01", "C03"), term %in% c("treat_post", "treat_on::1")) |>
   mutate(
     label = case_when(
-      spec_id == "C02" ~ "Placebo\n1997\u20132008\nn = 2,742\n(107 EAs)",
-      spec_id == "C01" ~ "Endpoint 2\u00d72\n2008\u20132021\nn = 5,130\n(187 EAs)",
-      spec_id == "C03" ~ "Staggered\n7 waves\nn = 11,214\n(437 EAs)"
+      spec_id == "C02" ~ "2x2 Placebo DID\n(1997-2008)\nn = 2,742\n(107 EAs)",
+      spec_id == "C01" ~ "2x2 DID\n(2008-2021)\nn = 5,130\n(187 EAs)",
+      spec_id == "C03" ~ "Staggered DID\n(7 waves)\nn = 11,214\n(437 EAs)"
     ),
     label = factor(label, levels = c(
-      "Placebo\n1997\u20132008\nn = 2,742\n(107 EAs)",
-      "Endpoint 2\u00d72\n2008\u20132021\nn = 5,130\n(187 EAs)",
-      "Staggered\n7 waves\nn = 11,214\n(437 EAs)"
+      "2x2 Placebo DID\n(1997-2008)\nn = 2,742\n(107 EAs)",
+      "2x2 DID\n(2008-2021)\nn = 5,130\n(187 EAs)",
+      "Staggered DID\n(7 waves)\nn = 11,214\n(437 EAs)"
     )),
     role = ifelse(spec_id == "C02", "Placebo", "Treatment")
   )
@@ -633,51 +633,51 @@ pick_row <- function(df, cond_expr, spec_label, group_label, design_label) {
 
 sens_centiles <- bind_rows(
   # Group 1: Primary, wealth construct & weighting
-  pick_row(h1_prim, spec_id == "C01" & term == "treat_post",   "Primary 10 km (benchmark)",           "1. Measurement, weighting & controls", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_prim, spec_id == "C03" & term == "treat_on::1",  "Primary 10 km (benchmark)",           "1. Measurement, weighting & controls", "Staggered (7 waves)"),
-  pick_row(h1_meas, spec_id == "C05" & grepl("endpoint", analysis) & term == "treat_post",  "PAP rural-specific PCA rank",  "1. Measurement, weighting & controls", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_meas, spec_id == "C05" & grepl("staggered", analysis) & term == "treat_on::1","PAP rural-specific PCA rank",  "1. Measurement, weighting & controls", "Staggered (7 waves)"),
-  pick_row(h1_meas, spec_id == "C09" & grepl("endpoint", analysis) & term == "treat_post",  "Fractional cluster weights",   "1. Measurement, weighting & controls", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_meas, spec_id == "C09" & grepl("staggered", analysis) & term == "treat_on::1","Fractional cluster weights",   "1. Measurement, weighting & controls", "Staggered (7 waves)"),
-  pick_row(h1_meas, spec_id == "C10" & grepl("endpoint", analysis) & term == "treat_post",  "Post-match calibration*",      "1. Measurement, weighting & controls", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_meas, spec_id == "C10" & grepl("staggered", analysis) & term == "treat_on::1","Post-match calibration*",      "1. Measurement, weighting & controls", "Staggered (7 waves)"),
-  pick_row(h1_meas, spec_id == "C22" & term == "treat_post",   "No regression controls",              "1. Measurement, weighting & controls", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_meas, spec_id == "C24" & term == "treat_on::1",  "No regression controls",              "1. Measurement, weighting & controls", "Staggered (7 waves)"),
+  pick_row(h1_prim, spec_id == "C01" & term == "treat_post",   "Primary 10 km (benchmark)",           "1. Measurement, weighting & controls", "2x2 DID (2008-2021)"),
+  pick_row(h1_prim, spec_id == "C03" & term == "treat_on::1",  "Primary 10 km (benchmark)",           "1. Measurement, weighting & controls", "Staggered DID"),
+  pick_row(h1_meas, spec_id == "C05" & grepl("2x2 DID \\(2008-2021\\)", analysis) & term == "treat_post",  "PAP rural-specific PCA rank",  "1. Measurement, weighting & controls", "2x2 DID (2008-2021)"),
+  pick_row(h1_meas, spec_id == "C05" & grepl("Staggered", analysis, ignore.case = TRUE) & term == "treat_on::1","PAP rural-specific PCA rank",  "1. Measurement, weighting & controls", "Staggered DID"),
+  pick_row(h1_meas, spec_id == "C09" & grepl("2x2 DID \\(2008-2021\\)", analysis) & term == "treat_post",  "Fractional cluster weights",   "1. Measurement, weighting & controls", "2x2 DID (2008-2021)"),
+  pick_row(h1_meas, spec_id == "C09" & grepl("Staggered", analysis, ignore.case = TRUE) & term == "treat_on::1","Fractional cluster weights",   "1. Measurement, weighting & controls", "Staggered DID"),
+  pick_row(h1_meas, spec_id == "C10" & grepl("2x2 DID \\(2008-2021\\)", analysis) & term == "treat_post",  "Post-match calibration*",      "1. Measurement, weighting & controls", "2x2 DID (2008-2021)"),
+  pick_row(h1_meas, spec_id == "C10" & grepl("Staggered", analysis, ignore.case = TRUE) & term == "treat_on::1","Post-match calibration*",      "1. Measurement, weighting & controls", "Staggered DID"),
+  pick_row(h1_meas, spec_id == "C22" & term == "treat_post",   "No regression controls",              "1. Measurement, weighting & controls", "2x2 DID (2008-2021)"),
+  pick_row(h1_meas, spec_id == "C24" & term == "treat_on::1",  "No regression controls",              "1. Measurement, weighting & controls", "Staggered DID"),
 
   # Group 2: Alternative counterfactuals & timing
-  pick_row(alt_cf,  grepl("Unmatched", analysis) & term == "treat_post",        "Unmatched (regression-adjusted)", "2. Counterfactuals & legal timing", "2x2 Endpoint (2008-2021)"),
-  pick_row(alt_cf,  grepl("Entropy balancing", analysis) & term == "treat_post","Entropy balancing (no matching)",   "2. Counterfactuals & legal timing", "2x2 Endpoint (2008-2021)"),
-  pick_row(alt_cf,  grepl("Default GenMatch.*static", analysis) & term == "treat_on::1", "Default GenMatch",         "2. Counterfactuals & legal timing", "Staggered (7 waves)"),
-  pick_row(perm_dec,grepl("permanent staggered static", analysis) & term == "treat_on::1","Permanent decrees only",  "2. Counterfactuals & legal timing", "Staggered (7 waves)"),
-  pick_row(coll_2008,grepl("2x2 DID", analysis) & term == "treat_post",                 "Collective 2008 order\u2020", "2. Counterfactuals & legal timing", "2x2 Endpoint (2008-2021)"),
-  pick_row(coll_2008,grepl("staggered static", analysis) & term == "treat_on::1",       "Collective 2008 order\u2020", "2. Counterfactuals & legal timing", "Staggered (7 waves)"),
+  pick_row(alt_cf,  grepl("Unmatched", analysis) & term == "treat_post",        "Unmatched (regression-adjusted)", "2. Counterfactuals & legal timing", "2x2 DID (2008-2021)"),
+  pick_row(alt_cf,  grepl("Entropy balancing", analysis) & term == "treat_post","Entropy balancing (no matching)",   "2. Counterfactuals & legal timing", "2x2 DID (2008-2021)"),
+  pick_row(alt_cf,  grepl("Default GenMatch", analysis) & term == "treat_on::1", "Default GenMatch",         "2. Counterfactuals & legal timing", "Staggered DID"),
+  pick_row(perm_dec,grepl("permanent staggered static", analysis) & term == "treat_on::1","Permanent decrees only",  "2. Counterfactuals & legal timing", "Staggered DID"),
+  pick_row(coll_2008,grepl("2x2 DID", analysis) & term == "treat_post",                 "Collective 2008 order\u2020", "2. Counterfactuals & legal timing", "2x2 DID (2008-2021)"),
+  pick_row(coll_2008,grepl("staggered static", analysis) & term == "treat_on::1",       "Collective 2008 order\u2020", "2. Counterfactuals & legal timing", "Staggered DID"),
 
   # Group 3: Spatial buffer width
-  pick_row(buf_comp, radius == "15 km" & grepl("endpoint", analysis),  "15 km buffer", "3. Spatial buffer width", "2x2 Endpoint (2008-2021)"),
-  pick_row(buf_comp, radius == "15 km" & grepl("staggered static", analysis), "15 km buffer", "3. Spatial buffer width", "Staggered (7 waves)"),
-  pick_row(buf_comp, radius == "5 km"  & grepl("endpoint", analysis),  "5 km buffer",  "3. Spatial buffer width", "2x2 Endpoint (2008-2021)"),
-  pick_row(buf_comp, radius == "5 km"  & grepl("staggered static", analysis), "5 km buffer",  "3. Spatial buffer width", "Staggered (7 waves)")
+  pick_row(buf_comp, radius == "15 km" & grepl("2x2 DID \\(2008-2021\\)", analysis),  "15 km buffer", "3. Spatial buffer width", "2x2 DID (2008-2021)"),
+  pick_row(buf_comp, radius == "15 km" & term == "treat_on::1", "15 km buffer", "3. Spatial buffer width", "Staggered DID"),
+  pick_row(buf_comp, radius == "5 km"  & grepl("2x2 DID \\(2008-2021\\)", analysis),  "5 km buffer",  "3. Spatial buffer width", "2x2 DID (2008-2021)"),
+  pick_row(buf_comp, radius == "5 km"  & term == "treat_on::1", "5 km buffer",  "3. Spatial buffer width", "Staggered DID")
 ) |>
   mutate(
     spec = factor(spec, levels = rev(unique(spec))),
-    design = factor(design, levels = c("2x2 Endpoint (2008-2021)", "Staggered (7 waves)"))
+    design = factor(design, levels = c("2x2 DID (2008-2021)", "Staggered DID"))
   )
 
 sens_pooled <- bind_rows(
-  pick_row(h1_meas, spec_id == "C06" & row_type == "effect" & grepl("endpoint", analysis) & term == "treat_post",
-           "Pooled Index A (34 items, 7 waves)", "Fixed-scale pooled asset indices (SD units)", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_meas, spec_id == "C06" & row_type == "effect" & grepl("staggered", analysis) & term == "treat_on::1",
-           "Pooled Index A (34 items, 7 waves)", "Fixed-scale pooled asset indices (SD units)", "Staggered (7 waves)"),
+  pick_row(h1_meas, spec_id == "C06" & row_type == "effect" & grepl("2x2 DID \\(2008-2021\\)", analysis) & term == "treat_post",
+           "Pooled Index A (34 items, 7 waves)", "Fixed-scale pooled asset indices (SD units)", "2x2 DID (2008-2021)"),
+  pick_row(h1_meas, spec_id == "C06" & row_type == "effect" & grepl("Staggered", analysis, ignore.case = TRUE) & term == "treat_on::1",
+           "Pooled Index A (34 items, 7 waves)", "Fixed-scale pooled asset indices (SD units)", "Staggered DID"),
   pick_row(h1_meas, spec_id == "C08" & row_type == "effect" & outcome == "score_A" & term == "treat_on::1",
-           "Pooled Index A (excl. MICS 2018)",   "Fixed-scale pooled asset indices (SD units)", "Staggered (7 waves)"),
-  pick_row(h1_meas, spec_id == "C07" & row_type == "effect" & grepl("endpoint", analysis) & term == "treat_post",
-           "Pooled Index B (72 items, 6 waves)", "Fixed-scale pooled asset indices (SD units)", "2x2 Endpoint (2008-2021)"),
-  pick_row(h1_meas, spec_id == "C07" & row_type == "effect" & grepl("staggered", analysis) & term == "treat_on::1",
-           "Pooled Index B (72 items, 6 waves)", "Fixed-scale pooled asset indices (SD units)", "Staggered (7 waves)")
+           "Pooled Index A (excl. MICS 2018)",   "Fixed-scale pooled asset indices (SD units)", "Staggered DID"),
+  pick_row(h1_meas, spec_id == "C07" & row_type == "effect" & grepl("2x2 DID \\(2008-2021\\)", analysis) & term == "treat_post",
+           "Pooled Index B (72 items, 6 waves)", "Fixed-scale pooled asset indices (SD units)", "2x2 DID (2008-2021)"),
+  pick_row(h1_meas, spec_id == "C07" & row_type == "effect" & grepl("Staggered", analysis, ignore.case = TRUE) & term == "treat_on::1",
+           "Pooled Index B (72 items, 6 waves)", "Fixed-scale pooled asset indices (SD units)", "Staggered DID")
 ) |>
   mutate(
     spec = factor(spec, levels = rev(unique(spec))),
-    design = factor(design, levels = c("2x2 Endpoint (2008-2021)", "Staggered (7 waves)"))
+    design = factor(design, levels = c("2x2 DID (2008-2021)", "Staggered DID"))
   )
 
 pd <- position_dodge(width = 0.55)
@@ -689,8 +689,8 @@ p6a <- ggplot(sens_centiles, aes(x = estimate, y = spec, colour = design, shape 
   geom_errorbar(aes(xmin = conf.low, xmax = conf.high), width = 0.22, linewidth = 0.6, position = pd, orientation = "y") +
   geom_point(size = 2.5, position = pd) +
   facet_grid(group ~ ., scales = "free_y", space = "free_y", switch = "y") +
-  scale_colour_manual(values = c("2x2 Endpoint (2008-2021)" = PAL$navy, "Staggered (7 waves)" = PAL$orange)) +
-  scale_shape_manual(values = c("2x2 Endpoint (2008-2021)" = 16, "Staggered (7 waves)" = 18)) +
+  scale_colour_manual(values = c("2x2 DID (2008-2021)" = PAL$navy, "Staggered DID" = PAL$orange)) +
+  scale_shape_manual(values = c("2x2 DID (2008-2021)" = 16, "Staggered DID" = 18)) +
   coord_cartesian(xlim = c(-18, 28)) +
   labs(
     title = "A. Relative rural wealth rank (centile points, 0-100)",
@@ -710,8 +710,8 @@ p6b <- ggplot(sens_pooled, aes(x = estimate, y = spec, colour = design, shape = 
   geom_vline(xintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
   geom_errorbar(aes(xmin = conf.low, xmax = conf.high), width = 0.22, linewidth = 0.6, position = pd, orientation = "y") +
   geom_point(size = 2.5, position = pd) +
-  scale_colour_manual(values = c("2x2 Endpoint (2008-2021)" = PAL$navy, "Staggered (7 waves)" = PAL$orange)) +
-  scale_shape_manual(values = c("2x2 Endpoint (2008-2021)" = 16, "Staggered (7 waves)" = 18)) +
+  scale_colour_manual(values = c("2x2 DID (2008-2021)" = PAL$navy, "Staggered DID" = PAL$orange)) +
+  scale_shape_manual(values = c("2x2 DID (2008-2021)" = 16, "Staggered DID" = 18)) +
   coord_cartesian(xlim = c(-0.25, 0.60)) +
   labs(
     title = "B. Fixed-scale pooled asset indices (separate scale: pooled SD units)",
@@ -730,11 +730,11 @@ save_pub(fig6, "fig6_h1_sensitivity", width = 9.0, height = 7.4)
 mig_all <- bind_rows(mig_wom, mig_hh) |>
   mutate(
     design = case_when(
-      grepl("Endpoint", analysis)  ~ "Endpoint (2008-2021)",
-      grepl("Staggered", analysis) ~ "Staggered (all waves)",
-      grepl("Placebo", analysis)   ~ "Placebo (1997-2008)"
+      grepl("2x2 DID \\(2008-2021\\)", analysis) ~ "2x2 DID (2008-2021)",
+      grepl("Staggered", analysis)               ~ "Staggered DID",
+      grepl("Placebo", analysis)                 ~ "2x2 Placebo DID (1997-2008)"
     ),
-    design = factor(design, levels = c("Endpoint (2008-2021)", "Staggered (all waves)", "Placebo (1997-2008)")),
+    design = factor(design, levels = c("2x2 DID (2008-2021)", "Staggered DID", "2x2 Placebo DID (1997-2008)")),
     short_lab = recode(
       outcome,
       "migrant_recent"       = "Recent in-migration (\u22645 yrs, women)",
@@ -790,8 +790,8 @@ p7a <- ggplot(mig_prop, aes(x = estimate, y = short_lab, colour = design, shape 
   geom_vline(xintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
   geom_errorbar(aes(xmin = conf.low, xmax = conf.high), width = 0.22, linewidth = 0.55, position = pd3, orientation = "y") +
   geom_point(size = 2.2, position = pd3) +
-  scale_colour_manual(values = c("Endpoint (2008-2021)" = PAL$navy, "Staggered (all waves)" = PAL$orange, "Placebo (1997-2008)" = "#777777")) +
-  scale_shape_manual(values = c("Endpoint (2008-2021)" = 16, "Staggered (all waves)" = 18, "Placebo (1997-2008)" = 15)) +
+  scale_colour_manual(values = c("2x2 DID (2008-2021)" = PAL$navy, "Staggered DID" = PAL$orange, "2x2 Placebo DID (1997-2008)" = "#777777")) +
+  scale_shape_manual(values = c("2x2 DID (2008-2021)" = 16, "Staggered DID" = 18, "2x2 Placebo DID (1997-2008)" = 15)) +
   labs(title = "A. In-migration & absence shares (percentage points)", x = "Percentage points (pointwise 95% CI)", y = NULL, colour = NULL, shape = NULL) +
   theme_pub(9.5) +
   theme(panel.grid.major.y = element_blank(), legend.position = "top")
@@ -800,8 +800,8 @@ p7b <- ggplot(mig_cnt, aes(x = estimate, y = short_lab, colour = design, shape =
   geom_vline(xintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
   geom_errorbar(aes(xmin = conf.low, xmax = conf.high), width = 0.22, linewidth = 0.55, position = pd3, orientation = "y") +
   geom_point(size = 2.2, position = pd3) +
-  scale_colour_manual(values = c("Endpoint (2008-2021)" = PAL$navy, "Staggered (all waves)" = PAL$orange, "Placebo (1997-2008)" = "#777777")) +
-  scale_shape_manual(values = c("Endpoint (2008-2021)" = 16, "Staggered (all waves)" = 18, "Placebo (1997-2008)" = 15)) +
+  scale_colour_manual(values = c("2x2 DID (2008-2021)" = PAL$navy, "Staggered DID" = PAL$orange, "2x2 Placebo DID (1997-2008)" = "#777777")) +
+  scale_shape_manual(values = c("2x2 DID (2008-2021)" = 16, "Staggered DID" = 18, "2x2 Placebo DID (1997-2008)" = 15)) +
   labs(title = "B. Out-migration & household size proxies (persons)", x = "Count of persons / children (pointwise 95% CI)", y = NULL, colour = NULL, shape = NULL) +
   theme_pub(9.5) +
   theme(panel.grid.major.y = element_blank(), legend.position = "none")
@@ -838,7 +838,7 @@ buf_ref <- tibble(radius = factor(c("5 km", "10 km", "15 km"), levels = c("5 km"
                   k = "-1", estimate = 0, conf.low = NA_real_, conf.high = NA_real_)
 
 buf_annot <- buf_comp |>
-  filter(grepl("staggered static", analysis, ignore.case = TRUE)) |>
+  filter(term == "treat_on::1") |>
   mutate(radius = factor(radius, levels = c("5 km", "10 km", "15 km"))) |>
   arrange(radius) |>
   left_join(
@@ -886,19 +886,102 @@ figS2 <- ggplot(buf_plot_df, aes(x = k_lab, y = estimate, colour = radius)) +
 save_pub(figS2, "figS2_buffer_radius_event_study", width = 8.4, height = 6.9)
 
 # ==============================================================================
+# SUPPLEMENT FIGURE S2d: Gardner-Only Rambachan & Roth (2023) HonestDiD
+# ==============================================================================
+honest_df <- read_csv(
+  "documentation/h1_staggered_did_robustness/tables/res_honestdid_sensitivity.csv",
+  show_col_types = FALSE
+) |>
+  filter(grepl("^did2s", target))
+
+stopifnot(
+  n_distinct(honest_df$target) == 3L,
+  !any(grepl("TWFE", honest_df$target, ignore.case = TRUE))
+)
+
+honest_targets <- c(
+  "did2s (2-yr): Weighted Avg Post ATT",
+  "did2s (2-yr): Bin +3 (6-7 yrs)",
+  "did2s (wave-step): Weighted Avg Post ATT"
+)
+
+rm_df <- honest_df |>
+  filter(method_type %in% c("Original 95% CI", "Relative Magnitudes (Delta^RM)")) |>
+  mutate(
+    target = factor(target, levels = honest_targets),
+    x_num  = if_else(method_type == "Original 95% CI", 0.0, Mbar),
+    col_g  = if_else(method_type == "Original 95% CI", "Original 95% CI", "HonestDiD Delta^RM")
+  )
+
+pS2d_a <- ggplot(rm_df, aes(x = x_num, ymin = lb, ymax = ub, colour = col_g)) +
+  geom_hline(yintercept = 0, colour = "#555555", linetype = "dashed", linewidth = 0.45) +
+  geom_errorbar(width = 0.06, linewidth = 0.85) +
+  facet_wrap(~ target, scales = "free_y", ncol = 1) +
+  scale_x_continuous(
+    breaks = c(0.0, 0.25, 0.50, 0.75, 1.00),
+    labels = c("Orig.", "0.25", "0.50", "0.75", "1.00")
+  ) +
+  scale_colour_manual(name = NULL, values = c("Original 95% CI" = PAL$navy, "HonestDiD Delta^RM" = PAL$crimson)) +
+  labs(
+    title = expression(bold("A. Relative Magnitudes ("*Delta^{RM}*(bar(M))*")")),
+    x     = expression(bar(M)*" (max post-trend violation / max pre-trend change)"),
+    y     = "95% Robust Confidence Set"
+  ) +
+  theme_pub(9.5) +
+  theme(strip.background = element_rect(fill = "#F3F5F7", colour = NA))
+
+sd_df <- honest_df |>
+  filter(method_type %in% c("Original 95% CI", "Smoothness (Delta^SD)")) |>
+  mutate(
+    target = factor(target, levels = honest_targets),
+    x_num  = if_else(method_type == "Original 95% CI", -0.6, M),
+    col_g  = if_else(method_type == "Original 95% CI", "Original 95% CI", "HonestDiD Delta^SD")
+  )
+
+pS2d_b <- ggplot(sd_df, aes(x = x_num, ymin = lb, ymax = ub, colour = col_g)) +
+  geom_hline(yintercept = 0, colour = "#555555", linetype = "dashed", linewidth = 0.45) +
+  geom_errorbar(width = 0.18, linewidth = 0.85) +
+  facet_wrap(~ target, scales = "free_y", ncol = 1) +
+  scale_x_continuous(
+    breaks = c(-0.6, 0, 0.5, 1, 2, 3, 5),
+    labels = c("Orig.", "0", "0.5", "1", "2", "3", "5")
+  ) +
+  scale_colour_manual(name = NULL, values = c("Original 95% CI" = PAL$navy, "HonestDiD Delta^SD" = PAL$teal)) +
+  labs(
+    title = expression(bold("B. Smoothness Restrictions ("*Delta^{SD}*(M)*")")),
+    x     = "M (max change in trend slope per period, wealth centiles)",
+    y     = "95% Robust Confidence Set"
+  ) +
+  theme_pub(9.5) +
+  theme(strip.background = element_rect(fill = "#F3F5F7", colour = NA))
+
+figS2d <- (pS2d_a | pS2d_b) +
+  plot_annotation(
+    title    = "Rambachan & Roth (2023) HonestDiD Parallel-Trends Sensitivity Analysis",
+    subtitle = "95% HonestDiD robust confidence sets vs. original pointwise 95% CIs for Gardner (2022) did2s post-treatment targets (10 km).",
+    theme    = theme(
+      plot.title    = element_text(face = "bold", size = 12, colour = PAL$dark),
+      plot.subtitle = element_text(size = 9.5, colour = PAL$midgrey),
+      plot.background = element_rect(fill = "white", colour = NA)
+    )
+  )
+
+save_pub(figS2d, "figS2d_honestdid_gardner", width = 10.5, height = 7.4)
+
+# ==============================================================================
 # SUPPLEMENT FIGURE S3: Polished H3 Pooled & Dynamic Plot (PA/EA Support Annotated)
 # ==============================================================================
 h3_panel_a <- h3_res |>
   filter(effect %in% c("Multi vs common controls", "Strict vs common controls", "Strict - Multi")) |>
   mutate(
     design = recode(analysis,
-                    "placebo"          = "Placebo\n(1997-2008)\n[Strict: 1 PA, 3 EAs]",
-                    "endpoint"         = "Endpoint 2x2\n(2008-2021)\n[Strict: 2 PAs, 5 EAs]",
-                    "staggered static" = "Staggered (7 waves)\n(1997-2021)\n[Strict: 4 PAs, 11 EAs]"),
+                    "2x2 Placebo DID (1997-2008)" = "2x2 Placebo DID\n(1997-2008)\n[Strict: 1 PA, 3 EAs]",
+                    "2x2 DID (2008-2021)"         = "2x2 DID\n(2008-2021)\n[Strict: 2 PAs, 5 EAs]",
+                    "staggered static"            = "Staggered DID\n(1997-2021)\n[Strict: 4 PAs, 11 EAs]"),
     design = factor(design, levels = c(
-      "Placebo\n(1997-2008)\n[Strict: 1 PA, 3 EAs]",
-      "Endpoint 2x2\n(2008-2021)\n[Strict: 2 PAs, 5 EAs]",
-      "Staggered (7 waves)\n(1997-2021)\n[Strict: 4 PAs, 11 EAs]"
+      "2x2 Placebo DID\n(1997-2008)\n[Strict: 1 PA, 3 EAs]",
+      "2x2 DID\n(2008-2021)\n[Strict: 2 PAs, 5 EAs]",
+      "Staggered DID\n(1997-2021)\n[Strict: 4 PAs, 11 EAs]"
     )),
     contrast = factor(
       recode(effect,
@@ -990,9 +1073,9 @@ table2 <- h1_prim |>
   transmute(
     spec_id,
     Model = recode(spec_id,
-                   "C02" = "Placebo 2x2 DID (1997-2008)",
-                   "C01" = "Primary 2x2 DID (2008-2021)",
-                   "C03" = "Staggered DID (7 waves, 1997-2021)"),
+                   "C02" = "2x2 Placebo DID (1997-2008)",
+                   "C01" = "2x2 DID (2008-2021)",
+                   "C03" = "Staggered DID"),
     Estimator = ifelse(spec_id == "C03", "BJS (2024) imputation (didimputation 0.6.0)", "Weighted OLS 2x2 DID"),
     `Fixed effects` = ifelse(spec_id == "C03", "Cohort + survey wave (1st stage)", "Group + post indicators"),
     Estimate = round(estimate, 2),
@@ -1012,9 +1095,9 @@ mig_wide <- mig_mht |>
       TRUE ~ "Panel A2: Out-migration & household composition proxies"
     ),
     col_key = case_when(
-      grepl("Endpoint", analysis)  ~ "ep",
-      grepl("Staggered", analysis) ~ "stag",
-      grepl("Placebo", analysis)   ~ "plac"
+      grepl("2x2 DID \\(2008-2021\\)", analysis) ~ "ep",
+      grepl("Staggered", analysis)               ~ "stag",
+      grepl("Placebo", analysis)                 ~ "plac"
     ),
     cell = sprintf("%.3f (%.3f) [p=%s, adj=%s]", estimate, std.error, fmt_p(p.value), fmt_p(p_adjusted))
   ) |>
@@ -1024,10 +1107,10 @@ table3_a <- mig_wide |>
   group_by(spec_id, panel, outcome_label, outcome_units) |>
   summarise(
     `Pre-2008 ctrl mean` = round(first(outcome_mean_pre_ctrl[col_key == "ep"]), 3),
-    `Endpoint 2008-2021 (SE) [raw, BH]` = first(cell[col_key == "ep"]),
-    `Staggered (SE) [raw, BH]`          = first(cell[col_key == "stag"]),
-    `Placebo 1997-2008 (SE) [raw, Holm]`= first(cell[col_key == "plac"]),
-    `Endpoint n` = first(n_obs[col_key == "ep"]),
+    `2x2 DID (2008-2021) (SE) [raw, BH]`      = first(cell[col_key == "ep"]),
+    `Staggered DID (SE) [raw, BH]`            = first(cell[col_key == "stag"]),
+    `2x2 Placebo DID (1997-2008) (SE) [raw, Holm]` = first(cell[col_key == "plac"]),
+    `2x2 DID n` = first(n_obs[col_key == "ep"]),
     .groups = "drop"
   ) |>
   arrange(spec_id)
@@ -1044,11 +1127,11 @@ table3_b <- mig_stay |>
     ),
     outcome_units = outcome_units,
     `Pre-2008 ctrl mean` = round(outcome_mean_pre_ctrl, 1),
-    `Endpoint 2008-2021 (SE) [raw, BH]` = sprintf("%+.2f (%.2f) [95%% CI: %.2f, %.2f; p=%s]",
-                                                  estimate, std.error, conf.low, conf.high, fmt_p(p.value)),
-    `Staggered (SE) [raw, BH]` = "—",
-    `Placebo 1997-2008 (SE) [raw, Holm]` = "—",
-    `Endpoint n` = n_obs
+    `2x2 DID (2008-2021) (SE) [raw, BH]` = sprintf("%+.2f (%.2f) [95%% CI: %.2f, %.2f; p=%s]",
+                                                   estimate, std.error, conf.low, conf.high, fmt_p(p.value)),
+    `Staggered DID (SE) [raw, BH]` = "—",
+    `2x2 Placebo DID (1997-2008) (SE) [raw, Holm]` = "—",
+    `2x2 DID n` = n_obs
   )
 
 table3 <- bind_rows(table3_a, table3_b)
@@ -1059,9 +1142,9 @@ h2_tab <- h2_res |>
   filter(row_type == "effect", term %in% c("treat_post", "treat_on::1")) |>
   mutate(
     col_key = case_when(
-      grepl("endpoint", analysis) ~ "ep",
-      grepl("placebo", analysis)  ~ "plac",
-      grepl("staggered", analysis)~ "stag"
+      grepl("2x2 DID \\(2008-2021\\)", analysis) ~ "ep",
+      grepl("Placebo|placebo", analysis)         ~ "plac",
+      grepl("Staggered|staggered", analysis)     ~ "stag"
     ),
     label = recode(
       spec_id,
@@ -1074,23 +1157,26 @@ h2_tab <- h2_res |>
   group_by(spec_id, label) |>
   summarise(
     Panel = "Panel A: Local wealth dispersion (H2)",
-    `Endpoint 2008-2021 (SE)` = sprintf("%+.3f (%.3f) [p=%s, BH=%s]",
-                                        first(estimate[col_key == "ep"]), first(std.error[col_key == "ep"]),
-                                        fmt_p(first(p.value[col_key == "ep"])), fmt_p(first(p_BH_sec))),
-    `Staggered 7-wave (SE)` = sprintf("%+.3f (%.3f) [p=%s]",
-                                      first(estimate[col_key == "stag"]), first(std.error[col_key == "stag"]),
-                                      fmt_p(first(p.value[col_key == "stag"]))),
-    `Placebo 1997-2008 (SE)` = sprintf("%+.3f (%.3f) [p=%s]",
-                                       first(estimate[col_key == "plac"]), first(std.error[col_key == "plac"]),
-                                       fmt_p(first(p.value[col_key == "plac"]))),
-    `Support (endpoint / staggered)` = ifelse(first(spec_id) == "C15", "5,130 HHs (187 EAs) / 11,214 HHs (437 EAs)", "187 EAs / 437 EAs"),
+    `2x2 DID (2008-2021) (SE)` = sprintf("%+.3f (%.3f) [p=%s, BH=%s]",
+                                         first(estimate[col_key == "ep"]), first(std.error[col_key == "ep"]),
+                                         fmt_p(first(p.value[col_key == "ep"])), fmt_p(first(p_BH_sec))),
+    `Staggered DID (SE)` = sprintf("%+.3f (%.3f) [p=%s]",
+                                   first(estimate[col_key == "stag"]), first(std.error[col_key == "stag"]),
+                                   fmt_p(first(p.value[col_key == "stag"]))),
+    `2x2 Placebo DID (1997-2008) (SE)` = sprintf("%+.3f (%.3f) [p=%s]",
+                                                 first(estimate[col_key == "plac"]), first(std.error[col_key == "plac"]),
+                                                 fmt_p(first(p.value[col_key == "plac"]))),
+    `Support (2x2 DID / Staggered DID)` = ifelse(first(spec_id) == "C15", "5,130 HHs (187 EAs) / 11,214 HHs (437 EAs)", "187 EAs / 437 EAs"),
     .groups = "drop"
   )
 
 h3_tab <- h3_res |>
   filter(effect %in% c("Multi vs common controls", "Strict vs common controls", "Strict - Multi")) |>
   mutate(
-    col_key = recode(analysis, "endpoint" = "ep", "placebo" = "plac", "staggered static" = "stag"),
+    col_key = recode(analysis,
+                     "2x2 DID (2008-2021)" = "ep",
+                     "2x2 Placebo DID (1997-2008)" = "plac",
+                     "staggered static" = "stag"),
     label = recode(
       effect,
       "Multi vs common controls"  = "Multiple-use PAs (IUCN V-VI) vs. controls",
@@ -1102,7 +1188,7 @@ h3_tab <- h3_res |>
   summarise(
     spec_id = "C18-C20",
     Panel = "Panel B: Protection strictness (H3; pooled common-control regressions, centiles)",
-    `Endpoint 2008-2021 (SE)` = ifelse(
+    `2x2 DID (2008-2021) (SE)` = ifelse(
       first(label) == "Direct contrast: Strict minus Multiple-use (H3)",
       sprintf("%+.2f (%.2f) [p=%s, BH=%s]",
               first(estimate[col_key == "ep"]), first(std.error[col_key == "ep"]),
@@ -1111,13 +1197,13 @@ h3_tab <- h3_res |>
               first(estimate[col_key == "ep"]), first(std.error[col_key == "ep"]),
               fmt_p(first(p.value[col_key == "ep"])))
     ),
-    `Staggered 7-wave (SE)` = sprintf("%+.2f (%.2f) [p=%s]",
-                                      first(estimate[col_key == "stag"]), first(std.error[col_key == "stag"]),
-                                      fmt_p(first(p.value[col_key == "stag"]))),
-    `Placebo 1997-2008 (SE)` = sprintf("%+.2f (%.2f) [p=%s]",
-                                       first(estimate[col_key == "plac"]), first(std.error[col_key == "plac"]),
-                                       fmt_p(first(p.value[col_key == "plac"]))),
-    `Support (endpoint / staggered)` = case_when(
+    `Staggered DID (SE)` = sprintf("%+.2f (%.2f) [p=%s]",
+                                   first(estimate[col_key == "stag"]), first(std.error[col_key == "stag"]),
+                                   fmt_p(first(p.value[col_key == "stag"]))),
+    `2x2 Placebo DID (1997-2008) (SE)` = sprintf("%+.2f (%.2f) [p=%s]",
+                                                 first(estimate[col_key == "plac"]), first(std.error[col_key == "plac"]),
+                                                 fmt_p(first(p.value[col_key == "plac"]))),
+    `Support (2x2 DID / Staggered DID)` = case_when(
       grepl("Multiple-use PAs", first(label)) ~ "34 PAs (79 EAs) / 37 PAs (181 EAs); placebo 28 PAs",
       grepl("Strict PAs", first(label))       ~ "2 PAs (5 EAs) / 4 PAs (11 EAs); placebo 1 PA (3 EAs)",
       TRUE                                    ~ "Pooled: 187 EAs / 437 EAs; placebo 107 EAs"
@@ -1165,8 +1251,10 @@ write_csv(tableS4_cf, "paper/tables/tableS4b_counterfactuals_and_weighting.csv")
 
 # S5: Spatial buffers, permanent decrees & no-covariate sensitivity
 tableS5 <- bind_rows(
-  buf_comp |> filter(grepl("endpoint|placebo|staggered static", analysis, ignore.case = TRUE)) |>
-    transmute(spec_id, group = paste0("Buffer ", radius), analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters),
+  buf_comp |> filter(term %in% c("treat_post", "treat_on::1")) |>
+    transmute(spec_id, group = paste0("Buffer ", radius),
+              analysis = ifelse(analysis == "Staggered static BJS (7 waves)", "Staggered DID", analysis),
+              estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters),
   perm_dec |> filter(grepl("static", analysis, ignore.case = TRUE)) |>
     transmute(spec_id, group = "Timing", analysis, estimate, se = std.error, conf_low = conf.low, conf_high = conf.high, p_value = p.value, n_obs, n_clusters),
   coll_2008 |> filter(row_type == "effect") |>

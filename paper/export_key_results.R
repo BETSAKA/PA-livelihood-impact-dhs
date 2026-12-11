@@ -1,6 +1,6 @@
 # Scripted export of headline estimates (estimates, SEs, 95% CIs, cluster counts).
 # Reads ONLY validated aggregate exports in output/ (no re-estimation):
-#   output/main_results/h1_wealth_primary_estimates.csv  (C01 endpoint 2x2, C03 staggered BJS)
+#   output/main_results/h1_wealth_primary_estimates.csv  (C01 2x2 DID (2008-2021), C03 Staggered DID)
 #   output/main_results/h2_inequality_estimates.csv      (C15 registered signed-z; C16-C17 village SDs)
 # Power/MDE columns removed per author decision; report estimates, CIs, N, and clusters.
 
@@ -45,13 +45,13 @@ rows <- bind_rows(
   pick_h1("C03", "treat_on::1") |>
     transmute(
       spec_id,
-      design = "Staggered BJS (7 waves)",
+      design = "Staggered DID",
       outcome = "Relative rural wealth rank (centiles 0-100)",
       estimate, std_error = std.error, clusters = n_clusters,
       conf_low = conf.low, conf_high = conf.high,
       note = "Main staggered H1 extension"
     ),
-  pick_h2("C15", "endpoint DID", "treat_post") |>
+  pick_h2("C15", "2x2 DID \\(2008-2021\\)", "treat_post") |>
     transmute(
       spec_id,
       design = "2x2 DID (2008-2021)",
@@ -63,13 +63,13 @@ rows <- bind_rows(
   pick_h2("C15", "staggered static BJS", "treat_on::1") |>
     transmute(
       spec_id,
-      design = "Staggered BJS (7 waves)",
+      design = "Staggered DID",
       outcome = "Registered signed within-cluster z-score",
       estimate, std_error = std.error, clusters = n_clusters,
       conf_low = conf.low, conf_high = conf.high,
       note = "Transparency only; not an inequality measure (MDE does not measure inequality power)"
     ),
-  pick_h2("C16", "endpoint DID", "treat_post") |>
+  pick_h2("C16", "2x2 DID \\(2008-2021\\)", "treat_post") |>
     transmute(
       spec_id,
       design = "2x2 DID (2008-2021)",
@@ -81,13 +81,13 @@ rows <- bind_rows(
   pick_h2("C16", "staggered static BJS", "treat_on::1") |>
     transmute(
       spec_id,
-      design = "Staggered BJS (7 waves)",
+      design = "Staggered DID",
       outcome = "Village SD of rural wealth centiles (corrective H2)",
       estimate, std_error = std.error, clusters = n_clusters,
       conf_low = conf.low, conf_high = conf.high,
       note = "Corrective cluster-level dispersion measure (principal)"
     ),
-  pick_h2("C17", "endpoint DID", "treat_post") |>
+  pick_h2("C17", "2x2 DID \\(2008-2021\\)", "treat_post") |>
     transmute(
       spec_id,
       design = "2x2 DID (2008-2021)",
@@ -99,7 +99,7 @@ rows <- bind_rows(
   pick_h2("C17", "staggered static BJS", "treat_on::1") |>
     transmute(
       spec_id,
-      design = "Staggered BJS (7 waves)",
+      design = "Staggered DID",
       outcome = "Village SD of pooled asset Index A (corrective H2)",
       estimate, std_error = std.error, clusters = n_clusters,
       conf_low = conf.low, conf_high = conf.high,

@@ -12,8 +12,8 @@
 # utils/spatial_classify_radii.R), household consolidation (using
 # corrected 1981-2010 SPEI), and wave-specific genetic matching
 # (verbatim utils/matching_genetic.R) in isolated caches under
-# documentation/revision_sensitivities/, then estimate 2x2 endpoint
-# (2008-2021), 2x2 placebo (1997-2008), and 7-wave staggered did2s.
+# documentation/revision_sensitivities/, then estimate 2x2 DID
+# (2008-2021), 2x2 Placebo DID (1997-2008), and Staggered DID (BJS).
 #
 # Exports:
 #   - output/sensitivity/nosivolo_and_early2008_estimates.csv
@@ -246,7 +246,7 @@ run_scenario <- function(scenario_id, scenario_label, universe_ids, extra_excl_i
       treatment_cohort = factor(if_else(treat == 1L, as.character(g_eff), "never"))
     )
 
-  # C. Estimate 2x2 endpoint (2008-2021), 2x2 placebo (1997-2008), and 7-wave staggered did2s
+  # C. Estimate 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008), and Staggered DID (BJS)
   f_2x2 <- as.formula(paste("wealth_centile_rural_weighted ~ treat + post + treat_post +", FS_CONTROLS))
 
   d_main <- dat |> filter(DHSYEAR %in% c(2008L, 2021L)) |>
@@ -297,9 +297,9 @@ run_scenario <- function(scenario_id, scenario_label, universe_ids, extra_excl_i
   }
 
   ests <- bind_rows(
-    extract_est(m_main, d_main, "2x2 Endpoint DID (2008-2021)", "treat_post"),
+    extract_est(m_main, d_main, "2x2 DID (2008-2021)", "treat_post"),
     extract_est(m_plac, d_plac, "2x2 Placebo DID (1997-2008)", "treat_post"),
-    extract_est(m_stag, dat, "Staggered Static BJS (7 waves)", "treat_on::1")
+    extract_est(m_stag, dat, "Staggered DID", "treat_on::1")
   )
   print(ests, width = 160)
   flush.console()

@@ -12,9 +12,9 @@
 #   - Weights: w_ind (women 15-49) and w_all (households)
 #   - Multiple testing (dated author decision 2026-12-05):
 #       * 7 approved outcomes (C26-C32) = one nonregistered exploratory family
-#       * Endpoint DID (2008-2021): BH across m = 7 (principal exploratory)
-#       * Staggered static did2s: separate BH across m = 7 (supplementary)
-#       * Placebo DID (1997-2008): separate diagnostic family, Holm (m = 7)
+#       * 2x2 DID (2008-2021): BH across m = 7 (principal exploratory)
+#       * Staggered DID: separate BH across m = 7 (supplementary)
+#       * 2x2 Placebo DID (1997-2008): separate diagnostic family, Holm (m = 7)
 #       * H1 stayer sensitivities (C33-C34) excluded from MHT families;
 #         registered H2/H3 families (C21) unaltered.
 # =====================================================================
@@ -142,7 +142,7 @@ check_did2s_first_stage_support <- function(df, outcome, controls, weight_col) {
   )
 }
 
-# Fit one 2x2 DID model (Endpoint 2008-2021 or Placebo 1997-2008)
+# Fit one 2x2 DID model (2x2 DID 2008-2021 or 2x2 Placebo DID 1997-2008)
 fit_c5b2_2x2 <- function(df, spec_row, controls, weight_col, weight_scheme,
                          pre_year, post_year, analysis_label, reporting_role) {
   req_cols <- c(spec_row$outcome, controls, weight_col, "treat", "DHSYEAR", "GROUP", "WDPAID", "cluster_uid")
@@ -366,28 +366,28 @@ estimate_c5b2_outcome_block <- function(df, unit_level = c("women_15_49", "house
 
   for (i in seq_len(nrow(reg))) {
     sr <- reg[i, ]
-    # Endpoint DID 2008-2021
+    # 2x2 DID (2008-2021)
     m_end <- fit_c5b2_2x2(
       df, sr, controls, weight_col, weight_scheme,
       pre_year = 2008L, post_year = 2021L,
-      analysis_label = "Endpoint DID (2008-2021)",
+      analysis_label = "2x2 DID (2008-2021)",
       reporting_role = "Nonregistered exploratory (principal)"
     )
-    # Placebo DID 1997-2008
+    # 2x2 Placebo DID (1997-2008)
     m_plc <- fit_c5b2_2x2(
       df, sr, controls, weight_col, weight_scheme,
       pre_year = 1997L, post_year = 2008L,
-      analysis_label = "Placebo DID (1997-2008)",
+      analysis_label = "2x2 Placebo DID (1997-2008)",
       reporting_role = "Nonregistered exploratory (placebo diagnostic)"
     )
-    # Staggered static BJS (all available comparable waves)
+    # Staggered DID (all available comparable waves)
     m_stg <- fit_c5b2_staggered(
       df, sr, controls, weight_col, weight_scheme,
-      analysis_label = "Staggered static BJS",
+      analysis_label = "Staggered DID",
       reporting_role = "Nonregistered exploratory (supplementary)"
     )
 
-    models[[sr$spec_id]] <- list(endpoint = m_end$model, placebo = m_plc$model, staggered = m_stg$model)
+    models[[sr$spec_id]] <- list(did_2x2 = m_end$model, placebo = m_plc$model, staggered = m_stg$model)
     rows[[length(rows) + 1L]] <- bind_rows(m_end$summary_row, m_plc$summary_row, m_stg$summary_row)
     coefs[[length(coefs) + 1L]] <- bind_rows(m_end$full_coefs, m_plc$full_coefs, m_stg$full_coefs)
     fs_tables[[length(fs_tables) + 1L]] <- m_stg$support$cohort_table |>
@@ -408,7 +408,7 @@ estimate_c5b2_outcome_block <- function(df, unit_level = c("women_15_49", "house
   )
 }
 
-# Run H1 residence-history endpoint sensitivity (2008-2021):
+# Run H1 residence-history 2x2 DID (2008-2021) sensitivity:
 #   - Full C01 benchmark check (reproduces C01 exactly)
 #   - C33: Complete residence-history benchmark (!is.na(hh_no_post2008))
 #   - C34: Long-term resident restriction (hh_no_post2008 == TRUE)
@@ -425,11 +425,11 @@ estimate_c5b2_h1_stayer_sensitivity <- function(hh_stayer) {
     list(
       spec_id = "C01_recheck",
       outcome = "wealth_centile_rural_weighted",
-      outcome_label = "Rural wealth centile — full C01 endpoint benchmark",
+      outcome_label = "Rural wealth centile — full C01 2x2 DID (2008-2021) benchmark",
       outcome_tier = "Primary H1 benchmark (C01 reproduction check)",
       outcome_units = "wealth centile 0-100",
       unit_level = "household",
-      analysis = "H1 Endpoint DID (2008-2021) — Full matched sample (C01 benchmark)",
+      analysis = "H1 2x2 DID (2008-2021) — Full matched sample (C01 benchmark)",
       reporting_role = "Primary H1 benchmark (reproduction check)",
       data = d_end
     ),
@@ -440,7 +440,7 @@ estimate_c5b2_h1_stayer_sensitivity <- function(hh_stayer) {
       outcome_tier = "Nonregistered descriptive sensitivity (coverage benchmark)",
       outcome_units = "wealth centile 0-100",
       unit_level = "household",
-      analysis = "H1 Endpoint DID (2008-2021) — Complete residence-history benchmark",
+      analysis = "H1 2x2 DID (2008-2021) — Complete residence-history benchmark",
       reporting_role = "Nonregistered descriptive sensitivity (survey coverage)",
       data = d_end |> filter(!is.na(hh_no_post2008))
     ),
@@ -451,7 +451,7 @@ estimate_c5b2_h1_stayer_sensitivity <- function(hh_stayer) {
       outcome_tier = "Nonregistered descriptive sensitivity (long-term resident restriction)",
       outcome_units = "wealth centile 0-100",
       unit_level = "household",
-      analysis = "H1 Endpoint DID (2008-2021) — No post-2008 arrivals (hh_no_post2008)",
+      analysis = "H1 2x2 DID (2008-2021) — No post-2008 arrivals (hh_no_post2008)",
       reporting_role = "Nonregistered descriptive sensitivity (NOT causal stayer effect)",
       data = d_end |> filter(!is.na(hh_no_post2008), hh_no_post2008 == TRUE)
     )
@@ -510,7 +510,7 @@ estimate_c5b2_h1_stayer_sensitivity <- function(hh_stayer) {
 }
 
 # Compute C5b-2 multiple hypothesis testing adjustments (dated author decision 2026-12-05)
-#   - exploratory_migration_endpoint_BH (m = 7, method = "BH")
+#   - exploratory_migration_2x2_BH (m = 7, method = "BH")
 #   - exploratory_migration_staggered_BH (m = 7, method = "BH")
 #   - exploratory_migration_placebo_Holm (m = 7, method = "holm")
 # Independently verifies R's p.adjust() formulas to < 1e-15.
@@ -528,13 +528,13 @@ compute_c5b2_mht <- function(ind_results, hh_results, h1_sens_results = NULL) {
   fam <- mig_all |>
     mutate(
       mht_family = case_when(
-        analysis == "Endpoint DID (2008-2021)" ~ "exploratory_migration_endpoint_BH",
-        analysis == "Staggered static BJS"     ~ "exploratory_migration_staggered_BH",
-        analysis == "Placebo DID (1997-2008)"  ~ "exploratory_migration_placebo_Holm",
-        TRUE                                   ~ NA_character_
+        analysis == "2x2 DID (2008-2021)"          ~ "exploratory_migration_2x2_BH",
+        analysis == "Staggered DID"                ~ "exploratory_migration_staggered_BH",
+        analysis == "2x2 Placebo DID (1997-2008)"  ~ "exploratory_migration_placebo_Holm",
+        TRUE                                       ~ NA_character_
       ),
       mht_method = case_when(
-        mht_family == "exploratory_migration_endpoint_BH"  ~ "BH",
+        mht_family == "exploratory_migration_2x2_BH"       ~ "BH",
         mht_family == "exploratory_migration_staggered_BH" ~ "BH",
         mht_family == "exploratory_migration_placebo_Holm" ~ "holm",
         TRUE                                               ~ NA_character_

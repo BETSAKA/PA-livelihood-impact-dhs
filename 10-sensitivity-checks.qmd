@@ -1735,9 +1735,9 @@ stopifnot(
                      paste(deparse(as.formula(c2b_formula_2x2)), collapse = "")))
 )
 
-c2b_add("C11", "5 km - endpoint DID", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
-c2b_add("C11", "5 km - placebo DID", m_pre, pre_5km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
-c2b_add("C11", "5 km - staggered static BJS", bjs_static_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C11", "5 km - 2x2 DID (2008-2021)", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C11", "5 km - 2x2 Placebo DID (1997-2008)", m_pre, pre_5km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C11", "5 km - Staggered DID", bjs_static_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
 c2b_add("C11", "5 km - staggered event study BJS (2-yr bins)", bjs_es_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
 if (!is.null(c2b_wald_5km)) {
   c2b_add_wald("C11", "5 km - joint pretrend test (BJS untreated Wald, pretreatment bins)",
@@ -3188,9 +3188,9 @@ if (!is.null(c2b_wald_15km)) print(c2b_wald_15km)
 # =====================================================================
 # C2b — export C12 (rayon 15 km) dans le collecteur commun.
 # =====================================================================
-c2b_add("C12", "15 km - endpoint DID", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
-c2b_add("C12", "15 km - placebo DID", m_pre, pre_15km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
-c2b_add("C12", "15 km - staggered static BJS", bjs_static_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C12", "15 km - 2x2 DID (2008-2021)", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C12", "15 km - 2x2 Placebo DID (1997-2008)", m_pre, pre_15km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C12", "15 km - Staggered DID", bjs_static_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
 c2b_add("C12", "15 km - staggered event study BJS (2-yr bins)", bjs_es_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
 if (!is.null(c2b_wald_15km)) {
   c2b_add_wald("C12", "15 km - joint pretrend test (BJS untreated Wald, pretreatment bins)",
@@ -3223,8 +3223,8 @@ c2b_radius_counts <- bind_rows(c2b_env$counts) |>
   mutate(n_excluded = n_households - n_complete_case)
 write_csv(c2b_radius_counts, "output/sensitivity/buffer_radius_sample_counts.csv")
 
-# Tableau comparatif consolidé : coefficients de traitement (endpoint,
-# placebo, statique), binnes d'event-study et tests de pré-tendance, pour les
+# Tableau comparatif consolidé : coefficients de traitement (2x2 DID (2008-2021),
+# 2x2 Placebo DID (1997-2008), Staggered DID), binnes d'event-study et tests de pré-tendance, pour les
 # trois rayons (C01–C04 relus depuis la sortie C1 du chapitre 07).
 c2b_ref <- read_csv("output/main_results/h1_wealth_primary_estimates.csv", show_col_types = FALSE)
 c2b_radius_comparison <- bind_rows(
@@ -3598,7 +3598,7 @@ L'effet statique conserve le même signe positif (+6,3 centiles ; SE = 4,3) mais
 Cette section conserve les comparaisons de contrefactuels déjà implémentées pour l'hypothèse H1 (10 km), ré-estimées sur les entrées finalisées (A/B2) avec les conventions de spécification congelées (contrôles du PAP, clustering EA × vague). Deux designs sont ré-estimés ici en réutilisant l'implémentation existante de `paper/design_diagnostics.R` :
 
 - **DID ajusté sans appariement (« unmatched adjusted »)** : l'échantillon est la **population rurale éligible complète** (groupes Treatment/Control des fichiers `hr_<année>_final.rds`), pondérée par les **seuls poids d'enquête**, avec le même ajustement par régression. L'estimande est un contraste ajusté sur la population éligible — **pas** l'ATT apparié du chapitre 07 : ni l'échantillon ni la pondération ne sont ceux de la spécification principale.
-- **Entropy balancing sans appariement génétique** : rééquilibrage par entropie de la population éligible (`WeightIt`, méthode `"ebal"`, estimande ATT, poids d'enquête en `s.weights`, factor de vague), regroupé sur les deux vagues de l'endpoint (2008 et 2021) — une règle de pondération unique, comme dans l'implémentation d'origine. L'estimande est un contraste de type ATT sur la population éligible, obtenu sans aucun appariement.
+- **Entropy balancing sans appariement génétique** : rééquilibrage par entropie de la population éligible (`WeightIt`, méthode `"ebal"`, estimande ATT, poids d'enquête en `s.weights`, factor de vague), regroupé sur les deux vagues du 2x2 DID (2008 et 2021) — une règle de pondération unique, comme dans l'implémentation d'origine. L'estimande est un contraste de type ATT sur la population éligible, obtenu sans aucun appariement.
 
 La comparaison avec la **calibration approximative post-appariement** (C10, chapitre 07) doit rester explicite : C10 part de l'échantillon **apparié** et ne recalibre que les poids de contrôle autour des poids combinés existants, alors que les deux designs ci-dessus ne passent jamais par l'appariement. La comparaison de l'**appariement aux réglages par défaut de GenMatch** (section précédente) complète le trio des contrefactuels alternatifs approuvés. Aucune nouvelle recherche d'appariement n'est lancée ; aucune restriction de support pré-traitement au niveau des AP n'est introduite ; la chronologie légale et la convention de datation restent inchangées (la sensibilité aux décrets permanents est traitée dans sa propre section).
 
@@ -3619,19 +3619,19 @@ c2b_matching_vars <- c(
   "population_count_2000", "traveltime_2000_2000"
 )
 
-# Population éligible 10 km des vagues endpoint (comme design_diagnostics.R :
+# Population éligible 10 km des vagues 2008 et 2021 (comme design_diagnostics.R :
 # SPEI t-1 reconstruit depuis spei_wc_<vague - 1>, cf. add_spei).
-c2b_yrs_ep <- c(2008, 2021)
+c2b_yrs_2x2 <- c(2008, 2021)
 c2b_add_spei <- function(y) {
   d <- readRDS(glue("data/derived/hr_{y}_final.rds")) |>
     dplyr::filter(GROUP %in% c("Treatment", "Control"))
   d$spei_wc_n_1 <- d[[paste0("spei_wc_", y - 1L)]]
   d
 }
-c2b_elig <- purrr::map2_dfr(c2b_yrs_ep, c2b_yrs_ep, ~ c2b_add_spei(.x)) |>
+c2b_elig <- purrr::map2_dfr(c2b_yrs_2x2, c2b_yrs_2x2, ~ c2b_add_spei(.x)) |>
   dplyr::mutate(
     treat = as.integer(GROUP == "Treatment"),
-    # DID endpoint comme design_diagnostics.R : vague 2008 = pré, 2021 = post
+    # 2x2 DID (2008-2021) comme design_diagnostics.R : vague 2008 = pré, 2021 = post
     post = as.integer(DHSYEAR == 2021),
     treat_post = treat * post,
     hv219 = factor(haven::zap_labels(hv219)),
@@ -3642,41 +3642,41 @@ c2b_elig <- purrr::map2_dfr(c2b_yrs_ep, c2b_yrs_ep, ~ c2b_add_spei(.x)) |>
 if (inherits(c2b_elig, "sf")) c2b_elig <- sf::st_drop_geometry(c2b_elig)
 
 # C13a : DID ajusté, population éligible complète, poids d'enquête seuls
-c2b_add("C13", "Unmatched adjusted - endpoint DID (eligible population, survey weights)",
+c2b_add("C13", "Unmatched adjusted - 2x2 DID (2008-2021) (eligible population, survey weights)",
         feols(as.formula(c2b_formula_2x2),
               data = c2b_elig, weights = ~ w_svy, cluster = ~ cluster_uid),
         c2b_elig, c2b_outcome, units_cent,
         "survey weights only (w_svy; no matching)", est_2x2_lab, inf_2x2_lab)
 
-# C13b : entropy balancing SANS appariement génétique (pooled endpoint)
-c2b_ep <- c2b_elig |> dplyr::filter(DHSYEAR %in% c(2008, 2021)) |>
+# C13b : entropy balancing SANS appariement génétique (pooled 2008-2021)
+c2b_2x2 <- c2b_elig |> dplyr::filter(DHSYEAR %in% c(2008, 2021)) |>
   dplyr::mutate(wave = factor(DHSYEAR))
 c2b_wobj <- weightit(
   reformulate(c(c2b_matching_vars, "wave"), response = "treat"),
-  data = c2b_ep, method = "ebal", estimand = "ATT",
-  s.weights = c2b_ep$w_svy)
-c2b_ep$w_entropy <- as.numeric(weights(c2b_wobj)) * c2b_ep$w_svy
+  data = c2b_2x2, method = "ebal", estimand = "ATT",
+  s.weights = c2b_2x2$w_svy)
+c2b_2x2$w_entropy <- as.numeric(weights(c2b_wobj)) * c2b_2x2$w_svy
 
 # Invariant ATT : les traités conservent leur poids d'enquête
 stopifnot(
   "C13b : les poids des traités ne sont pas conservés (ATT)" =
-    isTRUE(all.equal(c2b_ep$w_entropy[c2b_ep$treat == 1L],
-                     c2b_ep$w_svy[c2b_ep$treat == 1L])),
+    isTRUE(all.equal(c2b_2x2$w_entropy[c2b_2x2$treat == 1L],
+                     c2b_2x2$w_svy[c2b_2x2$treat == 1L])),
   "C13b : poids d'entropie non strictement positifs" =
-    all(c2b_ep$w_entropy > 0) && all(is.finite(c2b_ep$w_entropy))
+    all(c2b_2x2$w_entropy > 0) && all(is.finite(c2b_2x2$w_entropy))
 )
 
-c2b_add("C13", "Entropy balancing without genetic matching - endpoint DID (eligible population)",
+c2b_add("C13", "Entropy balancing without genetic matching - 2x2 DID (2008-2021) (eligible population)",
         feols(as.formula(c2b_formula_2x2),
-              data = c2b_ep, weights = ~ w_entropy, cluster = ~ cluster_uid),
-        c2b_ep, c2b_outcome, units_cent,
+              data = c2b_2x2, weights = ~ w_entropy, cluster = ~ cluster_uid),
+        c2b_2x2, c2b_outcome, units_cent,
         "entropy balancing (WeightIt ebal, ATT, s.weights = survey weights; no matching)",
         est_2x2_lab, inf_2x2_lab)
 
 # Diagnostics d'équilibre C13b : max |SMD| par vague après pondération, avec
 # le dénominateur production (SD des traités éligibles, cf. chapitre 07/B).
-c2b_ebal_diag <- bind_rows(lapply(c2b_yrs_ep, function(yr) {
-  dw <- c2b_ep |> filter(DHSYEAR == yr)
+c2b_ebal_diag <- bind_rows(lapply(c2b_yrs_2x2, function(yr) {
+  dw <- c2b_2x2 |> filter(DHSYEAR == yr)
   den <- compute_smd_denominator(yr, radius = "10km")
   Xt <- as.matrix(dw[dw$treat == 1L, c2b_matching_vars])
   Xc <- as.matrix(dw[dw$treat == 0L, c2b_matching_vars])
@@ -3714,20 +3714,20 @@ c2b_alt_results |>
             p.value, n_obs, n_clusters)
 ```
 
-## Tests multiples : familles endpoint figées
+## Tests multiples : familles 2x2 DID (2008-2021) figées
 
 La convention BH de la révision distingue exactement deux familles de deux tests :
 
-- Famille secondaire enregistrée : endpoint H2 signé (C15, position relative intra-grappe, sans interprétation en termes d'inégalité) et contraste endpoint H3 strict moins multi-usages (C18).
-- Famille corrective de révision : endpoint H2 écart-type des centiles (C16) et endpoint H2 écart-type de l'Index A (C17).
+- Famille secondaire enregistrée : 2x2 DID (2008-2021) H2 signé (C15, position relative intra-grappe, sans interprétation en termes d'inégalité) et contraste 2x2 DID (2008-2021) H3 strict moins multi-usages (C18).
+- Famille corrective de révision : 2x2 DID (2008-2021) H2 écart-type des centiles (C16) et 2x2 DID (2008-2021) H2 écart-type de l'Index A (C17).
 
-Les placebos sont des diagnostics. Les effets propres à chaque catégorie H3 et les estimations échelonnées/dynamiques sont supplémentaires et ne font partie d'aucune de ces familles endpoint. Le PAP demande une correction des hypothèses secondaires mais ne définit pas de façon unique la famille exacte ; cette convention opérationnelle a été figée dans le protocole de révision, sans prétendre à un préenregistrement rétrospectif.
+Les placebos sont des diagnostics. Les effets propres à chaque catégorie H3 et les estimations échelonnées/dynamiques sont supplémentaires et ne font partie d'aucune de ces familles 2x2 DID (2008-2021). Le PAP demande une correction des hypothèses secondaires mais ne définit pas de façon unique la famille exacte ; cette convention opérationnelle a été figée dans le protocole de révision, sans prétendre à un préenregistrement rétrospectif.
 
 Les tableaux ci-dessous lisent les exports issus des objets modèles des chapitres C3/C4. Aucun modèle H2 ou H3 n'est réestimé ici. Les p-values brutes et ajustées ainsi que la composition exacte sont exportées dans `output/main_results/mht_secondary_registered_families.csv` ; le registre des exclusions figure dans `output/main_results/mht_secondary_test_membership.csv`.
 
 ```{r}
-#| label: tbl-secondary-endpoint-bh
-#| tbl-cap: "Frozen endpoint families: raw and separately BH-adjusted p-values."
+#| label: tbl-secondary-2x2-bh
+#| tbl-cap: "Frozen 2x2 DID (2008-2021) families: raw and separately BH-adjusted p-values."
 #| error: false
 bh_c4 <- readr::read_csv("output/main_results/mht_secondary_registered_families.csv", show_col_types = FALSE)
 stopifnot(nrow(bh_c4) == 4L, all(table(bh_c4$family) == 2L))
@@ -3735,22 +3735,22 @@ gt::gt(bh_c4 |> dplyr::select(family, spec_id, test, estimate, std.error,
   conf.low, conf.high, p.value, p_BH))
 ```
 
-La mise en commun de H3 corrige le groupe de comparaison et permet le test direct de différence. Elle ne garantit pas les tendances parallèles et ne corrige pas la rareté des grappes strictes. Le placebo strict et le contraste placebo sont rapportés au chapitre 07 avec leurs p-values brutes ; ils ne sont pas inclus dans la correction endpoint.
+La mise en commun de H3 corrige le groupe de comparaison et permet le test direct de différence. Elle ne garantit pas les tendances parallèles et ne corrige pas la rareté des grappes strictes. Le placebo strict et le contraste placebo sont rapportés au chapitre 08 avec leurs p-values brutes ; ils ne sont pas inclus dans la correction 2x2 DID (2008-2021).
 
 ### Ancienne famille exploratoire H2 : explicitement distincte
 
-Le tableau exploratoire déjà présent (statique H2 signé et dix coefficients dynamiques, onze tests) est conservé séparément, alimenté par l'export C3 régénéré. Sa correction ne couvre ni les endpoints enregistrés ni les résultats correctifs de dispersion. Une absence de significativité du z-score signé ne constitue pas une preuve d'absence d'effet sur les inégalités.
+Le tableau exploratoire déjà présent (statique H2 signé et dix coefficients dynamiques, onze tests) est conservé séparément, alimenté par l'export C3 régénéré. Sa correction ne couvre ni les tests secondaires enregistrés ni les résultats correctifs de dispersion. Une absence de significativité du z-score signé ne constitue pas une preuve d'absence d'effet sur les inégalités.
 
 ```{r}
 #| label: tbl-exploratory-h2-fdr
-#| tbl-cap: "Existing exploratory H2 static/dynamic family (11 tests); separate from both endpoint families."
+#| tbl-cap: "Existing exploratory H2 static/dynamic family (11 tests); separate from both 2x2 DID (2008-2021) families."
 exploratory_h2 <- readr::read_csv("output/main_results/mht_exploratory_h2_fdr.csv", show_col_types = FALSE)
 stopifnot(nrow(exploratory_h2) == 11L)
 gt::gt(exploratory_h2 |> dplyr::select(analysis, term, estimate, std.error,
   p.value, p_BH_exploratory))
 ```
 
-L'ancien tableau H3 qui ajustait ensemble quatre effets de sous-groupe (dont deux placebos) est remplacé par le contraste endpoint groupé de la famille enregistrée ci-dessus. Il ne représente pas une famille enregistrée supplémentaire.
+L'ancien tableau H3 qui ajustait ensemble quatre effets de sous-groupe (dont deux placebos) est remplacé par le contraste 2x2 DID (2008-2021) groupé de la famille enregistrée ci-dessus. Il ne représente pas une famille enregistrée supplémentaire.
 
 ## Pseudo Panel
 

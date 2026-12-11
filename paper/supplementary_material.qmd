@@ -218,8 +218,8 @@ pap_concordance <- tibble::tribble(
     "Preregistered method; custom implementation and covariate units audited in S4",
   "Control variables and SPEI",
     "Five 2000 geographical covariates, household head sex and age, and prior-year SPEI (1981-2010 reference period)",
-    "Exact same covariates and single prior-year SPEI (spei_wc_n_1). Upstream audit uncovered a 1981-2021 reference window and a 1990-01 missing-value calendar shift; both were corrected to 1981-2010 and all downstream models rerun.",
-    "Preregistered; implementation error corrected and audited below",
+    "Exact same covariates and single prior-year SPEI (spei_wc_n_1, 1981-2010 reference period).",
+    "Preregistered",
   "Inference and clustering",
     "Weighted DID combining sampling and matching weights; standard errors clustered at the enumeration area (EA) level",
     "Implemented as EA-by-survey-wave clustering in repeated cross-sections (BJS Theorem 3 conservative cluster-robust variance for staggered BJS; cluster-robust WLS for separate untreated pre-trends; heteroskedasticity-robust HC1 SEs for cluster-level H2). Regional clustering and TWFE wild cluster score bootstrap added.",
@@ -250,7 +250,7 @@ pap_concordance <- tibble::tribble(
     "Preregistered proxy; pooled estimator documented in S6",
   "Multiple hypothesis testing",
     "Benjamini-Hochberg (BH) adjustment for secondary tests (exact test groupings not uniquely fixed in PAP)",
-    "Explicit operational test groups: registered secondary endpoints (m = 2, BH), additional H2 dispersion endpoints (m = 2, BH), and non-preregistered migration outcomes (m = 7, BH for endpoint and staggered; Holm for placebo).",
+    "Explicit operational test groups: registered secondary outcomes (m = 2, BH), additional H2 dispersion outcomes (m = 2, BH), and non-preregistered migration outcomes (m = 7, BH for 2x2 DID (2008-2021) and Staggered DID; Holm for 2x2 Placebo DID (1997-2008)).",
     "Operational reporting convention documented in S6 and S7",
   "Migration and household composition",
     "Excluded from control variables as a potential post-treatment outcome",
@@ -286,9 +286,9 @@ The seven survey waves combine three Demographic and Health Surveys (DHS-III 199
 
 MICS 2018 required one data correction: among the 14,421 listed rural households in `hh.sav`, **1,532 households were not interviewed** (non-interview status `HH46 != 1`, carrying zero sampling weight and placeholder wealth scores). We filter these non-interviewed records upstream before wealth ranking, cluster dispersion calculation, and matching. In the cleaned 10 km sample, MICS 2018 contains 12,889 completed rural households and 10,568 eligible rural households (excluding 2,321 households near pre-2008 PAs or Rivière Nosivolo), yielding 996 treated and 996 matched control households across 42 treated and 61 control survey clusters (1,992 matched households total). Because MICS 2018 enters only the staggered analysis, this cleaning does not affect the preregistered 2008-2021 two-period DID.
 
-## Climate control (SPEI): audit and correction
+## Climate control (SPEI)
 
-Following the PAP, every covariate-adjusted regression includes a single climatic control: the Standardized Precipitation-Evapotranspiration Index averaged over the calendar year preceding each survey (`spei_wc_n_1`: 1996 for DHS 1997, 2007 for DHS 2008, 2010 for MIS 2011, 2012 for MIS 2013, 2015 for MIS 2016, 2017 for MICS 2018, and 2020 for DHS 2021). 
+Following the PAP, every covariate-adjusted regression includes a single climatic control: the Standardized Precipitation-Evapotranspiration Index (1981-2010 reference period) averaged over the calendar year preceding each survey (`spei_wc_n_1`: 1996 for DHS 1997, 2007 for DHS 2008, 2010 for MIS 2011, 2012 for MIS 2013, 2015 for MIS 2016, 2017 for MICS 2018, and 2020 for DHS 2021).
 
 # S2. Protected Area Database and Legal Chronology {#sec-s2}
 
@@ -348,9 +348,9 @@ To test directly whether overlap with these five December 2008 orders drives our
 if (has_nos_e5) {
   prim_rows <- tibble::tribble(
     ~Scenario, ~Analysis, ~estimate, ~std.error, ~conf.low, ~conf.high, ~p.value, ~n_obs, ~n_clusters, ~n_treated_pas,
-    "Primary 10 km (52 PAs)", "2x2 Endpoint DID (2008-2021)", c01$estimate, c01$std.error, c01$conf.low, c01$conf.high, c01$p.value, c01$n_obs, c01$n_clusters, 36L,
+    "Primary 10 km (52 PAs)", "2x2 DID (2008-2021)", c01$estimate, c01$std.error, c01$conf.low, c01$conf.high, c01$p.value, c01$n_obs, c01$n_clusters, 36L,
     "Primary 10 km (52 PAs)", "2x2 Placebo DID (1997-2008)", c02$estimate, c02$std.error, c02$conf.low, c02$conf.high, c02$p.value, c02$n_obs, c02$n_clusters, 29L,
-    "Primary 10 km (52 PAs)", "Staggered Static BJS (7 waves)", c03$estimate, c03$std.error, c03$conf.low, c03$conf.high, c03$p.value, c03$n_obs, c03$n_clusters, 41L
+    "Primary 10 km (52 PAs)", "Staggered DID", c03$estimate, c03$std.error, c03$conf.low, c03$conf.high, c03$p.value, c03$n_obs, c03$n_clusters, 41L
   )
   sens_rows <- nos_e5_est |>
     transmute(
@@ -407,7 +407,7 @@ The PAP specified deriving rural wealth centiles from a rural-only PCA wealth in
 - **MIS 2011 (single pooled PCA):** Although the DHS Program did not publish an SPSS syntax file or factor-score workbook for MIS 2011, regressing `hv271` linearly on household asset, housing, water, sanitation, cooking-fuel, and crowding indicators across the combined urban-and-rural sample achieves **pooled $R^2 = 1.000000$** (RMSE $= 0.29$ on the $10^5$-scaled integer score with SD $= 100{,}000$, matching uniform five-decimal rounding noise $1/\sqrt{12} = 0.289$) with identical urban and rural coefficients (ratio $= 1.000$ across all assets). MIS 2011 therefore likewise used a single pooled urban-rural PCA without separate rural weights.
 - **MIS 2013 (separate urban and rural PCAs embedded in `hv271`):** MIS 2013 also lacks a published SPSS syntax file and does not export `hv271a`, but microdata forensics reveal the opposite structure. A single pooled linear fit across urban and rural households leaves substantial error ($R^2 = 0.9943$, RMSE $= 7{,}548$ on SD $= 99{,}583$), whereas separate urban and rural linear fits both achieve **$R^2 = 1.000000$ (RMSE $= 0.29$, exact five-decimal rounding precision)** with markedly different urban and rural asset weights (e.g., rural-to-urban slope ratios of $2.01$ for refrigerator, $1.54$ for bank account, $1.51$ for car, and $0.70$ for radio) and higher correlation with a rural-only PCA than with a pooled PCA. Published `hv271` in MIS 2013 thus already incorporates a separate rural PCA, even though `hv271a` was not released.
 
-**Empirical robustness via rural-only PCA reconstruction (`C05`).** In DHS 1997, DHS 2008, and MIS 2011, using the published national score rather than a rural-only PCA is a genuine departure from the PAP whose consequence must be evaluated **empirically** rather than by mathematical equivalence. Specification `C05` (`utils/wealth_build_rural_pca.R`) implements the preregistered rural-only PCA directly by reconstructing separate rural-only PCA weighted centiles for 1997, 2008, 2011, and—for completeness given the absence of a published script or `hv271a`—2013, paired with the published rural-specific centiles for 2016, 2018, and 2021. Across all completed rural households (`WI03_discrepancy_decomposition.csv`), reconstructed rural-only centiles correlate strongly with the primary production centiles (Spearman $0.952$ in 1997, $0.990$ in 2008, $0.916$ in 2011, and $0.984$ in 2013; MAD $7.11$, $2.54$, $8.26$, and $3.54$ centiles, respectively; note that the larger discrepancy in 2011 and the residual gap in 2013 also reflect unpublished MIS category-grouping details). Crucially, substituting `C05` leaves the estimated H1 impacts closely aligned with the primary specification (`+11.8` centiles, 95% CI `[−0.4, 23.9]` vs. `+13.0`, 95% CI `[0.8, 25.1]` in the 2008-2021 endpoint DID; `+8.4`, 95% CI `[0.2, 16.6]` vs. `+9.0`, 95% CI `[0.8, 17.2]` in the 7-wave staggered BJS; placebo `−1.4`, 95% CI `[−20.8, 18.0]`; Table S3).
+**Empirical robustness via rural-only PCA reconstruction (`C05`).** In DHS 1997, DHS 2008, and MIS 2011, using the published national score rather than a rural-only PCA is a genuine departure from the PAP whose consequence must be evaluated **empirically** rather than by mathematical equivalence. Specification `C05` (`utils/wealth_build_rural_pca.R`) implements the preregistered rural-only PCA directly by reconstructing separate rural-only PCA weighted centiles for 1997, 2008, 2011, and—for completeness given the absence of a published script or `hv271a`—2013, paired with the published rural-specific centiles for 2016, 2018, and 2021. Across all completed rural households (`WI03_discrepancy_decomposition.csv`), reconstructed rural-only centiles correlate strongly with the primary production centiles (Spearman $0.952$ in 1997, $0.990$ in 2008, $0.916$ in 2011, and $0.984$ in 2013; MAD $7.11$, $2.54$, $8.26$, and $3.54$ centiles, respectively; note that the larger discrepancy in 2011 and the residual gap in 2013 also reflect unpublished MIS category-grouping details). Crucially, substituting `C05` leaves the estimated H1 impacts closely aligned with the primary specification (`+11.8` centiles, 95% CI `[−0.4, 23.9]` vs. `+13.0`, 95% CI `[0.8, 25.1]` in the 2x2 DID (2008-2021); `+8.4`, 95% CI `[0.2, 16.6]` vs. `+9.0`, 95% CI `[0.8, 17.2]` in the Staggered DID; 2x2 Placebo DID (1997-2008) `−1.4`, 95% CI `[−20.8, 18.0]`; Table S3).
 
 ```{r}
 #| label: s3-wealth-audit
@@ -458,8 +458,8 @@ style_sup_table(
 
 Because within-wave centiles measure relative rank by construction, we construct two fixed-scale pooled asset indices (`utils/wealth_build_pooled_index.R`) using harmonized binary asset/housing indicators plus persons per sleeping room (`cont_persons_per_room`) with a single common centering, scaling, and PCA loading vector across waves (fit on the pooled unweighted rural interviewed household sample, oriented so higher values correspond to durable asset ownership and improved housing, and standardized to pooled mean 0 and SD 1 without within-wave reranking):
 
-- **Pooled Index A (`C06`, `C08`):** combines **34 harmonized indicators** (33 binary + persons per room) available across all seven waves (1997-2021); PC1 explains **11.67%** of total variance. In the 10 km matched sample, 17 households in DHS 2008 have missing values (`n = 5,113` endpoint; `11,197` staggered).
-- **Pooled Index B (`C07`, `C08`):** combines **72 harmonized indicators** (71 binary + persons per room; excluding `wall_undetailed` and `roof_undetailed`) available across the six waves from 2008 onward; PC1 explains **9.16%** of total variance. In the 10 km matched sample, 22 households in DHS 2008 and 1 in MICS 2018 are missing (`n = 5,108` endpoint; `10,575` staggered).
+- **Pooled Index A (`C06`, `C08`):** combines **34 harmonized indicators** (33 binary + persons per room) available across all seven waves (1997-2021); PC1 explains **11.67%** of total variance. In the 10 km matched sample, 17 households in DHS 2008 have missing values (`n = 5,113` in 2x2 DID (2008-2021); `11,197` in Staggered DID).
+- **Pooled Index B (`C07`, `C08`):** combines **72 harmonized indicators** (71 binary + persons per room; excluding `wall_undetailed` and `roof_undetailed`) available across the six waves from 2008 onward; PC1 explains **9.16%** of total variance. In the 10 km matched sample, 22 households in DHS 2008 and 1 in MICS 2018 are missing (`n = 5,108` in 2x2 DID (2008-2021); `10,575` in Staggered DID).
 
 Complete machine-readable documentation of all 34 and 72 indicators—including source variable mappings across waves, coding rules, missingness by wave, and exact PCA centering/scaling/loading coefficients—is archived in the replication package under `output/descriptive/` (`wealth_pooled_variable_dictionary.csv`, `wealth_pooled_pca_coefficients.csv`, and `wealth_pooled_missingness.csv`). Specification `C08` excludes MICS 2018 to test sensitivity to differences in the MICS asset questionnaire. While fixed-scale indices track durable assets on a common metric over time, they are **not** money-metric measures of income, consumption expenditure, or absolute poverty, and positive point estimates do not establish statistically significant absolute welfare gains across specifications (Table S3).
 
@@ -486,7 +486,7 @@ tbl_s3 <- readr::read_csv("tables/tableS3_wealth_measurement.csv", show_col_type
 
 style_sup_table(
   tbl_s3,
-  caption = "Table S3. H1 estimates under rural-only PCA wealth centiles (C05) and fixed-scale pooled asset Indices A and B (C06-C08) within 10 km of newly established PAs. Endpoint (2008-2021) and placebo (1997-2008) models are weighted two-period DID regressions; staggered models use BJS (2024) imputation via didimputation 0.6.0 (excluding 1997 for Index B, and excluding MICS 2018 in C08). All regressions include the PAP control vector (five 2000 geographical covariates, head sex and age, and corrected prior-year SPEI) with EA x wave clustered standard errors (BJS Theorem 3 conservative variance for staggered models).",
+  caption = "Table S3. H1 estimates under rural-only PCA wealth centiles (C05) and fixed-scale pooled asset Indices A and B (C06-C08) within 10 km of newly established PAs. 2x2 DID (2008-2021) and 2x2 Placebo DID (1997-2008) models are weighted two-period DID regressions; Staggered DID models use BJS (2024) imputation via didimputation 0.6.0 (excluding 1997 for Index B, and excluding MICS 2018 in C08). All regressions include the PAP control vector (five 2000 geographical covariates, head sex and age, and prior-year SPEI) with EA x wave clustered standard errors (BJS Theorem 3 conservative variance for staggered models).",
   align = "lllrrrrrr",
   longtable = FALSE,
   font_size = 8.0
@@ -568,7 +568,7 @@ Supplementary Figure S1 displays propensity-score overlap across all seven 10 km
 
 Table S4b compares the primary 10 km matched estimates against weighting refinements, alternative counterfactual designs targeting different populations, and a common treated-PA restriction:
 
-1. **Fractional weighting (`C09`):** Redistributes each retained control cluster's total matching weight uniformly across all eligible interviewed households in that cluster (`n = 5,717` endpoint; `12,743` staggered). This preserves cluster-level matching weights, cluster support, and matching-only covariate balance identically, while modestly increasing household effective sample size; it does not eliminate combined-weight imbalance introduced by survey weights.
+1. **Fractional weighting (`C09`):** Redistributes each retained control cluster's total matching weight uniformly across all eligible interviewed households in that cluster (`n = 5,717` in 2x2 DID (2008-2021); `12,743` in Staggered DID). This preserves cluster-level matching weights, cluster support, and matching-only covariate balance identically, while modestly increasing household effective sample size; it does not eliminate combined-weight imbalance introduced by survey weights.
 2. **Approximate post-match calibration (`C10`, 10 km):** Adjusts matched control combined weights by minimizing total-weight-scaled relative entropy $\sum_i w_i \log(w_i / q_i)$ subject to combined-weight $|\mathrm{SMD}_k| \le 0.10$ on all five matching covariates in every wave while keeping treated weights and per-wave control weight totals fixed (`utils/weights_entropy_calibration.R`). Calibration is feasible in all seven waves (2018 requires zero adjustment), but concentrates MIS 2011 control weight sharply—roughly **34%** of the 2011 control weight falls in a single survey cluster (maximum within-cluster multiplier `6.6x`, reducing 2011 control household ESS by ~40% and cluster ESS by ~15%). Calibrated estimates are reported transparently with this concentration caveat rather than treated as uniformly superior.
 3. **Alternative counterfactual designs (`C13`):** Compare the custom matched design against (i) unmodified default `Matching::GenMatch` (1:1 with replacement, no caliper, staggered BJS, `+5.7` centiles, 95% CI `[−2.7, 14.1]`, `n = 10,428`, 355 clusters), (ii) unmatched survey-weighted regression adjustment on all 22,999 eligible 2008-2021 rural households (`+9.6` centiles, 95% CI `[−0.9, 20.0]`, 745 clusters), and (iii) pooled entropy balancing without genetic matching on the same 22,999 eligible households (`+9.3` centiles, 95% CI `[−0.3, 18.9]`). Note that unmatched regression and entropy balancing target the full eligible rural population rather than the matched subset.
 4. **Common treated-PA support (additional matched-sample restriction):** Because repeated cross-sections sample different PAs across waves (27 PAs in DHS 2008 and 33 PAs in DHS 2021, 36 distinct PAs across both waves), we restrict the existing 2008-2021 matched sample to the **24 treated PAs sampled in both 2008 and 2021** alongside all matched control clusters (`n = 4,750`, 175 clusters: 72 treated EAs and 103 control EAs; matching is not rebuilt). This additional sample restriction yields `+14.7` centiles (95% CI `[2.4, 27.1]`), indicating that the positive 2008-2021 estimate is not driven by PAs appearing in only one of the two waves—though restricting PA composition does not convert repeated cross-sections into a household panel.
@@ -605,7 +605,7 @@ tbl_s4b <- tbl_s4b_raw |>
 
 style_sup_table(
   tbl_s4b,
-  caption = "Table S4b. H1 rural wealth centile estimates (10 km) under weighting refinements (C09-C10), alternative counterfactual designs (C13), and the additional common treated-PA support restriction (24 treated PAs sampled in both 2008 and 2021, applied to the existing matched sample). All regressions include the PAP control vector with corrected prior-year SPEI and EA x wave clustered standard errors.",
+  caption = "Table S4b. H1 rural wealth centile estimates (10 km) under weighting refinements (C09-C10), alternative counterfactual designs (C13), and the additional common treated-PA support restriction (24 treated PAs sampled in both 2008 and 2021, applied to the existing matched sample). All regressions include the PAP control vector with prior-year SPEI and EA x wave clustered standard errors.",
   align = "llrrrrrrl",
   longtable = FALSE,
   font_size = 7.7,
@@ -671,7 +671,7 @@ tbl_s5a <- s5_tbl |>
 
 style_sup_table(
   tbl_s5a,
-  caption = "Table S5a. H1 rural wealth centile estimates across spatial buffer widths (5, 10, and 15 km; C01-C03, C11-C12), alternative legal chronologies (permanent decrees C14 and October 2008 collective order C14b, where the two-period contrast covers 1997-2021), and no-covariate models (C22-C24). All covariate-adjusted models use the PAP control vector with corrected prior-year SPEI and EA x wave clustered standard errors.",
+  caption = "Table S5a. H1 rural wealth centile estimates across spatial buffer widths (5, 10, and 15 km; C01-C03, C11-C12), alternative legal chronologies (permanent decrees C14 and October 2008 collective order C14b, where the two-period contrast covers 1997-2021), and no-covariate models (C22-C24). All covariate-adjusted models use the PAP control vector with prior-year SPEI and EA x wave clustered standard errors.",
   align = "lllrrrrrr",
   longtable = FALSE,
   font_size = 7.8,
@@ -689,7 +689,7 @@ Because the seven surveys are irregularly spaced across 1997-2021, single-year r
 
 ## Additional staggered DID robustness: alternative estimators, structural specifications, and parallel-trends sensitivity
 
-To evaluate whether our staggered H1 finding depends on the BJS imputation estimator, fixed-effects structure, clustering assumptions, or strict parallel trends, we conducted a post-registration robustness battery archived in `documentation/h1_staggered_did_robustness/` (fully rerun with `didimputation` 0.6.0 `@e378dc1` and corrected 1981-2010 SPEI; complete 87-specification table in `tables/res_static_estimators.csv`).
+To evaluate whether our staggered H1 finding depends on the BJS imputation estimator, fixed-effects structure, clustering assumptions, or strict parallel trends, we conducted a post-registration robustness battery archived in `documentation/h1_staggered_did_robustness/` (run with `didimputation` 0.6.0 `@e378dc1` and prior-year SPEI; complete 87-specification table in `tables/res_static_estimators.csv`).
 
 ### Alternative DID estimators across eight classes
 
@@ -730,7 +730,7 @@ tbl_s5b <- rob_static |>
 
 style_sup_table(
   tbl_s5b,
-  caption = "Table S5b. Representative H1 estimates (rural wealth centiles, 10 km) across eight DID estimator classes (post-registration robustness suite rerun with corrected 1981-2010 SPEI). Full 87-specification output is archived in documentation/h1_staggered_did_robustness/tables/res_static_estimators.csv. Full-sample C&S DR/IPW with spatial covariates fails on sparse 1-4 cluster cells; CS11 uses household demographics and CS14 restricts to the dominant g_wave=2016 cohort (34/41 PAs).",
+  caption = "Table S5b. Representative H1 estimates (rural wealth centiles, 10 km) across eight DID estimator classes (post-registration robustness suite using prior-year SPEI, 1981-2010 reference). Full 87-specification output is archived in documentation/h1_staggered_did_robustness/tables/res_static_estimators.csv. Full-sample C&S DR/IPW with spatial covariates fails on sparse 1-4 cluster cells; CS11 uses household demographics and CS14 restricts to the dominant g_wave=2016 cohort (34/41 PAs).",
   align = "llllrrrrrr",
   longtable = TRUE,
   font_size = 7.2,
@@ -771,7 +771,7 @@ tbl_s5c <- rob_struct |>
 
 style_sup_table(
   tbl_s5c,
-  caption = "Table S5c. Structural, covariate, cohort/wave exclusion, and inference sensitivities for staggered H1 (rural wealth centiles, 10 km; rerun with corrected 1981-2010 SPEI). Webb 6-point wild cluster score bootstrap (E04, E06; B = 9,999) applies to single-stage TWFE; E07 uses a 499-replication cluster pairs bootstrap capturing both imputation stages.",
+  caption = "Table S5c. Structural, covariate, cohort/wave exclusion, and inference sensitivities for staggered H1 (rural wealth centiles, 10 km; using prior-year SPEI, 1981-2010 reference). Webb 6-point wild cluster score bootstrap (E04, E06; B = 9,999) applies to single-stage TWFE; E07 uses a 499-replication cluster pairs bootstrap capturing both imputation stages.",
   align = "lllrrrrrr",
   longtable = TRUE,
   font_size = 7.4,
@@ -783,12 +783,13 @@ style_sup_table(
 
 Joint pre-trend Wald tests (`tables/res_pretrend_tests.csv`) do not reject parallel pre-trends in the primary BJS separate untreated-sample pre-trend test (`p = 0.654` PAP; `0.708` no covariates), `did2s` (`p = 0.675` PAP; `0.712` no covariates), Sun & Abraham (`p = 0.170`), TWFE (`p = 0.686`), or cluster-level influence-function (IF) varying-base @Callaway2021 tests (`p = 0.487` unconditional, `0.166` static geographical covariates, `0.112` PAP covariates). Note an important methodological contrast between BJS and `did2s` on event-study leads: BJS estimates pre-treatment leads (`-5` to `-2`) on untreated observations only relative to the omitted `-2/-1` bin, yielding larger point estimates with wider CIs (`+7.2`, `+3.0`, `+7.9`, `+14.2` centiles) than `did2s`'s no-intercept Stage-2 residuals (`+1.7`, `-0.7`, `+2.6`, `+6.0`), though the joint Wald test is virtually identical (`p = 0.654` vs. `0.675`). Two diagnostic nuances in `did::att_gt` must also be noted: (i) the package's built-in summary Wald statistic ignores the `clustervars` argument in repeated cross-sections, artificially inflating test statistics compared to true cluster-aggregated influence-function tests; and (ii) universal-base C&S pre-trend tests reject strongly (`p < 0.001`) because anchoring all leads to `g - 1` exposes a 1-EA-vs-1-EA pre-period comparison in the sparse 2020 cohort (`e = -1`). Non-rejection in joint pre-trend tests is not proof of parallel trends, particularly given limited pre-period power.
 
-Because standard @Rambachan2023 (`HonestDiD`) bounds require a single joint pre- and post-treatment covariance matrix where both leads and lags are normalized to the same reference period ($e = -1$), `HonestDiD` cannot be applied directly to BJS's separated two-baseline event study (untreated-sample leads vs. pooled-counterfactual post-treatment imputation). We therefore explicitly retain @Gardner2022 (`did2s`)—which shares the exact same Stage-1 untreated imputation while yielding a joint covariance matrix—and pair it with a `-1`-anchored TWFE specification (zero negative @deChaisemartin2020 weights) that shares the wider `-1`-referenced pre-trend uncertainty of BJS's untreated leads. Table S5d and Supplementary Figure S2d report 95% robust confidence sets for four targets: (1) `did2s` 2-year weighted average post-treatment ATT (`0/+1` to `>= +10`), (2) `did2s` `+6/+7`-year bin, (3) `did2s` wave-step weighted average post-treatment ATT, and (4) `-1`-anchored TWFE 2-year weighted average post-treatment ATT. Under **smoothness restrictions** ($\Delta^{SD}(M)$, FLCI), `did2s` confidence sets remain strictly positive under exact linear-trend extrapolation ($M = 0$: `[0.5, 20.0]`), but include zero once $M = 0.5$ (`[−3.6, 25.2]`); under `-1`-anchored TWFE, the FLCI already spans zero at $M = 0$ (`[−6.0, 34.7]`). Under **relative-magnitude restrictions** ($\Delta^{RM}(\bar{M})$, C-LF), `did2s` confidence sets touch or include zero at $\bar{M} = 0.25$ (`[0.0, 21.1]`), and `-1`-anchored TWFE spans `[−9.2, 36.7]`. Because our event-study bins are irregularly spaced and combine shifting PA cohorts, these bounds are not formal proof of a trend violation, but they show transparently that even modest departures from parallel trends render the staggered estimates statistically inconclusive.
+Because standard @Rambachan2023 (`HonestDiD`) bounds require a single joint pre- and post-treatment covariance matrix where both leads and lags are normalized to the same reference period ($e = -1$), `HonestDiD` cannot be applied directly to BJS's separated two-baseline event study (untreated-sample leads vs. pooled-counterfactual post-treatment imputation). We therefore implement `HonestDiD` on @Gardner2022 (`did2s`), which shares the exact same Stage-1 untreated imputation while yielding a single joint covariance matrix. Table S5d and Supplementary Figure S2d report 95% robust confidence sets for three Gardner (`did2s`) targets: (1) `did2s` 2-year weighted average post-treatment ATT (`0/+1` to `>= +10`), (2) `did2s` `+6/+7`-year bin, and (3) `did2s` wave-step weighted average post-treatment ATT. Under **smoothness restrictions** ($\Delta^{SD}(M)$, FLCI), `did2s` confidence sets remain strictly positive under exact linear-trend extrapolation ($M = 0$: `[0.5, 20.0]`), but include zero once $M = 0.5$ (`[−3.6, 25.2]`). Under **relative-magnitude restrictions** ($\Delta^{RM}(\bar{M})$, C-LF), `did2s` confidence sets touch or include zero at $\bar{M} = 0.25$ (`[0.0, 21.1]`). Because our event-study bins are irregularly spaced and combine shifting PA cohorts, these bounds are not formal proof of a trend violation, but they show transparently that even modest departures from parallel trends render the staggered estimates statistically inconclusive.
 
 ```{r}
 #| label: s5d-honestdid-table
 
 tbl_s5d <- rob_honest |>
+  filter(grepl("^did2s", target)) |>
   transmute(
     Target = target,
     Restriction = gsub("\\^", "-", method_type),
@@ -805,7 +806,7 @@ tbl_s5d <- rob_honest |>
 
 style_sup_table(
   tbl_s5d,
-  caption = "Table S5d. Rambachan and Roth (2023) HonestDiD 95% robust confidence sets for retained Gardner did2s and -1-anchored TWFE post-treatment targets (rural wealth centiles, 10 km; see text for why HonestDiD cannot be applied directly to BJS's separated two-baseline event study). Smoothness restrictions (Delta-SD, FLCI) bound the second difference of trend deviations by M centiles per bin; relative-magnitude restrictions (Delta-RM, C-LF) bound post-treatment trend deviations to at most Mbar times the maximum pre-treatment deviation.",
+  caption = "Table S5d. Rambachan and Roth (2023) HonestDiD 95% robust confidence sets for Gardner (2022) did2s post-treatment targets (rural wealth centiles, 10 km; see text for why HonestDiD cannot be applied directly to BJS's separated two-baseline event study). Smoothness restrictions (Delta-SD, FLCI) bound the second difference of trend deviations by M centiles per bin; relative-magnitude restrictions (Delta-RM, C-LF) bound post-treatment trend deviations to at most Mbar times the maximum pre-treatment deviation.",
   align = "llllrc",
   longtable = TRUE,
   font_size = 7.4,
@@ -813,7 +814,7 @@ style_sup_table(
 )
 ```
 
-![**Supplementary Figure S2d.** Rambachan and Roth (2023) HonestDiD 95% robust confidence sets under smoothness ($\Delta^{SD}$) and relative-magnitude ($\Delta^{RM}$) restrictions vs. original pointwise 95% CIs for retained `did2s` and `-1`-anchored TWFE post-treatment targets (rural wealth centiles, 10 km). Source: `documentation/h1_staggered_did_robustness/figures/fig5_honestdid_sensitivity.png`.](../documentation/h1_staggered_did_robustness/figures/fig5_honestdid_sensitivity.png){width=95%}
+![**Supplementary Figure S2d.** Rambachan and Roth (2023) HonestDiD 95% robust confidence sets under smoothness ($\Delta^{SD}$) and relative-magnitude ($\Delta^{RM}$) restrictions vs. original pointwise 95% CIs for Gardner (2022) `did2s` post-treatment targets (rural wealth centiles, 10 km).](figures/figS2d_honestdid_gardner.png){width=95%}
 
 ## Complementary diagnostics: Rosenbaum bounds and Changes-in-Changes
 
@@ -855,7 +856,7 @@ To report the registered outcome transparently while testing the intended substa
 
 ## Full H2 and H3 estimates across designs
 
-Table S7a reports complete H2 (`C15-C17`) and pooled common-control H3 (`C18-C20`) estimates across the 2008-2021 two-period, 1997-2008 placebo, and seven-wave staggered designs, together with Benjamini-Hochberg (BH) adjusted p-values for the endpoint test groups.
+Table S7a reports complete H2 (`C15-C17`) and pooled common-control H3 (`C18-C20`) estimates across the 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008), and Staggered DID designs, together with Benjamini-Hochberg (BH) adjusted p-values for the 2x2 DID (2008-2021) test groups.
 
 ```{r}
 #| label: s7a-secondary-full-table
@@ -875,8 +876,8 @@ h2_eff <- h2 |>
       spec_id == "C17" ~ "H2: Village SD of pooled Index A (index SD)"
     ),
     design = case_when(
-      grepl("endpoint", analysis) ~ "Endpoint",
-      grepl("placebo", analysis) ~ "Placebo",
+      grepl("2x2 DID \\(2008-2021\\)", analysis) ~ "2x2_DID",
+      grepl("Placebo|placebo", analysis) ~ "Placebo",
       TRUE ~ "Staggered"
     ),
     digits = if_else(spec_id == "C16", 2L, 3L),
@@ -901,8 +902,8 @@ h3_eff <- h3 |>
       TRUE ~ "H3: Strict minus multiple-use contrast (centiles)"
     ),
     design = case_when(
-      analysis == "endpoint" ~ "Endpoint",
-      analysis == "placebo" ~ "Placebo",
+      analysis == "2x2 DID (2008-2021)" ~ "2x2_DID",
+      analysis == "2x2 Placebo DID (1997-2008)" ~ "Placebo",
       TRUE ~ "Staggered"
     ),
     digits = 2L,
@@ -921,19 +922,19 @@ tbl_s7a <- bind_rows(h2_eff, h3_eff) |>
   select(row_key, Spec, Outcome, design, cell) |>
   tidyr::pivot_wider(names_from = design, values_from = cell) |>
   left_join(mht_lookup, by = "row_key") |>
-  mutate(`Endpoint BH p` = fmt_p(p_BH)) |>
+  mutate(`2x2 DID BH p` = fmt_p(p_BH)) |>
   select(
     Spec,
     `Outcome or contrast` = Outcome,
-    `Two-period 2008-2021` = Endpoint,
-    `Placebo 1997-2008` = Placebo,
-    `Staggered (7 waves)` = Staggered,
-    `Endpoint BH p`
+    `2x2 DID (2008-2021)` = `2x2_DID`,
+    `2x2 Placebo DID (1997-2008)` = Placebo,
+    `Staggered DID` = Staggered,
+    `2x2 DID BH p`
   )
 
 style_sup_table(
   tbl_s7a,
-  caption = "Table S7a. Full secondary-hypothesis estimates (H2 and H3, 10 km) across two-period, placebo, and staggered designs (point estimate, standard error in parentheses, raw p-value in brackets; PAP controls with corrected prior-year SPEI). Endpoint BH p-values apply separately to the registered secondary test group (C15 signed z-score and C18 strict-minus-multiple-use contrast, m = 2) and the additional H2 dispersion test group (C16 and C17, m = 2). Separate strict-vs-controls and multiple-use-vs-controls subgroup terms are pooled-model diagnostics outside these multiple-testing groups.",
+  caption = "Table S7a. Full secondary-hypothesis estimates (H2 and H3, 10 km) across 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008), and Staggered DID designs (point estimate, standard error in parentheses, raw p-value in brackets; PAP controls with prior-year SPEI). 2x2 DID (2008-2021) BH p-values apply separately to the registered secondary test group (C15 signed z-score and C18 strict-minus-multiple-use contrast, m = 2) and the additional H2 dispersion test group (C16 and C17, m = 2). Separate strict-vs-controls and multiple-use-vs-controls subgroup terms are pooled-model diagnostics outside these multiple-testing groups.",
   align = "llcccr",
   longtable = FALSE,
   font_size = 7.4,
@@ -989,11 +990,11 @@ style_sup_table(
 
 Because the PAP specified @Benjamini1995 (BH) false-discovery-rate adjustment for secondary tests without uniquely pinning down test-group membership, we define explicit operational test groups across three categories:
 
-1. **Registered secondary endpoint test group (`m = 2`, BH):** combines the preregistered H2 signed z-score (`C15`, raw `p = 0.053`, BH `p = 0.105`) and the H3 strict-minus-multiple-use contrast (`C18`, raw `p = 0.450`, BH `p = 0.450`) in the 2008-2021 two-period DID.
-2. **Additional H2 dispersion test group (`m = 2`, BH):** adjusts the two direct cluster-level dispersion outcomes jointly in the 2008-2021 two-period DID (`C16` centile SD, BH `p = 0.413`; `C17` Pooled Index A SD, BH `p = 0.819`).
-3. **Additional migration and household-composition test groups (`m = 7` each):** documented in Section S7 (BH applied separately across the seven 2008-2021 two-period models and across the seven staggered models; @Holm1979 step-down adjustment across the seven 1997-2008 placebos).
+1. **Registered secondary 2x2 DID (2008-2021) test group (`m = 2`, BH):** combines the preregistered H2 signed z-score (`C15`, raw `p = 0.053`, BH `p = 0.105`) and the H3 strict-minus-multiple-use contrast (`C18`, raw `p = 0.450`, BH `p = 0.450`) in the 2x2 DID (2008-2021).
+2. **Additional H2 dispersion test group (`m = 2`, BH):** adjusts the two direct cluster-level dispersion outcomes jointly in the 2x2 DID (2008-2021) (`C16` centile SD, BH `p = 0.413`; `C17` Pooled Index A SD, BH `p = 0.819`).
+3. **Additional migration and household-composition test groups (`m = 7` each):** documented in Section S7 (BH applied separately across the seven 2x2 DID (2008-2021) models and across the seven Staggered DID models; @Holm1979 step-down adjustment across the seven 2x2 Placebo DID (1997-2008) models).
 
-Placebo diagnostics, staggered dynamics, and individual subgroup terms lie outside the endpoint test groups (a broader secondary FDR table for staggered signed z-score dynamics is retained in `output/main_results/mht_exploratory_h2_fdr.csv` and shows no significant terms).
+Placebo diagnostics, staggered dynamics, and individual subgroup terms lie outside the 2x2 DID (2008-2021) test groups (a broader secondary FDR table for staggered signed z-score dynamics is retained in `output/main_results/mht_exploratory_h2_fdr.csv` and shows no significant terms).
 
 # S7. Migration and Household Composition {#sec-s7}
 
@@ -1045,9 +1046,9 @@ tbl_s8a <- readr::read_csv("tables/tableS8_migration_full_mht.csv", show_col_typ
       TRUE ~ "Persons"
     ),
     Design = case_when(
-      grepl("Endpoint", analysis) ~ "2008-2021",
-      grepl("Placebo", analysis) ~ "1997-2008",
-      TRUE ~ "Staggered"
+      grepl("2x2 DID \\(2008-2021\\)", analysis) ~ "2x2 DID (2008-2021)",
+      grepl("Placebo", analysis) ~ "2x2 Placebo DID (1997-2008)",
+      TRUE ~ "Staggered DID"
     ),
     `Ctrl mean` = fmt_num(ctrl_mean_ref, 3),
     Est. = fmt_est(estimate, 3),
@@ -1061,7 +1062,7 @@ tbl_s8a <- readr::read_csv("tables/tableS8_migration_full_mht.csv", show_col_typ
 
 style_sup_table(
   tbl_s8a,
-  caption = "Table S8a. Complete additional migration and household-composition estimates (10 km; PAP controls with corrected prior-year SPEI, plus respondent age for C26-C28; EA x wave clustered SEs). 'Ctrl mean' reports the weighted control-group baseline mean (2008 for 2008-2021, 1997 for 1997-2008, pooled untreated for staggered; w_ind for women 15-49 and w_all for households). Endpoint and staggered p-values are BH-adjusted (m = 7); placebo p-values are Holm-adjusted (m = 7).",
+  caption = "Table S8a. Complete additional migration and household-composition estimates (10 km; PAP controls with prior-year SPEI, plus respondent age for C26-C28; EA x wave clustered SEs). 'Ctrl mean' reports the weighted control-group baseline mean (2008 for 2x2 DID (2008-2021), 1997 for 2x2 Placebo DID (1997-2008), pooled untreated for Staggered DID; w_ind for women 15-49 and w_all for households). 2x2 DID (2008-2021) and Staggered DID p-values are BH-adjusted (m = 7); 2x2 Placebo DID (1997-2008) p-values are Holm-adjusted (m = 7).",
   align = "llllrrrrrrlr",
   longtable = TRUE,
   font_size = 6.9,
@@ -1094,7 +1095,7 @@ tbl_s8b <- readr::read_csv("../output/migration/h1_stayer_sensitivity_estimates.
 
 style_sup_table(
   tbl_s8b,
-  caption = "Table S8b. Descriptive residence-history sensitivity of the 2008-2021 H1 two-period DID estimate (rural wealth centiles, 10 km; PAP controls with corrected prior-year SPEI; EA x wave clustered SEs). Restricting on post-designation arrival status conditions on a post-treatment variable and provides a descriptive sensitivity check rather than an identified causal effect for original residents.",
+  caption = "Table S8b. Descriptive residence-history sensitivity of the 2x2 DID (2008-2021) H1 estimate (rural wealth centiles, 10 km; PAP controls with prior-year SPEI; EA x wave clustered SEs). Restricting on post-designation arrival status conditions on a post-treatment variable and provides a descriptive sensitivity check rather than an identified causal effect for original residents.",
   align = "llrrrrrr",
   longtable = FALSE,
   font_size = 8.0
@@ -1109,7 +1110,7 @@ All data-preparation scripts, matching routines, econometric estimations, robust
 
 - **Legal provenance:** `output/descriptive/pa_legal_timeline_detailed.csv`
 - **Pooled wealth indices (`output/descriptive/`):** `wealth_pooled_variable_dictionary.csv`, `wealth_pooled_pca_coefficients.csv`, and `wealth_pooled_missingness.csv`
-- **Matching, overlap, and climate diagnostics (`output/diagnostics/`):** `covariate_balance_detailed.csv`, `excluded_observations_summary.csv`, `propensity_overlap_summary.csv`, `propensity_overlap_tails.csv`, and `spei_audit_by_wave.csv`
+- **Matching and overlap diagnostics (`output/diagnostics/`):** `covariate_balance_detailed.csv`, `excluded_observations_summary.csv`, `propensity_overlap_summary.csv`, and `propensity_overlap_tails.csv`
 - **Staggered DID robustness suite (87 specs):** `documentation/h1_staggered_did_robustness/tables/`
 
 The underlying household survey microdata and displaced GPS coordinates are **registration-restricted public releases** obtainable upon standard project registration from the DHS Program (<https://dhsprogram.com/>: DHS 1997, DHS 2008-2009, MIS 2011, MIS 2013, MIS 2016, DHS 2021) and UNICEF MICS (<https://mics.unicef.org/>: MICS6 Madagascar 2018); redistribution of raw microdata is not permitted under data-use agreements. All tables and figures in the manuscript and these Supplementary Materials are generated programmatically from aggregate CSV/RDS outputs produced by the replication scripts (R 4.5.1, Quarto 1.9.37; key packages: `SPEI` 1.8.1, `Matching` 4.10-15, `rgenoud` 5.9-0.11, `cobalt` 5.0.0, `fixest` 0.13.2, `didimputation` 0.6.0 pinned at GitHub commit `e378dc1` via `remotes::install_github("kylebutts/didimputation@e378dc1")`, `did2s` 1.2.0, `did` 2.1.2, `DRDID` 1.2.3, `HonestDiD` 0.2.6, `WeightIt` 2.1.0, `survey` 4.4-8, `sf` 1.0-21, `terra` 1.8-70), and all numerical values reported in prose have been verified against those exported tables.

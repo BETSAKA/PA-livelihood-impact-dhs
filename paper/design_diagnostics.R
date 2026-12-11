@@ -92,7 +92,7 @@ m_region <- fit_did(matched, "w_all", "DHSREGNA")
 # Full eligible sample with survey weights and regression adjustment.
 m_unmatched <- fit_did(eligible, "w_svy")
 
-# Pooled entropy balancing: one stable weighting rule across endpoint waves.
+# Pooled entropy balancing: one stable weighting rule across 2008 and 2021 waves.
 ep <- eligible |> filter(DHSYEAR %in% c(2008L, 2021L)) |>
   mutate(wave = factor(DHSYEAR))
 wobj <- weightit(

@@ -5,7 +5,7 @@ if (!exists("bjs_imputation")) source("utils/bjs_imputation.R")
 
 # Pure plot builders taking only tiny aggregate data frames so saveRDS()
 # never serializes parent-frame household microdata via ggplot layer closures.
-build_h3_endpoint_plot <- function(tab_df) {
+build_h3_2x2_plot <- function(tab_df) {
   df <- as.data.frame(tab_df)
   ggplot(df, aes(analysis, estimate, colour = effect)) +
     geom_hline(yintercept = 0, linetype = "dashed") +
@@ -136,7 +136,7 @@ c4_export <- function(m, d, spec, analysis, terms, estimator, formula_text) {
     )
   )
   base$p_BH <- NA_real_
-  base$adjust_family <- "outside endpoint families"
+  base$adjust_family <- "outside 2x2 DID families"
   bind_cols(
     c4_meta(m, d, spec, analysis, estimator, formula_text)[
       rep(1, nrow(base)),
@@ -144,7 +144,7 @@ c4_export <- function(m, d, spec, analysis, terms, estimator, formula_text) {
     base
   )
 }
-c4_endpoint <- function(dat2, controls) {
+c4_2x2 <- function(dat2, controls) {
   d <- sf::st_drop_geometry(dat2) |> as.data.frame()
   stopifnot(
     identical(iucn_sets$strict, c("Ia", "Ib", "II", "III", "IV")),
@@ -212,8 +212,8 @@ c4_endpoint <- function(dat2, controls) {
   results <- list()
   samples <- list()
   validation <- list()
-  for (analysis in c("endpoint", "placebo")) {
-    years <- if (analysis == "endpoint") c(2008, 2021) else c(1997, 2008)
+  for (analysis in c("2x2 DID (2008-2021)", "2x2 Placebo DID (1997-2008)")) {
+    years <- if (analysis == "2x2 DID (2008-2021)") c(2008, 2021) else c(1997, 2008)
     z <- d[d$DHSYEAR %in% years, ]
     z$post <- as.integer(z$DHSYEAR == max(years))
     m <- fixest::feols(f, data = z, weights = ~w_all, cluster = ~cluster_uid)
@@ -257,7 +257,7 @@ c4_endpoint <- function(dat2, controls) {
     results[[analysis]] <- c4_export(
       m,
       z,
-      ifelse(analysis == "endpoint", "C18", "C19"),
+      ifelse(analysis == "2x2 DID (2008-2021)", "C18", "C19"),
       analysis,
       terms,
       "pooled WLS",
@@ -273,16 +273,16 @@ c4_endpoint <- function(dat2, controls) {
     results = bind_rows(results),
     checks = checks,
     controls = controls,
-    endpoint_validation = bind_rows(validation)
+    did_2x2_validation = bind_rows(validation)
   )
-  c4_write_endpoint(out)
+  c4_write_2x2(out)
   out
 }
-c4_write_endpoint <- function(x) {
+c4_write_2x2 <- function(x) {
   dir.create("output", showWarnings = FALSE)
   write_csv(x$raw_counts, "output/diagnostics/h3_category_counts.csv")
   write_csv(x$category_codes, "output/diagnostics/h3_category_membership.csv")
-  write_csv(x$endpoint_validation, "output/diagnostics/h3_endpoint_validation.csv")
+  write_csv(x$did_2x2_validation, "output/diagnostics/h3_2x2_validation.csv")
   write_csv(x$checks, "output/diagnostics/h3_validation_summary.csv")
   write_csv(x$results, "output/main_results/h3_pa_type_estimates.csv")
   tab <- x$results |>
@@ -300,7 +300,7 @@ c4_write_endpoint <- function(x) {
       n_clusters
     )
   saveRDS(gt::gt(tab), "paper/tables/h3_2x2_table.rds")
-  p <- build_h3_endpoint_plot(tab)
+  p <- build_h3_2x2_plot(tab)
   saveRDS(p, "paper/figures/h3_2x2_plot.rds")
   ggsave(
     "output/main_results/h3_pa_type_2x2.png",
@@ -357,7 +357,7 @@ c4_export_bjs <- function(m_bjs, d, spec, analysis, terms, estimator, formula_te
     )
   )
   base$p_BH <- NA_real_
-  base$adjust_family <- "outside endpoint families"
+  base$adjust_family <- "outside 2x2 DID families"
   bind_cols(
     c4_meta(m_bjs, d, spec, analysis, estimator, formula_text)[rep(1, nrow(base)), ],
     base
@@ -516,7 +516,7 @@ c4_staggered <- function(x) {
   })
   dynamic <- bind_rows(dynamic, bind_rows(contrast_rows))
   dynamic$spec_id <- "C20"; dynamic$analysis <- "supplementary dynamic (BJS)"
-  dynamic$p_BH <- NA_real_; dynamic$adjust_family <- "outside endpoint families"
+  dynamic$p_BH <- NA_real_; dynamic$adjust_family <- "outside 2x2 DID families"
   dynamic$first_stage <- paste(deparse(fs), collapse = " ")
   dynamic$second_stage <- paste("post BJS:", paste(supp_post$term, collapse = " + "),
                                 "; pre untreated:", paste(supp_pre$term, collapse = " + "))

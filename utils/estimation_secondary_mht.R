@@ -4,7 +4,7 @@ c4_multiple_testing <- function(x) {
   end <- h2 |>
     dplyr::filter(
       spec_id %in% c("C15", "C16", "C17"),
-      grepl("endpoint", analysis),
+      grepl("2x2 DID \\(2008-2021\\)", analysis),
       term == "treat_post"
     )
   stopifnot(
@@ -36,15 +36,15 @@ c4_multiple_testing <- function(x) {
     dplyr::mutate(
       family = ifelse(
         spec_id %in% c("C15", "C18"),
-        "registered_secondary_endpoint",
-        "corrective_H2_endpoint"
+        "registered_secondary_2x2",
+        "corrective_H2_2x2"
       ),
       test = dplyr::case_when(
         spec_id ==
-          "C15" ~ "signed-z H2 endpoint (relative position, not inequality)",
-        spec_id == "C18" ~ "H3 endpoint strict-minus-multiple-use contrast",
-        spec_id == "C16" ~ "H2 endpoint SD of rural wealth centiles",
-        TRUE ~ "H2 endpoint SD of pooled Index A"
+          "C15" ~ "signed-z H2 2x2 DID (2008-2021) (relative position, not inequality)",
+        spec_id == "C18" ~ "H3 2x2 DID (2008-2021) strict-minus-multiple-use contrast",
+        spec_id == "C16" ~ "H2 2x2 DID (2008-2021) SD of rural wealth centiles",
+        TRUE ~ "H2 2x2 DID (2008-2021) SD of pooled Index A"
       )
     ) |>
     dplyr::group_by(family) |>
@@ -72,11 +72,11 @@ c4_multiple_testing <- function(x) {
   }
   j <- which(x$results$spec_id == "C18" & x$results$row_type == "contrast")
   x$results$p_BH[j] <- fam$p_BH[fam$spec_id == "C18"]
-  x$results$adjust_family[j] <- "registered_secondary_endpoint"
+  x$results$adjust_family[j] <- "registered_secondary_2x2"
   x$families <- fam
   readr::write_csv(fam, "output/main_results/mht_secondary_registered_families.csv")
   readr::write_csv(x$results, "output/main_results/h3_pa_type_estimates.csv")
-  # Explicit inclusion/exclusion ledger: endpoint families do not cover placebos,
+  # Explicit inclusion/exclusion ledger: 2x2 DID families do not cover placebos,
   # category-specific H3, or any staggered/dynamic estimate.
   ledger <- dplyr::bind_rows(
     h2 |>
@@ -103,14 +103,14 @@ c4_multiple_testing <- function(x) {
       by = c("spec_id", "analysis", "term")
     ) |>
     dplyr::mutate(
-      in_endpoint_family = !is.na(family),
+      in_2x2_family = !is.na(family),
       family = ifelse(
         is.na(family),
         "excluded: diagnostic/supplementary/exploratory",
         family
       )
     )
-  stopifnot(sum(ledger$in_endpoint_family) == 4)
+  stopifnot(sum(ledger$in_2x2_family) == 4)
   readr::write_csv(ledger, "output/main_results/mht_secondary_test_membership.csv")
   # Preserve only the already existing 11-test exploratory H2 family, separately.
   exploratory <- h2 |>
@@ -139,15 +139,15 @@ c4_multiple_testing <- function(x) {
           p_BH
         )
     ),
-    "paper/tables/secondary_endpoint_BH_C4.rds"
+    "paper/tables/secondary_2x2_BH_C4.rds"
   )
   x$checks <- dplyr::bind_rows(
     x$checks,
     c4_check(
       TRUE,
-      "exact registered endpoint family C15 and C18 contrast only"
+      "exact registered 2x2 DID family C15 and C18 contrast only"
     ),
-    c4_check(TRUE, "corrective endpoint family C16 C17 unchanged from C3"),
+    c4_check(TRUE, "corrective 2x2 DID family C16 C17 unchanged from C3"),
     c4_check(TRUE, "BH independently reproduced; excluded tests never mixed")
   )
   readr::write_csv(x$checks, "output/diagnostics/h3_validation_summary.csv")
