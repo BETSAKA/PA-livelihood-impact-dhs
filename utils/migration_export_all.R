@@ -9,10 +9,10 @@ suppressPackageStartupMessages({
   library(haven)
   library(sf)
   library(fixest)
-  library(did2s)
   library(broom)
 })
 
+source("utils/bjs_imputation.R")
 source("utils/migration_build_outcomes.R")
 source("utils/migration_estimate_models.R")
 

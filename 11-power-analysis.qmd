@@ -28,7 +28,7 @@ library(haven)
 library(lme4)
 library(pwr)
 library(fixest)
-library(did2s)
+source("utils/bjs_imputation.R")
 library(gt)
 
 yrs <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
@@ -293,9 +293,9 @@ emp_table <- tibble(
 emp_table %>% gt() %>% fmt_number(decimals = 4)
 ```
 
-## MDE empirique du design échelonné (did2s)
+## MDE empirique du design échelonné (BJS)
 
-Réplication exacte du modèle statique échelonné de `08-main-estimations.qmd` (`did2s`, méthode de Gardner, `treat_on`, clustering sur `cluster_uid`, poids `w_all`). La MDE est dérivée de l'erreur standard du coefficient de traitement, avec $df = G - 1$.
+Réplication exacte du modèle statique échelonné de `08-main-estimations.qmd` (estimateur d'imputation de Borusyak, Jaravel & Spiess, 2024, via `didimputation` 0.6.0 / `utils/bjs_imputation.R`, `treat_on`, clustering sur `cluster_uid`, poids `w_all`). La MDE est dérivée de l'erreur standard du coefficient de traitement, avec $df = G - 1$.
 
 ```{r}
 # Recréation de dat2 comme dans 07
@@ -339,17 +339,20 @@ dat2 <- dat %>%
     )
   )
 
-did2s_static <- did2s(
+rhs_pap_power <- "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
+bjs_static_pow <- bjs_imputation(
   data         = dat2,
   yname        = yvar,
-  first_stage  = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(treat_on, ref = FALSE),
-  treatment    = "treat_on",
-  cluster_var  = "cluster_uid",
-  weights      = "w_all"
+  rhs_controls = rhs_pap_power,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
 
-tidy_stag <- broom::tidy(summary(did2s_static))
+tidy_stag <- bjs_static_pow$tidy
 se_stag <- tidy_stag %>% filter(term == "treat_on::1") %>% pull(std.error)
 
 G_stag    <- n_distinct(dat2$cluster_uid)
@@ -414,7 +417,7 @@ tibble(
 
 ### MDE empirique pour H2
 
-Mêmes spécifications que pour H1 (2×2 `feols` et `did2s` échelonné, poids `w_all`, clustering sur `cluster_uid`, df = G − 1), avec `zscore_wealth` comme résultat.
+Mêmes spécifications que pour H1 (2×2 `feols` et BJS échelonné, poids `w_all`, clustering sur `cluster_uid`, df = G − 1), avec `zscore_wealth` comme résultat.
 
 ```{r}
 yvar_h2 <- "zscore_wealth"
@@ -428,12 +431,13 @@ m_h2 <- feols(f_h2, data = main2, weights = ~ w_all, cluster = ~ cluster_uid)
 se_h2 <- broom::tidy(summary(m_h2)) %>%
   filter(term == "treat_post") %>% pull(std.error)
 
-did2s_h2 <- did2s(
+bjs_h2 <- bjs_imputation(
   data = dat2, yname = yvar_h2,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage = ~ i(treat_on, ref = FALSE),
-  treatment = "treat_on", cluster_var = "cluster_uid", weights = "w_all")
-se_h2_stag <- broom::tidy(summary(did2s_h2)) %>%
+  rhs_controls = rhs_pap_power, fe_vars = c("treatment_cohort", "DHSYEAR"),
+  treat_col = "treat_on", g_col = "g_eff", t_col = "DHSYEAR",
+  w_col = "w_all", cluster_col = "cluster_uid"
+)
+se_h2_stag <- bjs_h2$tidy %>%
   filter(term == "treat_on::1") %>% pull(std.error)
 
 mde_h2_2x2  <- mde_emp_from_se(se_h2, G_2x2 - 1)
@@ -441,9 +445,9 @@ mde_h2_stag <- mde_emp_from_se(se_h2_stag, G_stag - 1)
 
 h2_table <- tibble(
   Design = c("2x2 DiD (2008-2021)", "Échelonné (toutes vagues)"),
-  `Effet estimé` = c(coef(m_h2)["treat_post"], coef(did2s_h2)["treat_on::1"]),
+  `Effet estimé` = c(coef(m_h2)["treat_post"], bjs_h2$coef["treat_on::1"]),
   SE = c(se_h2, se_h2_stag),
-  `t` = c(coef(m_h2)["treat_post"] / se_h2, coef(did2s_h2)["treat_on::1"] / se_h2_stag),
+  `t` = c(coef(m_h2)["treat_post"] / se_h2, bjs_h2$coef["treat_on::1"] / se_h2_stag),
   `MDE (unités de z-score)` = c(mde_h2_2x2, mde_h2_stag),
   `MDE (d de Cohen)` = c(mde_h2_2x2, mde_h2_stag)
 )

@@ -26,13 +26,13 @@ suppressPackageStartupMessages({
   library(haven)
   library(lubridate)
   library(fixest)
-  library(did2s)
   library(broom)
   library(cobalt)
   library(rgenoud)
   library(Matching)
 })
 
+source("utils/bjs_imputation.R")
 source("utils/spatial_classify_radii.R")
 source("utils/matching_genetic.R")
 source("utils/data_validate_upstream.R")
@@ -257,18 +257,28 @@ run_scenario <- function(scenario_id, scenario_label, universe_ids, extra_excl_i
     mutate(post = as.integer(DHSYEAR == 2008L), treat_post = treat * post)
   m_plac <- feols(f_2x2, data = d_plac, weights = ~ w_all, cluster = ~ cluster_uid)
 
-  m_stag <- did2s(
+  m_stag <- bjs_imputation(
     data = dat,
     yname = "wealth_centile_rural_weighted",
-    first_stage = as.formula(paste("~", FS_CONTROLS, "| treatment_cohort + DHSYEAR")),
-    second_stage = ~ i(treat_on, ref = FALSE),
-    treatment = "treat_on",
-    cluster_var = "cluster_uid",
-    weights = "w_all"
+    rhs_controls = FS_CONTROLS,
+    fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on",
+    g_col = "g_eff",
+    t_col = "DHSYEAR",
+    w_col = "w_all",
+    cluster_col = "cluster_uid"
   )
 
   extract_est <- function(m, df_sub, analysis_lbl, term_nm) {
-    t <- broom::tidy(m, conf.int = TRUE) |> filter(term == term_nm)
+    if (inherits(m, "bjs_imputation")) {
+      t <- m$tidy |> filter(term == term_nm)
+      n_o <- m$n_obs
+      n_c <- m$n_clusters
+    } else {
+      t <- broom::tidy(m, conf.int = TRUE) |> filter(term == term_nm)
+      n_o <- nobs(m)
+      n_c <- n_distinct(df_sub$cluster_uid)
+    }
     tibble(
       scenario_id = scenario_id,
       scenario_label = scenario_label,
@@ -278,8 +288,8 @@ run_scenario <- function(scenario_id, scenario_label, universe_ids, extra_excl_i
       conf.low = t$conf.low,
       conf.high = t$conf.high,
       p.value = t$p.value,
-      n_obs = nobs(m),
-      n_clusters = n_distinct(df_sub$cluster_uid),
+      n_obs = n_o,
+      n_clusters = n_c,
       n_treated_eas = n_distinct(df_sub$cluster_uid[df_sub$GROUP == "Treatment"]),
       n_control_eas = n_distinct(df_sub$cluster_uid[df_sub$GROUP == "Control"]),
       n_treated_pas = n_distinct(df_sub$WDPAID[df_sub$GROUP == "Treatment"])
@@ -289,7 +299,7 @@ run_scenario <- function(scenario_id, scenario_label, universe_ids, extra_excl_i
   ests <- bind_rows(
     extract_est(m_main, d_main, "2x2 Endpoint DID (2008-2021)", "treat_post"),
     extract_est(m_plac, d_plac, "2x2 Placebo DID (1997-2008)", "treat_post"),
-    extract_est(m_stag, dat, "Staggered Static did2s (7 waves)", "treat_on::1")
+    extract_est(m_stag, dat, "Staggered Static BJS (7 waves)", "treat_on::1")
   )
   print(ests, width = 160)
   flush.console()

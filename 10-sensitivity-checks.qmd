@@ -123,13 +123,26 @@ c2b_add <- function(spec_id, analysis, model, data, outcome, units,
   dd <- if (inherits(data, "sf")) st_drop_geometry(data) else data
   if (!"WDPAID" %in% names(dd)) dd$WDPAID <- NA
   i <- length(c2b_env$fits) + 1L
-  c2b_env$fits[[i]] <- broom::tidy(model, conf.int = TRUE) |>
+  if (inherits(model, "bjs_imputation")) {
+    td <- model$tidy |> mutate(component = "post_imputation")
+    n_obs_val <- model$n_obs
+    n_cl_val <- model$n_clusters
+  } else if (is.list(model) && !is.null(model$tidy) && !is.null(model$post)) {
+    td <- model$tidy |> select(-any_of("k"))
+    n_obs_val <- model$n_obs
+    n_cl_val <- model$n_clusters
+  } else {
+    td <- broom::tidy(model, conf.int = TRUE) |> mutate(component = "2x2")
+    n_obs_val <- nobs(model)
+    n_cl_val <- n_distinct(dd$cluster_uid)
+  }
+  c2b_env$fits[[i]] <- td |>
     mutate(
       spec_id = .env$spec_id, analysis = .env$analysis,
       row_type = .env$row_type, outcome = .env$outcome,
       outcome_units = .env$units, weight_scheme = .env$weight_scheme,
       estimator = .env$estimator, inference = .env$inference,
-      n_obs = nobs(model), n_clusters = n_distinct(dd$cluster_uid)
+      n_obs = n_obs_val, n_clusters = n_cl_val
     )
   cc <- if (is.null(cc_vars)) c(outcome, "spei_wc_n_1", "hv219", "hv220",
     "treecover_area_2000", "slope_2000", "elevation_2000",
@@ -153,24 +166,29 @@ c2b_add_wald <- function(spec_id, analysis, w, model, data, outcome, units,
                          weight_scheme, estimator, inference) {
   dd <- if (inherits(data, "sf")) st_drop_geometry(data) else data
   i <- length(c2b_env$fits) + 1L
+  n_obs_val <- if (is.list(model) && !is.null(model$n_obs_pre)) model$n_obs_pre else nobs(model)
+  n_cl_val  <- if (is.list(model) && !is.null(model$n_clusters_pre)) model$n_clusters_pre else n_distinct(dd$cluster_uid)
   c2b_env$fits[[i]] <- data.frame(
     term = "joint_pretrend_bins_-5_to_-2",
     estimate = NA_real_, std.error = NA_real_,
     statistic = as.numeric(w$stat), p.value = as.numeric(w$p),
     conf.low = NA_real_, conf.high = NA_real_,
+    component = "pretrend_untreated",
     spec_id = spec_id, analysis = analysis, row_type = "wald_test",
     outcome = outcome, outcome_units = units, weight_scheme = weight_scheme,
     estimator = estimator, inference = inference,
-    n_obs = nobs(model), n_clusters = n_distinct(dd$cluster_uid)
+    n_obs = n_obs_val, n_clusters = n_cl_val
   )
   invisible(NULL)
 }
 
+source("utils/bjs_imputation.R")
 units_cent <- "wealth centile 0-100"
 ws_orig <- "original (w_all = survey x matching)"
 est_2x2_lab <- "WLS feols 2x2 (controls_pap)"
-est_d2s_lab <- "Gardner did2s two-stage (controls_pap)"
-inf_lab <- "EA x survey-wave clusters; did2s two-stage-corrected variance"
+est_bjs_lab <- "BJS (2024) WLS imputation (controls_pap)"
+inf_2x2_lab <- "EA x survey-wave clusters (t-dist)"
+inf_bjs_lab <- "BJS Theorem 3 conservative EA x wave clustered SE"
 
 # Chaînes de spécification H1 partagées par les bras de rayon (5/15 km) et la
 # section des contrefactuels alternatifs (C13) — identiques au chapitre 07
@@ -1593,8 +1611,8 @@ ggplot(did_df, aes(x = period, y = estimate)) +
 
 
 # Staggered diff-in-diff----------------------------------------
-# did2s (Gardner) : statique + event-study--------------------------------
-library(did2s)
+# BJS (Borusyak, Jaravel & Spiess, 2024) : statique + event-study ----------------
+# utils/bjs_imputation.R déjà sourcé en tête de chapitre
 
 dat3 <- dat_5km %>%
   mutate(
@@ -1663,77 +1681,68 @@ stopifnot(
           dat3$DHSYEAR[dat3$treat == 1L] - dat3$g_eff[dat3$treat == 1L])
 )
 
-# -- Statique (traitement "on/off")
-did2s_static_5km <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = c2b_fs,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Statique BJS (traitement "on/off")
+bjs_static_5km <- bjs_imputation(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_static_5km, headers = "did2s statique")
+print(bjs_static_5km$tidy)
 
-# -- Event-study (binnes de 2 ans ±10, ref -1 et never — convention C1,
-#    identique aux trois rayons)
-did2s_es_5km <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = c2b_fs,
-  second_stage= ~ i(rel_year_2yr2, ref = c("-1", "never")),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Event-study BJS (binnes de 2 ans ±10, pré-tendances non traitées ref -1)
+bjs_es_5km <- bjs_event_study_2yr(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  bin_col      = "rel_year_2yr2",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_es_5km, headers = "did2s event-study (2-yr bins ±10) - 5 km")
+print(bjs_es_5km$tidy)
 
-# Plot ES did2s
-plot_did2s_5km <- broom::tidy(did2s_es_5km, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_2yr2::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_2yr2::", "", term))) %>%
+# Plot ES BJS 5 km
+plot_bjs_5km <- bjs_es_5km$tidy %>%
+  mutate(k = as.numeric(k)) %>%
   arrange(k)
 
-ggplot(plot_did2s_5km, aes(k, estimate)) +
+ggplot(plot_bjs_5km, aes(k, estimate, colour = component)) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   geom_point() +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
   labs(x = "Années relatives au 1er traitement (binnes de 2 ans, ±10)",
        y = "Effet estimé",
-       title = "Event-study (did2s) - buffer 5 km")
+       title = "Event-study (BJS) - buffer 5 km")
 
-# Test joint de pré-tendances (tous les leads k < 0)
-# On construit un motif regex pour k = -5..-1 présents dans le modèle
-# (wald_safe est défini dans le chunk de setup du chapitre)
-leads_present_5km <- plot_did2s_5km$k[plot_did2s_5km$k < 0]
-c2b_wald_5km <- NULL
-if(length(leads_present_5km) > 0){
-  keep_regex <- paste0("^rel_year_2yr2::(", paste(leads_present_5km, collapse="|"), ")$")
-  w <- wald_safe(did2s_es_5km, keep = keep_regex)
-  if (!is.null(w)) { print(w); c2b_wald_5km <- w }
-}
+c2b_wald_5km <- bjs_es_5km$wald
+if (!is.null(c2b_wald_5km)) print(c2b_wald_5km)
 
 # =====================================================================
-# C2b — export C11 (rayon 5 km) dans le collecteur commun (défini dans le
-# chunk de setup du chapitre) ; garde-fou de spécification congelée.
+# C2b — export C11 (rayon 5 km) dans le collecteur commun
 # =====================================================================
 stopifnot(
   "C2b 5km : formule 2x2 divergente de la spécification congelée" =
     isTRUE(all.equal(paste(deparse(f_pre), collapse = ""),
-                     paste(deparse(as.formula(c2b_formula_2x2)), collapse = ""))),
-  "C2b 5km : premier stage did2s divergent" =
-    isTRUE(all.equal(paste(deparse(c2b_fs), collapse = ""),
-      paste(deparse(as.formula(paste("~", c2b_controls,
-        "| treatment_cohort + DHSYEAR"))), collapse = "")))
+                     paste(deparse(as.formula(c2b_formula_2x2)), collapse = "")))
 )
 
-c2b_add("C11", "5 km - endpoint DID", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_lab)
-c2b_add("C11", "5 km - placebo DID", m_pre, pre_5km, yvar, units_cent, ws_orig, est_2x2_lab, inf_lab)
-c2b_add("C11", "5 km - staggered static did2s", did2s_static_5km, dat3, yvar, units_cent, ws_orig, est_d2s_lab, inf_lab)
-c2b_add("C11", "5 km - staggered event study (2-yr bins)", did2s_es_5km, dat3, yvar, units_cent, ws_orig, est_d2s_lab, inf_lab)
+c2b_add("C11", "5 km - endpoint DID", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C11", "5 km - placebo DID", m_pre, pre_5km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C11", "5 km - staggered static BJS", bjs_static_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C11", "5 km - staggered event study BJS (2-yr bins)", bjs_es_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
 if (!is.null(c2b_wald_5km)) {
-  c2b_add_wald("C11", "5 km - joint pretrend test (Wald, pretreatment bins)",
-               c2b_wald_5km, did2s_es_5km, dat3, yvar, units_cent, ws_orig, est_d2s_lab, inf_lab)
+  c2b_add_wald("C11", "5 km - joint pretrend test (BJS untreated Wald, pretreatment bins)",
+               c2b_wald_5km, bjs_es_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab,
+               "EA x survey-wave clusters on untreated sample (Wald F)")
 }
 ```
 
@@ -3020,7 +3029,7 @@ stopifnot(
   "C2b 15km : formule 2x2 divergente de la spécification congelée" =
     isTRUE(all.equal(paste(deparse(f_pre), collapse = ""),
                      paste(deparse(as.formula(c2b_formula_2x2)), collapse = ""))),
-  "C2b 15km : premier stage did2s divergent" =
+  "C2b 15km : premier stage BJS divergent" =
     isTRUE(all.equal(paste(deparse(c2b_fs), collapse = ""),
       paste(deparse(as.formula(paste("~", c2b_controls,
         "| treatment_cohort + DHSYEAR"))), collapse = "")))
@@ -3064,8 +3073,8 @@ ggplot(did_df, aes(x = period, y = estimate)) +
 
 
 # Staggered diff-in-diff----------------------------------------
-# did2s (Gardner) : statique + event-study--------------------------------
-library(did2s)
+# BJS (Borusyak, Jaravel & Spiess, 2024) : statique + event-study ----------------
+# utils/bjs_imputation.R déjà sourcé en tête de chapitre
 
 dat3 <- dat_15km %>%
   dplyr::mutate(
@@ -3131,65 +3140,62 @@ stopifnot(
           dat3$DHSYEAR[dat3$treat == 1L] - dat3$g_eff[dat3$treat == 1L])
 )
 
-# -- Statique (traitement "on/off")
-did2s_static <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = c2b_fs,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Statique BJS (traitement "on/off")
+bjs_static_15km <- bjs_imputation(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_static, headers = "did2s statique")
+print(bjs_static_15km$tidy)
 
-# -- Event-study (binnes de 2 ans ±10, ref -1 et never — convention C1,
-#    identique aux trois rayons)
-did2s_es <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = c2b_fs,
-  second_stage= ~ i(rel_year_2yr2, ref = c("-1", "never")),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Event-study BJS (binnes de 2 ans ±10, pré-tendances non traitées ref -1)
+bjs_es_15km <- bjs_event_study_2yr(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  bin_col      = "rel_year_2yr2",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_es, headers = "did2s event-study (2-yr bins ±10) - buffer 15 km")
+print(bjs_es_15km$tidy)
 
-# Plot ES did2s
-plot_did2s <- broom::tidy(did2s_es, conf.int = TRUE) %>%
-  dplyr::filter(grepl("^rel_year_2yr2::", term)) %>%
-  dplyr::mutate(k = as.numeric(sub("^rel_year_2yr2::", "", term))) %>%
+# Plot ES BJS 15 km
+plot_bjs_15km <- bjs_es_15km$tidy %>%
+  dplyr::mutate(k = as.numeric(k)) %>%
   arrange(k)
 
-ggplot(plot_did2s, aes(k, estimate)) +
+ggplot(plot_bjs_15km, aes(k, estimate, colour = component)) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   geom_point() +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
   labs(x = "Années relatives au 1er traitement (binnes de 2 ans, ±10)",
        y = "Effet estimé",
-       title = "Event-study (did2s)")
+       title = "Event-study (BJS) - buffer 15 km")
 
-# Test joint de pré-tendances (tous les leads k < 0)
-# On construit un motif regex pour k = -5..-1 présents dans le modèle
-leads_present <- plot_did2s$k[plot_did2s$k < 0]
-c2b_wald_15km <- NULL
-if(length(leads_present) > 0){
-  keep_regex <- paste0("^rel_year_2yr2::(", paste(leads_present, collapse="|"), ")$")
-  w <- wald_safe(did2s_es, keep = keep_regex)
-  if (!is.null(w)) { print(w); c2b_wald_15km <- w }
-}
+c2b_wald_15km <- bjs_es_15km$wald
+if (!is.null(c2b_wald_15km)) print(c2b_wald_15km)
 
 # =====================================================================
 # C2b — export C12 (rayon 15 km) dans le collecteur commun.
 # =====================================================================
-c2b_add("C12", "15 km - endpoint DID", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_lab)
-c2b_add("C12", "15 km - placebo DID", m_pre, pre_15km, yvar, units_cent, ws_orig, est_2x2_lab, inf_lab)
-c2b_add("C12", "15 km - staggered static did2s", did2s_static, dat3, yvar, units_cent, ws_orig, est_d2s_lab, inf_lab)
-c2b_add("C12", "15 km - staggered event study (2-yr bins)", did2s_es, dat3, yvar, units_cent, ws_orig, est_d2s_lab, inf_lab)
+c2b_add("C12", "15 km - endpoint DID", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C12", "15 km - placebo DID", m_pre, pre_15km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C12", "15 km - staggered static BJS", bjs_static_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C12", "15 km - staggered event study BJS (2-yr bins)", bjs_es_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
 if (!is.null(c2b_wald_15km)) {
-  c2b_add_wald("C12", "15 km - joint pretrend test (Wald, pretreatment bins)",
-               c2b_wald_15km, did2s_es, dat3, yvar, units_cent, ws_orig, est_d2s_lab, inf_lab)
+  c2b_add_wald("C12", "15 km - joint pretrend test (BJS untreated Wald, pretreatment bins)",
+               c2b_wald_15km, bjs_es_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab,
+               "EA x survey-wave clusters on untreated sample (Wald F)")
 }
 ```
 
@@ -3512,26 +3518,26 @@ dat_gm <- build_dat_gm(load_waves_gm("data/derived_robustness/data_matched_genma
 dat_v2 <- build_dat_gm(load_waves_gm("data/derived/data_matched_%s.rds"))
 
 yvar_gm <- "wealth_centile_rural_weighted"
-fs_gm <- ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 +
-  elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR
+rhs_gm <- c2b_controls
 
-est_static_gm <- function(d) did2s(
-  data = d, yname = yvar_gm, first_stage = fs_gm,
-  second_stage = ~ i(treat_on, ref = FALSE), treatment = "treat_on",
-  cluster_var = "cluster_uid", weights = "w_all")
-est_es_gm <- function(d) did2s(
-  data = d, yname = yvar_gm, first_stage = fs_gm,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1","never")), treatment = "treat_on",
-  cluster_var = "cluster_uid", weights = "w_all")
+est_static_gm <- function(d) bjs_imputation(
+  data = d, yname = yvar_gm, rhs_controls = rhs_gm,
+  fe_vars = c("treatment_cohort", "DHSYEAR"), treat_col = "treat_on",
+  g_col = "g_eff", t_col = "DHSYEAR", w_col = "w_all", cluster_col = "cluster_uid")
+est_es_gm <- function(d) bjs_event_study_2yr(
+  data = d, yname = yvar_gm, rhs_controls = rhs_gm,
+  fe_vars = c("treatment_cohort", "DHSYEAR"), treat_col = "treat_on",
+  g_col = "g_eff", t_col = "DHSYEAR", bin_col = "rel_year_2yr2",
+  w_col = "w_all", cluster_col = "cluster_uid")
 
 # Les quatre modèles sont conservés pour l'export C2b et la vérification de
-# comparabilité avec la référence 10 km (chapitre 07).
+# comparabilité avec la référence 10 km (chapitre 08).
 m_static_gm <- est_static_gm(dat_gm)
 m_static_v2 <- est_static_gm(dat_v2)
 m_es_gm <- est_es_gm(dat_gm)
 m_es_v2 <- est_es_gm(dat_v2)
 
-# Comparabilité C2b : dat_v2 réestime la spécification C03 (chapitre 07) sur
+# Comparabilité C2b : dat_v2 réestime la spécification C03 (chapitre 08) sur
 # les entrées 10 km de production (mêmes formules, poids, cohortes, binnes) ;
 # l'écart avec la référence C1 doit être numériquement nul.
 c2b_ref_csv <- "output/main_results/h1_wealth_primary_estimates.csv"
@@ -3539,18 +3545,18 @@ if (file.exists(c2b_ref_csv)) {
   c03_ref <- read_csv(c2b_ref_csv, show_col_types = FALSE) |>
     filter(spec_id == "C03", term == "treat_on::1")
   stopifnot("C2b : dat_v2 ne reproduit pas la référence C03 (statique 10 km)" =
-    isTRUE(all.equal(unname(coef(m_static_v2)["treat_on::1"]),
+    isTRUE(all.equal(unname(m_static_v2$coef["treat_on::1"]),
                      c03_ref$estimate[1], tolerance = 1e-8)))
 }
 
 # Comparaison de l'effet statique
 cmp_static <- bind_rows(
-  broom::tidy(m_static_gm, conf.int = TRUE) |>
+  m_static_gm$tidy |>
     filter(term == "treat_on::1") |>
     mutate(specification = "GenMatch défauts (avec remise, sans caliper)"),
-  broom::tidy(m_static_v2, conf.int = TRUE) |>
+  m_static_v2$tidy |>
     filter(term == "treat_on::1") |>
-    mutate(specification = "Implémentation v2 (chapitre 5)")
+    mutate(specification = "Implémentation v2 (chapitre 6)")
 ) |>
   dplyr::select(specification, estimate, std.error, p.value, conf.low, conf.high) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
@@ -3559,38 +3565,29 @@ write_csv(cmp_static, "output/sensitivity/genmatch_default_vs_optimized_estimate
 
 # Comparaison de l'event study
 cmp_es <- bind_rows(
-  broom::tidy(m_es_gm, conf.int = TRUE) |>
-    filter(grepl("^rel_year_2yr2::", term)) |>
+  m_es_gm$tidy |>
     mutate(specification = "GenMatch défauts"),
-  broom::tidy(m_es_v2, conf.int = TRUE) |>
-    filter(grepl("^rel_year_2yr2::", term)) |>
-    mutate(specification = "v2 (chapitre 5)")
+  m_es_v2$tidy |>
+    mutate(specification = "v2 (chapitre 6)")
 ) |>
-  dplyr::select(specification, term, estimate, std.error, p.value) |>
+  dplyr::select(specification, component, term, estimate, std.error, p.value) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 cmp_es
 
 # =====================================================================
 # C2b — export C13c (appariement par défaut) dans le collecteur commun,
-# avec le test conjoint de pré-tendance quand il est calculable.
+# avec le test conjoint de pré-tendance BJS non traité.
 # =====================================================================
-c2b_add("C13", "Default GenMatch matching - staggered static did2s",
-        m_static_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_d2s_lab, inf_lab)
-c2b_add("C13", "Default GenMatch matching - staggered event study (2-yr bins)",
-        m_es_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_d2s_lab, inf_lab)
-gm_es_tidy <- broom::tidy(m_es_gm, conf.int = TRUE) |>
-  filter(grepl("^rel_year_2yr2::", term))
-gm_leads <- gm_es_tidy$term[
-  as.numeric(sub("^rel_year_2yr2::", "", gm_es_tidy$term)) < 0]
-c2b_wald_gm <- NULL
-if (length(gm_leads) > 0) {
-  w <- wald_safe(m_es_gm,
-    keep = paste0("^rel_year_2yr2::(", paste(sub("^rel_year_2yr2::", "", gm_leads), collapse = "|"), ")$"))
-  if (!is.null(w)) { print(w); c2b_wald_gm <- w }
-}
+c2b_add("C13", "Default GenMatch matching - staggered static BJS",
+        m_static_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C13", "Default GenMatch matching - staggered event study BJS (2-yr bins)",
+        m_es_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_wald_gm <- m_es_gm$wald
 if (!is.null(c2b_wald_gm)) {
-  c2b_add_wald("C13", "Default GenMatch matching - joint pretrend test (Wald, pretreatment bins)",
-               c2b_wald_gm, m_es_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_d2s_lab, inf_lab)
+  print(c2b_wald_gm)
+  c2b_add_wald("C13", "Default GenMatch matching - joint pretrend test (BJS untreated Wald, pretreatment bins)",
+               c2b_wald_gm, m_es_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_bjs_lab,
+               "EA x survey-wave clusters on untreated sample (Wald F)")
 }
 ```
 
@@ -3649,7 +3646,7 @@ c2b_add("C13", "Unmatched adjusted - endpoint DID (eligible population, survey w
         feols(as.formula(c2b_formula_2x2),
               data = c2b_elig, weights = ~ w_svy, cluster = ~ cluster_uid),
         c2b_elig, c2b_outcome, units_cent,
-        "survey weights only (w_svy; no matching)", est_2x2_lab, inf_lab)
+        "survey weights only (w_svy; no matching)", est_2x2_lab, inf_2x2_lab)
 
 # C13b : entropy balancing SANS appariement génétique (pooled endpoint)
 c2b_ep <- c2b_elig |> dplyr::filter(DHSYEAR %in% c(2008, 2021)) |>
@@ -3674,7 +3671,7 @@ c2b_add("C13", "Entropy balancing without genetic matching - endpoint DID (eligi
               data = c2b_ep, weights = ~ w_entropy, cluster = ~ cluster_uid),
         c2b_ep, c2b_outcome, units_cent,
         "entropy balancing (WeightIt ebal, ATT, s.weights = survey weights; no matching)",
-        est_2x2_lab, inf_lab)
+        est_2x2_lab, inf_2x2_lab)
 
 # Diagnostics d'équilibre C13b : max |SMD| par vague après pondération, avec
 # le dénominateur production (SD des traités éligibles, cf. chapitre 07/B).
@@ -4355,8 +4352,7 @@ L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est
 #| label: perm-scenario-setup
 #| message: false
 #| warning: false
-library(did2s)
-library(broom)
+# BJS (2024) pour comparaison GenMatch défauts vs v2
 source("utils/pa_permanent_decree_scenario.R")
 source("utils/pa_iucn_categories.R")
 
@@ -4512,7 +4508,7 @@ tbl_perm_static <- est_all_sc |>
     std.error = "É.-t.",
     nobs = "N"
   ) |>
-  tab_caption("Effet statique (did2s, traité au 1er juin de référence) : datation principale vs décrets permanents")
+  tab_caption("Effet statique (BJS, traité au 1er juin de référence) : datation principale vs décrets permanents")
 
 tbl_perm_static
 ```
@@ -4540,16 +4536,16 @@ c2b_perm_h1 <- est_all_sc |>
     spec_id = "C14",
     analysis = paste(
       "Permanent-decree scenario -", scenario,
-      if_else(family == "static", "staggered static did2s",
-              "staggered event study (2-yr bins)")),
+      if_else(family == "static", "staggered static BJS",
+              "staggered event study BJS (2-yr bins)")),
     row_type = "effect",
     term,
     estimate, std.error, statistic, p.value, conf.low, conf.high,
     outcome,
     outcome_units = "wealth centile 0-100",
     weight_scheme = "original (w_all = survey x matching)",
-    estimator = "Gardner did2s two-stage (controls_pap)",
-    inference = "EA x survey-wave clusters; did2s two-stage-corrected variance",
+    estimator = "BJS (2024) WLS imputation (controls_pap)",
+    inference = "BJS Theorem 3 conservative EA x wave clustered SE",
     n_obs = nobs,
     n_clusters
   )
@@ -4571,7 +4567,7 @@ c2b_perm_h1 |>
 ```{r}
 #| label: perm-scenario-es-figure
 #| message: false
-#| fig-cap: "Event-study (did2s, binnes de deux ans) : datation principale vs décrets permanents. Seules les binnes estimables sont représentées ; les binnes sans support ne sont ni tracées ni assimilées à zéro."
+#| fig-cap: "Event-study (BJS, binnes de deux ans) : datation principale vs décrets permanents. Les binnes pré-traitement proviennent de la régression séparée sur l'échantillon non traité (référence −2/−1) et les binnes post-traitement de l'imputation BJS. Seules les binnes estimables sont représentées."
 es_plot_sc <- est_all_sc |>
   filter(family == "es", model_id %in% c("h1_es", "h2_es"), !is.na(term)) |>
   mutate(
@@ -4749,7 +4745,7 @@ c2008_summary |>
 #| label: c2008-scenario-es-figure
 #| message: false
 #| warning: false
-#| fig-cap: "Event-study H1 (did2s, binnes de 2 ans) sous datation par l'arrêté collectif de 2008 (référence −2/−1 fixée à 0 ; seulement 2 grappes traitées dans la binne de référence)."
+#| fig-cap: "Event-study H1 (BJS, binnes de 2 ans) sous datation par l'arrêté collectif de 2008 (pré-tendances sur échantillon non traité, référence −2/−1 ; seulement 2 grappes traitées dans la binne de référence)."
 c2008_es_df <- c2008_res$estimates |>
   filter(row_type == "effect_dynamic") |>
   mutate(
@@ -4774,4 +4770,4 @@ ggplot(c2008_es_df, aes(bin, estimate)) +
 Deux constats ressortent de cette borne précoce :
 
 - **Perte du placebo 1997–2008 et estimation 2×2 1997–2021.** DHS 2008 devenant post-traitement pour 31 des 35 grappes traitées, le test placebo 1997–2008 n'est plus disponible et le 2×2 pré-post propre devient **1997–2021**, qui reste positif mais imprécis (**+8,67 centiles**, é.-t. 8,33, *p* = 0,300 ; 128 grappes).
-- **Effondrement du support de base échelonné.** Dans le `did2s` à 7 vagues, l'effet statique passe à **−2,45 centiles** (é.-t. 7,64, *p* = 0,749), car toute la ligne de base pré-traitement de la cohorte 2008 (39 AP sur 52) repose sur **8 grappes en DHS 1997** (253 ménages, 11 ans avant l'arrêté), tandis que les vagues 2008 et 2013 entrent dans la période post-traitement. Aucune estimation n'étaye un appauvrissement généralisé, mais la significativité du gain échelonné principal dépend du choix de dater l'entrée en traitement au premier acte nominatif plutôt qu'à l'arrêté collectif de 2008.
+- **Effondrement du support de base échelonné.** Dans l'imputation BJS à 7 vagues, l'effet statique passe à **−2,81 centiles** (IC 95 % [−17,57 ; +11,94]), car toute la ligne de base pré-traitement de la cohorte 2008 (39 AP sur 52) repose sur **8 grappes en DHS 1997** (253 ménages, 11 ans avant l'arrêté), tandis que les vagues 2008 et 2013 entrent dans la période post-traitement. Aucune estimation n'étaye un appauvrissement généralisé, mais le résultat échelonné principal dépend du choix de dater l'entrée en traitement au premier acte nominatif plutôt qu'à l'arrêté collectif de 2008.

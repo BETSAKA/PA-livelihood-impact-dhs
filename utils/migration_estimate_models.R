@@ -25,10 +25,13 @@ suppressPackageStartupMessages({
   library(purrr)
   library(tibble)
   library(fixest)
-  library(did2s)
   library(broom)
   library(readr)
 })
+
+if (!exists("bjs_imputation") && file.exists("utils/bjs_imputation.R")) {
+  source("utils/bjs_imputation.R", local = FALSE)
+}
 
 if (!exists("load_matched_spine_10km") && file.exists("utils/migration_build_outcomes.R")) {
   source("utils/migration_build_outcomes.R", local = TRUE)
@@ -227,9 +230,9 @@ fit_c5b2_2x2 <- function(df, spec_row, controls, weight_col, weight_scheme,
   list(model = mod, summary_row = res_row, full_coefs = full_coefs)
 }
 
-# Fit one staggered static did2s model with explicit first-stage support guard
+# Fit one staggered static BJS model with explicit first-stage support guard
 fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme,
-                               analysis_label = "Staggered static did2s",
+                               analysis_label = "Staggered static BJS",
                                reporting_role = "Nonregistered exploratory (supplementary)") {
   sup <- check_did2s_first_stage_support(df, spec_row$outcome, controls, weight_col)
   req_cols <- c(spec_row$outcome, controls, weight_col, "treatment_cohort", "DHSYEAR", "treat_on", "treat", "cluster_uid")
@@ -251,7 +254,7 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
       outcome_units = spec_row$outcome_units,
       unit_level = spec_row$unit_level,
       analysis = analysis_label,
-      estimator = "Gardner did2s static",
+      estimator = "BJS (2024) WLS imputation static",
       reporting_role = reporting_role,
       waves = paste(sort(unique(d$DHSYEAR)), collapse = ";"),
       outcome_mean_all = w_mean_safe(y, w),
@@ -267,7 +270,7 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
       n_treated_eas = n_distinct(d$cluster_uid[d$treat_on == 1L]),
       n_treated_pas = n_distinct(d$WDPAID[d$treat_on == 1L & !is.na(d$WDPAID)]),
       weight_scheme = weight_scheme,
-      inference = "EA x survey-wave clusters; did2s two-stage-corrected variance",
+      inference = "BJS Theorem 3 conservative EA x wave clustered SE",
       estimable = FALSE,
       model_warnings = paste(sup$fs_warnings, collapse = " | "),
       support_note = paste0("UNESTIMABLE: ", sup$support_note)
@@ -275,17 +278,19 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
     return(list(model = NULL, summary_row = res_row, full_coefs = tibble(), support = sup))
   }
 
-  fs_fml <- as.formula(paste0("~ ", paste(controls, collapse = " + "), " | treatment_cohort + DHSYEAR"))
+  rhs_ctrl <- paste(controls, collapse = " + ")
   warns <- character(0)
   mod <- withCallingHandlers(
-    did2s::did2s(
+    bjs_imputation(
       data = d,
       yname = spec_row$outcome,
-      first_stage = fs_fml,
-      second_stage = ~ i(treat_on, ref = FALSE),
-      treatment = "treat_on",
-      cluster_var = "cluster_uid",
-      weights = weight_col
+      rhs_controls = rhs_ctrl,
+      fe_vars = c("treatment_cohort", "DHSYEAR"),
+      treat_col = "treat_on",
+      g_col = "g_eff",
+      t_col = "DHSYEAR",
+      w_col = weight_col,
+      cluster_col = "cluster_uid"
     ),
     warning = function(w) {
       warns <<- c(warns, conditionMessage(w))
@@ -293,10 +298,10 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
     }
   )
 
-  td <- broom::tidy(mod, conf.int = TRUE)
-  n_obs_model <- as.integer(stats::nobs(mod))
-  n_clusters_model <- as.integer(n_distinct(d$cluster_uid))
-  stopifnot(n_obs_model == nrow(d))
+  td <- mod$tidy
+  n_obs_model <- as.integer(mod$n_obs)
+  n_clusters_model <- as.integer(mod$n_clusters)
+  stopifnot(n_obs_model == nrow(d), n_clusters_model == n_distinct(d$cluster_uid))
 
   res_row <- td |>
     filter(term == "treat_on::1") |>
@@ -308,7 +313,7 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
       outcome_units = spec_row$outcome_units,
       unit_level = spec_row$unit_level,
       analysis = analysis_label,
-      estimator = "Gardner did2s static",
+      estimator = "BJS (2024) WLS imputation static",
       reporting_role = reporting_role,
       waves = paste(sort(unique(d$DHSYEAR)), collapse = ";"),
       outcome_mean_all = w_mean_safe(y, w),
@@ -324,7 +329,7 @@ fit_c5b2_staggered <- function(df, spec_row, controls, weight_col, weight_scheme
       n_treated_eas = n_distinct(d$cluster_uid[d$treat_on == 1L]),
       n_treated_pas = n_distinct(d$WDPAID[d$treat_on == 1L & !is.na(d$WDPAID)]),
       weight_scheme = weight_scheme,
-      inference = "EA x survey-wave clusters; did2s two-stage-corrected variance",
+      inference = "BJS Theorem 3 conservative EA x wave clustered SE",
       estimable = TRUE,
       model_warnings = if (length(warns) == 0L) "" else paste(warns, collapse = " | "),
       support_note = sup$support_note
@@ -375,10 +380,10 @@ estimate_c5b2_outcome_block <- function(df, unit_level = c("women_15_49", "house
       analysis_label = "Placebo DID (1997-2008)",
       reporting_role = "Nonregistered exploratory (placebo diagnostic)"
     )
-    # Staggered static did2s (all available comparable waves)
+    # Staggered static BJS (all available comparable waves)
     m_stg <- fit_c5b2_staggered(
       df, sr, controls, weight_col, weight_scheme,
-      analysis_label = "Staggered static did2s",
+      analysis_label = "Staggered static BJS",
       reporting_role = "Nonregistered exploratory (supplementary)"
     )
 
@@ -524,7 +529,7 @@ compute_c5b2_mht <- function(ind_results, hh_results, h1_sens_results = NULL) {
     mutate(
       mht_family = case_when(
         analysis == "Endpoint DID (2008-2021)" ~ "exploratory_migration_endpoint_BH",
-        analysis == "Staggered static did2s"   ~ "exploratory_migration_staggered_BH",
+        analysis == "Staggered static BJS"     ~ "exploratory_migration_staggered_BH",
         analysis == "Placebo DID (1997-2008)"  ~ "exploratory_migration_placebo_Holm",
         TRUE                                   ~ NA_character_
       ),

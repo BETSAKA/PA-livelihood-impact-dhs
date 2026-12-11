@@ -280,8 +280,8 @@ All econometric specifications below are **nonregistered exploratory analyses** 
 - **Approved outcome family (`C26`–`C32`, $m = 7$ outcomes):**
   - *Individual level (women aged 15–49, weight `w_ind`, PAP controls + `v012`, education excluded):* recent in-migration (`migrant_recent`, 4 waves), recent urban-origin in-migration (`migrant_recent_urban`, 4 waves), and number of surviving children living elsewhere (`n_ch_else`, 7 waves).
   - *Household level (matched spine, weight `w_all`, PAP controls):* *de jure* household size (`n_dejure`, 7 waves), number of adults aged 15–49 (`n_prime_15_49`, 7 waves), male share among adults aged 15–49 (`prop_male_15_49`, 7 waves, undefined when `n_prime_15_49 == 0`), and presence of temporarily absent usual members (`any_absent_dejure`, 7 waves, undefined when `n_dejure == 0`).
-- **Estimators and inference:** For each outcome, we estimate (i) **Endpoint DID (2008–2021)** via WLS `fixest::feols`, (ii) **Placebo DID (1997–2008)** via WLS `fixest::feols`, and (iii) **Staggered static `did2s`** over all available comparable waves (4 waves for `C26`–`C27`; 7 waves for `C28`–`C32`), using the C1 nominal-wave treatment convention, cohort `g_eff`, `treat_on`, and EA $\times$ survey-wave clustering (`cluster_uid`).
-- **Multiple hypothesis testing (`C35`, R `stats::p.adjust()`):** Kept strictly separate from the registered H2/H3 families (`C21`, unaltered). Endpoint DID is the principal exploratory specification (Benjamini–Hochberg across $m = 7$ tests); staggered static `did2s` is supplementary (separate BH across $m = 7$ tests); placebos form a separate diagnostic family (raw and Holm-adjusted p-values across $m = 7$ tests). All seven outcomes are reported regardless of statistical significance.
+- **Estimators and inference:** For each outcome, we estimate (i) **Endpoint DID (2008–2021)** via WLS `fixest::feols`, (ii) **Placebo DID (1997–2008)** via WLS `fixest::feols`, and (iii) **Staggered static BJS** (Borusyak, Jaravel, & Spiess, 2024; exact WLS imputation via `utils/bjs_imputation.R`) over all available comparable waves (4 waves for `C26`–`C27`; 7 waves for `C28`–`C32`), using the C1 nominal-wave treatment convention, cohort `g_eff`, `treat_on`, and EA $\times$ survey-wave clustering (`cluster_uid`).
+- **Multiple hypothesis testing (`C35`, R `stats::p.adjust()`):** Kept strictly separate from the registered H2/H3 families (`C21`, unaltered). Endpoint DID is the principal exploratory specification (Benjamini–Hochberg across $m = 7$ tests); staggered static BJS is supplementary (separate BH across $m = 7$ tests); placebos form a separate diagnostic family (raw and Holm-adjusted p-values across $m = 7$ tests). All seven outcomes are reported regardless of statistical significance.
 
 ```{r}
 #| label: c5b2-estimate-all
@@ -316,13 +316,13 @@ if (file.exists("output/migration/h1_stayer_sensitivity_estimates.csv")) {
 }
 ```
 
-### First-stage support for staggered `did2s`
+### First-stage support for staggered BJS imputation
 
-Before interpreting staggered `did2s` estimates, we verify untreated first-stage support (`treat_on == 0`) across treatment cohorts (`2009`, `2014`, `2015`, `2020`, and `never`) on both the 4-wave (`1997, 2008, 2018, 2021`) and 7-wave estimation samples.
+Before interpreting staggered BJS imputation estimates, we verify untreated first-stage support (`treat_on == 0`) across treatment cohorts (`2009`, `2014`, `2015`, `2020`, and `never`) on both the 4-wave (`1997, 2008, 2018, 2021`) and 7-wave estimation samples.
 
 ```{r}
 #| label: tbl-c5b2-fs-support
-#| tbl-cap: "Untreated first-stage cohort support for staggered static did2s (4-wave and 7-wave samples)"
+#| tbl-cap: "Untreated first-stage cohort support for staggered static BJS imputation (4-wave and 7-wave samples)"
 
 bind_rows(ind_est$first_stage_support, hh_est$first_stage_support) |>
   filter(spec_id %in% c("C26", "C27", "C28", "C29", "C31", "C32")) |>
@@ -340,7 +340,7 @@ bind_rows(ind_est$first_stage_support, hh_est$first_stage_support) |>
   )
 ```
 
-All four treated cohorts have positive untreated first-stage support and full fixed-effect rank in both the 4-wave and 7-wave specifications (zero missing cohorts, zero dropped fixed effects, zero collinear first-stage controls). Nevertheless, cohort `2020` rests on sparse untreated support—only **2 untreated clusters** (`48` women in the 4-wave sample; `55` households in the 7-wave sample)—and cohort `2014` has **5 untreated clusters** in the 4-wave sample (`6` in the 7-wave sample). Staggered `did2s` estimates therefore remain supplementary to the 2008–2021 endpoint DID.
+All four treated cohorts have positive untreated first-stage support and full fixed-effect rank in both the 4-wave and 7-wave specifications (zero missing cohorts, zero dropped fixed effects, zero collinear first-stage controls). Nevertheless, cohort `2020` rests on sparse untreated support—only **2 untreated clusters** (`48` women in the 4-wave sample; `55` households in the 7-wave sample)—and cohort `2014` has **5 untreated clusters** in the 4-wave sample (`6` in the 7-wave sample). Staggered BJS estimates therefore remain supplementary to the 2008–2021 endpoint DID.
 
 ### Individual-level estimates: women aged 15–49 (`C26`–`C28`)
 
@@ -351,7 +351,7 @@ All four treated cohorts have positive untreated first-stage support and full fi
 mht_res$families |>
   filter(unit_level == "women_15_49") |>
   mutate(
-    analysis = factor(analysis, levels = c("Endpoint DID (2008-2021)", "Staggered static did2s", "Placebo DID (1997-2008)")),
+    analysis = factor(analysis, levels = c("Endpoint DID (2008-2021)", "Staggered static BJS", "Placebo DID (1997-2008)")),
     ci_95 = sprintf("[%.3f, %.3f]", conf.low, conf.high)
   ) |>
   arrange(spec_id, analysis) |>
@@ -381,7 +381,7 @@ mht_res$families |>
   )
 ```
 
-Across the two direct in-migration outcomes (`C26`, `C27`) and the residential-separation proxy (`C28`), none of the endpoint, staggered, or placebo estimates are statistically significant at conventional levels either before or after multiple-testing adjustment. In the principal 2008–2021 endpoint specification, recent 5-year in-migration changes by $+0.017$ (SE $0.034$, 95% CI $[-0.050, +0.085]$, raw $p = 0.610$, BH $p = 0.711$; 2008 control mean $0.154$), recent urban-origin in-migration by $-0.012$ (SE $0.018$, 95% CI $[-0.047, +0.023]$, raw $p = 0.495$, BH $p = 0.711$; 2008 control mean $0.032$), and surviving children living elsewhere by $+0.048$ children (SE $0.084$, 95% CI $[-0.118, +0.213]$, raw $p = 0.571$, BH $p = 0.711$; 2008 control mean $0.631$).
+Across the two direct in-migration outcomes (`C26`, `C27`) and the residential-separation proxy (`C28`), endpoint, staggered BJS, and placebo estimates are small relative to their wide confidence intervals before and after multiple-testing adjustment. In the principal 2008–2021 endpoint specification, recent 5-year in-migration changes by $+0.017$ (95% CI $[-0.050, +0.083]$, BH $p = 0.746$; 2008 control mean $0.154$), recent urban-origin in-migration by $-0.012$ (95% CI $[-0.047, +0.022]$, BH $p = 0.746$; 2008 control mean $0.032$), and surviving children living elsewhere by $+0.040$ children (95% CI $[-0.127, +0.207]$, BH $p = 0.746$; 2008 control mean $0.631$).
 
 ### Household-level estimates: demographic composition and temporary absence (`C29`–`C32`)
 
@@ -392,7 +392,7 @@ Across the two direct in-migration outcomes (`C26`, `C27`) and the residential-s
 mht_res$families |>
   filter(unit_level == "household") |>
   mutate(
-    analysis = factor(analysis, levels = c("Endpoint DID (2008-2021)", "Staggered static did2s", "Placebo DID (1997-2008)")),
+    analysis = factor(analysis, levels = c("Endpoint DID (2008-2021)", "Staggered static BJS", "Placebo DID (1997-2008)")),
     ci_95 = sprintf("[%.3f, %.3f]", conf.low, conf.high)
   ) |>
   arrange(spec_id, analysis) |>
@@ -422,7 +422,7 @@ mht_res$families |>
   )
 ```
 
-Household-level demographic and temporary-absence proxies likewise show no statistically significant differences in endpoint, staggered, or placebo models. In the principal 2008–2021 endpoint specification, *de jure* household size changes by $-0.202$ persons (SE $0.233$, 95% CI $[-0.662, +0.258]$, raw $p = 0.388$, BH $p = 0.711$; 2008 control mean $4.98$), working-age adults (15–49) by $+0.008$ (SE $0.091$, raw $p = 0.930$, BH $p = 0.930$), male share among adults 15–49 by $+0.016$ (SE $0.019$, raw $p = 0.398$, BH $p = 0.711$), and temporary absence of usual household members by $-0.026$ (SE $0.033$, raw $p = 0.430$, BH $p = 0.711$).
+Household-level demographic and temporary-absence proxies likewise show imprecise near-zero differences in endpoint, staggered BJS, and placebo models. In the principal 2008–2021 endpoint specification, *de jure* household size changes by $-0.200$ persons (95% CI $[-0.661, +0.261]$, BH $p = 0.746$; 2008 control mean $4.98$), working-age adults (15–49) by $+0.014$ (95% CI $[-0.165, +0.194]$, BH $p = 0.876$), male share among adults 15–49 by $+0.016$ (95% CI $[-0.022, +0.054]$, BH $p = 0.746$), and temporary absence of usual household members by $-0.028$ (95% CI $[-0.093, +0.038]$, BH $p = 0.746$).
 
 ### Multiple-testing summary across the seven-outcome exploratory family (`C35`)
 
@@ -461,7 +461,7 @@ mht_res$families |>
 
 ```{r}
 #| label: fig-c5b2-estimates
-#| fig-cap: "Exploratory endpoint (2008–2021), staggered static (did2s), and placebo (1997–2008) estimates with 95% confidence intervals across all seven migration and demographic outcomes"
+#| fig-cap: "Exploratory endpoint (2008–2021), staggered static (BJS), and placebo (1997–2008) estimates with pointwise 95% confidence intervals across all seven migration and demographic outcomes"
 #| fig-height: 6
 #| fig-width: 8
 
@@ -470,7 +470,7 @@ plot_df <- mht_res$families |>
     panel_group = if_else(grepl("proportion", outcome_units), "Proportions (0–1 scale)", "Counts (persons / children)"),
     analysis = factor(
       analysis,
-      levels = c("Endpoint DID (2008-2021)", "Staggered static did2s", "Placebo DID (1997-2008)")
+      levels = c("Endpoint DID (2008-2021)", "Staggered static BJS", "Placebo DID (1997-2008)")
     ),
     label_short = paste0(spec_id, ": ", outcome_label)
   )
@@ -525,10 +525,10 @@ h1_est$results |>
   )
 ```
 
-Restricting the 2008–2021 H1 endpoint model from the full matched sample (`C01`: $13.05$, SE $6.17$, $p = 0.0356$, $n = 5,130$) to households with complete residence-history information (`C33`: $12.80$, SE $6.54$, $p = 0.0518$, $n = 3,857$) shifts the point estimate by $-0.26$ centile points while widening the standard error because 25% of matched households lack an interviewed woman aged 15–49. Further excluding the 541 households in 2021 with recorded post-2008 female arrivals (`C34`: $12.91$, SE $6.56$, $p = 0.0503$, $n = 3,316$) leaves the point estimate virtually unchanged ($+0.12$ centile points relative to `C33`).
+Restricting the 2008–2021 H1 endpoint model from the full matched sample (`C01`: $+13.0$ centiles, 95% CI $[0.8, 25.1]$, $n = 5,130$) to households with complete residence-history information (`C33`: $+12.7$ centiles, 95% CI $[-0.2, 25.6]$, $n = 3,857$) shifts the point estimate by $-0.3$ centile points while widening the confidence interval because 25% of matched households lack an interviewed woman aged 15–49. Further excluding the 541 households in 2021 with recorded post-2008 female arrivals (`C34`: $+12.9$ centiles, 95% CI $[-0.0, 25.8]$, $n = 3,316$) leaves the point estimate virtually unchanged ($+0.2$ centile points relative to `C33`).
 
 ## Interpretation and limitations
 
-1. **No statistically significant shifts detected—but not evidence of absent migration or displacement.** None of the seven exploratory migration, residential-separation, or household-composition outcomes exhibit statistically significant treatment effects in the endpoint DID (raw $p \in [0.388, 0.930]$, BH-adjusted $p \in [0.711, 0.930]$), staggered `did2s` (raw $p \in [0.224, 0.908]$, BH $p = 0.908$), or placebo DID (raw $p \in [0.278, 0.857]$, Holm $p = 1.000$). However, confidence intervals are wide enough that modest-to-moderate mobility or compositional changes cannot be ruled out statistically (for example, the endpoint 95% CI for recent female in-migration spans $-5.0$ to $+8.5$ percentage points, and for *de jure* household size spans $-0.66$ to $+0.26$ persons).
+1. **No clear shifts detected—but not evidence of absent migration or displacement.** Across all seven exploratory migration, residential-separation, and household-composition outcomes, point estimates are modest and confidence intervals comfortably span zero in the endpoint DID (BH-adjusted $p \in [0.746, 0.876]$), staggered BJS (BH-adjusted $p = 0.931$), and placebo DID (Holm-adjusted $p = 1.000$). However, confidence intervals are wide enough that modest-to-moderate mobility or compositional changes cannot be ruled out statistically (for example, the endpoint 95% CI for recent female in-migration spans $-5.0$ to $+8.3$ percentage points, and for *de jure* household size spans $-0.66$ to $+0.26$ persons).
 2. **Distinct constructs.** Direct individual in-migration (`migrant_recent`, `migrant_recent_urban`) captures recent residential inflows of interviewed women aged 15–49; surviving children living elsewhere (`n_ch_else`) captures within-family residential separation (including schooling, fostering, marriage, and labor mobility); household size, adult count, adult sex share, and temporary absence (`n_dejure`, `n_prime_15_49`, `prop_male_15_49`, `any_absent_dejure`) capture net demographic composition and short-term overnight absence rather than gross migration flows.
 3. **Unobservable whole-household out-migration.** Repeated cross-sections cannot observe households that departed conservation areas completely or measure the pre-departure wealth of displaced households. Combined with the H1 residence-history sensitivity (`C33`–`C34`), the evidence provides no positive indication that the main H1 wealth difference is driven by recorded recent in-migration of women or post-2008 arriving households, while leaving selective whole-household out-migration fundamentally unidentifiable without longitudinal panel data.

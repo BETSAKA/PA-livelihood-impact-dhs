@@ -692,26 +692,33 @@ pa_perm_boundary_checks <- function(dat2, label) {
 # ------------------------------------------------- estimation ------------
 
 pa_perm_fit_static <- function(dat2, yvar) {
-  did2s::did2s(
+  if (!exists("bjs_imputation")) source("utils/bjs_imputation.R")
+  bjs_imputation(
     data = dat2,
     yname = yvar,
-    first_stage = pa_perm_first_stage(),
-    second_stage = ~ i(treat_on, ref = FALSE),
-    treatment = "treat_on",
-    cluster_var = "cluster_uid",
-    weights = "w_all"
+    rhs_controls = paste(pa_perm_controls_pap, collapse = " + "),
+    fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on",
+    g_col = "g_eff",
+    t_col = "DHSYEAR",
+    w_col = "w_all",
+    cluster_col = "cluster_uid"
   )
 }
 
 pa_perm_fit_es <- function(dat2, yvar) {
-  did2s::did2s(
+  if (!exists("bjs_event_study_2yr")) source("utils/bjs_imputation.R")
+  bjs_event_study_2yr(
     data = dat2,
     yname = yvar,
-    first_stage = pa_perm_first_stage(),
-    second_stage = ~ i(rel_year_2yr2, ref = c("-1", "never")),
-    treatment = "treat_on",
-    cluster_var = "cluster_uid",
-    weights = "w_all"
+    rhs_controls = paste(pa_perm_controls_pap, collapse = " + "),
+    fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on",
+    g_col = "g_eff",
+    t_col = "DHSYEAR",
+    bin_col = "rel_year_2yr2",
+    w_col = "w_all",
+    cluster_col = "cluster_uid"
   )
 }
 
@@ -777,8 +784,8 @@ pa_perm_run_models <- function(
         note = paste("NOT ESTIMABLE:", res$error)
       )
     } else {
-      tid <- broom::tidy(res, conf.int = TRUE)
-      nobs <- length(res$residuals)
+      tid <- res$tidy
+      nobs <- res$n_obs
       if (family == "static") {
         tid <- tid |> dplyr::filter(term == "treat_on::1")
       } else {

@@ -533,15 +533,22 @@ es_df <- h1_prim |>
   mutate(
     k = factor(k, levels = names(bin_labels)),
     k_lab = factor(bin_labels[as.character(k)], levels = unname(bin_labels)),
-    period = case_when(
-      k == "-1" ~ "Reference",
-      as.integer(as.character(k)) < -1 ~ "Pre-treatment",
-      TRUE ~ "Post-treatment"
+    period = factor(
+      case_when(
+        k == "-1" ~ "Reference (-2/-1)",
+        as.integer(as.character(k)) < -1 ~ "Pre-treatment (untreated sample vs -2/-1)",
+        TRUE ~ "Post-treatment (BJS vs pooled untreated)"
+      ),
+      levels = c(
+        "Pre-treatment (untreated sample vs -2/-1)",
+        "Reference (-2/-1)",
+        "Post-treatment (BJS vs pooled untreated)"
+      )
     )
   ) |>
   arrange(k)
 
-y_lims_h1 <- c(-26, 40)
+y_lims_h1 <- c(-26, 42)
 
 p5a <- ggplot(h1_headline, aes(x = label, y = estimate, colour = role, shape = role)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#666666", linewidth = 0.45) +
@@ -567,13 +574,24 @@ p5b_top <- ggplot(es_df, aes(x = k_lab, y = estimate, colour = period, shape = p
   ) +
   geom_point(size = 2.8, fill = "white", stroke = 0.85) +
   scale_x_discrete(limits = unname(bin_labels), drop = FALSE) +
-  scale_colour_manual(values = c("Pre-treatment" = "#666666", "Reference" = PAL$dark, "Post-treatment" = PAL$navy)) +
-  scale_shape_manual(values = c("Pre-treatment" = 16, "Reference" = 23, "Post-treatment" = 16)) +
+  scale_colour_manual(values = c(
+    "Pre-treatment (untreated sample vs -2/-1)" = "#666666",
+    "Reference (-2/-1)" = PAL$dark,
+    "Post-treatment (BJS vs pooled untreated)" = PAL$navy
+  ), name = NULL) +
+  scale_shape_manual(values = c(
+    "Pre-treatment (untreated sample vs -2/-1)" = 21,
+    "Reference (-2/-1)" = 23,
+    "Post-treatment (BJS vs pooled untreated)" = 16
+  ), name = NULL) +
   coord_cartesian(ylim = y_lims_h1) +
-  labs(title = "B. Dynamic event study (2-year nominal bins)", x = NULL, y = NULL) +
+  labs(title = "B. Dynamic event study (BJS, 2-year nominal bins; pointwise 95% CIs)", x = NULL, y = NULL) +
   theme_pub(10) +
   theme(
-    legend.position = "none",
+    legend.position = c(0.32, 0.91),
+    legend.background = element_rect(fill = alpha("white", 0.85), colour = NA),
+    legend.text = element_text(size = 7.6),
+    legend.key.height = unit(0.32, "cm"),
     axis.text.x = element_text(size = 8.0),
     plot.margin = margin(5, 5, 1, 5)
   )
@@ -676,7 +694,7 @@ p6a <- ggplot(sens_centiles, aes(x = estimate, y = spec, colour = design, shape 
   coord_cartesian(xlim = c(-18, 28)) +
   labs(
     title = "A. Relative rural wealth rank (centile points, 0-100)",
-    x = "Estimated effect (wealth centile points; 95% cluster-robust CI)",
+    x = "Estimated effect (wealth centile points; pointwise 95% cluster-robust CI)",
     y = NULL, colour = NULL, shape = NULL
   ) +
   theme_pub(9.8) +
@@ -697,7 +715,7 @@ p6b <- ggplot(sens_pooled, aes(x = estimate, y = spec, colour = design, shape = 
   coord_cartesian(xlim = c(-0.25, 0.60)) +
   labs(
     title = "B. Fixed-scale pooled asset indices (separate scale: pooled SD units)",
-    x = "Estimated effect (pooled asset-index standard deviations; 95% CI)",
+    x = "Estimated effect (pooled asset-index standard deviations; pointwise 95% CI)",
     y = NULL, colour = NULL, shape = NULL
   ) +
   theme_pub(9.8) +
@@ -774,7 +792,7 @@ p7a <- ggplot(mig_prop, aes(x = estimate, y = short_lab, colour = design, shape 
   geom_point(size = 2.2, position = pd3) +
   scale_colour_manual(values = c("Endpoint (2008-2021)" = PAL$navy, "Staggered (all waves)" = PAL$orange, "Placebo (1997-2008)" = "#777777")) +
   scale_shape_manual(values = c("Endpoint (2008-2021)" = 16, "Staggered (all waves)" = 18, "Placebo (1997-2008)" = 15)) +
-  labs(title = "A. In-migration & absence shares (percentage points)", x = "Percentage points (95% CI)", y = NULL, colour = NULL, shape = NULL) +
+  labs(title = "A. In-migration & absence shares (percentage points)", x = "Percentage points (pointwise 95% CI)", y = NULL, colour = NULL, shape = NULL) +
   theme_pub(9.5) +
   theme(panel.grid.major.y = element_blank(), legend.position = "top")
 
@@ -784,7 +802,7 @@ p7b <- ggplot(mig_cnt, aes(x = estimate, y = short_lab, colour = design, shape =
   geom_point(size = 2.2, position = pd3) +
   scale_colour_manual(values = c("Endpoint (2008-2021)" = PAL$navy, "Staggered (all waves)" = PAL$orange, "Placebo (1997-2008)" = "#777777")) +
   scale_shape_manual(values = c("Endpoint (2008-2021)" = 16, "Staggered (all waves)" = 18, "Placebo (1997-2008)" = 15)) +
-  labs(title = "B. Out-migration & household size proxies (persons)", x = "Count of persons / children (95% CI)", y = NULL, colour = NULL, shape = NULL) +
+  labs(title = "B. Out-migration & household size proxies (persons)", x = "Count of persons / children (pointwise 95% CI)", y = NULL, colour = NULL, shape = NULL) +
   theme_pub(9.5) +
   theme(panel.grid.major.y = element_blank(), legend.position = "none")
 
@@ -797,7 +815,7 @@ p7c <- ggplot(stayer_df, aes(x = estimate, y = short_lab)) +
   coord_cartesian(xlim = c(-4, 30)) +
   labs(
     title = "C. Descriptive H1 sensitivity: restricting to long-term residents (2008-2021)",
-    x = "Relative rural wealth rank (centile points; 95% CI)", y = NULL
+    x = "Relative rural wealth rank (centile points; pointwise 95% CI)", y = NULL
   ) +
   theme_pub(9.5) +
   theme(panel.grid.major.y = element_blank())
@@ -830,9 +848,9 @@ buf_annot <- buf_comp |>
   mutate(
     subtitle_lab = ifelse(
       is.na(wald_p),
-      sprintf("%s (static: %+.1f, SE %.1f; pre-trend Wald unavailable)", radius, estimate, std.error),
-      sprintf("%s%s  (static: %+.1f, SE %.1f; pre-trend Wald p = %.2f)",
-              radius, ifelse(radius == "10 km", " [primary]", ""), estimate, std.error, wald_p)
+      sprintf("%s (BJS static: %+.2f, 95%% CI [%.2f, %.2f]; pre-trend Wald unavailable)", radius, estimate, conf.low, conf.high),
+      sprintf("%s%s  (BJS static: %+.2f, 95%% CI [%.2f, %.2f]; pre-trend Wald p = %.3f)",
+              radius, ifelse(radius == "10 km", " [primary]", ""), estimate, conf.low, conf.high, wald_p)
     )
   )
 stopifnot(nrow(buf_annot) == 3L, !any(is.na(buf_annot$subtitle_lab)))
@@ -842,24 +860,28 @@ buf_plot_df <- bind_rows(buf_es, buf_ref) |>
   mutate(
     subtitle_lab = factor(subtitle_lab, levels = buf_annot$subtitle_lab),
     k_lab = factor(bin_labels[k], levels = unname(bin_labels)),
-    is_ref = k == "-1"
+    pt_type = case_when(
+      k == "-1" ~ "Reference",
+      as.integer(k) < -1 ~ "Pre-treatment",
+      TRUE ~ "Post-treatment"
+    )
   )
 
 figS2 <- ggplot(buf_plot_df, aes(x = k_lab, y = estimate, colour = radius)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#555555", linewidth = 0.45) +
   geom_vline(xintercept = 5.5, linetype = "dotted", colour = PAL$crimson, linewidth = 0.5) +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0.2, linewidth = 0.55, na.rm = TRUE) +
-  geom_point(aes(shape = is_ref), size = 2.4, fill = "white", stroke = 0.8) +
+  geom_point(aes(shape = pt_type), size = 2.4, fill = "white", stroke = 0.8) +
   scale_x_discrete(limits = unname(bin_labels), drop = FALSE) +
   facet_wrap(~ subtitle_lab, ncol = 1) +
-  scale_colour_manual(values = c("5 km" = PAL$orange, "10 km" = PAL$navy, "15 km" = PAL$teal)) +
-  scale_shape_manual(values = c("FALSE" = 16, "TRUE" = 23)) +
+  scale_colour_manual(values = c("5 km" = PAL$orange, "10 km" = PAL$navy, "15 km" = PAL$teal), guide = "none") +
+  scale_shape_manual(values = c("Pre-treatment" = 21, "Reference" = 23, "Post-treatment" = 16), name = "Component") +
   labs(
     x = "Years relative to earliest legal protection instrument (2-year bins)",
-    y = "Relative rural wealth rank (centile points; 95% CI)"
+    y = "Relative rural wealth rank (centile points; pointwise 95% CI)"
   ) +
   theme_pub(9.8) +
-  theme(legend.position = "none", axis.text.x = element_text(size = 8.2))
+  theme(legend.position = "bottom", axis.text.x = element_text(size = 8.2))
 
 save_pub(figS2, "figS2_buffer_radius_event_study", width = 8.4, height = 6.9)
 
@@ -897,7 +919,7 @@ pS3a <- ggplot(h3_panel_a, aes(x = design, y = estimate, colour = contrast, shap
     "Difference: Strict minus Multiple-use" = PAL$purple
   )) +
   scale_shape_manual(values = c(16, 17, 15)) +
-  labs(title = "A. Pooled static & placebo contrasts", x = NULL, y = "Rural wealth rank (centile points; 95% CI)", colour = NULL, shape = NULL) +
+  labs(title = "A. Pooled static & placebo contrasts", x = NULL, y = "Rural wealth rank (centile points; pointwise 95% CI)", colour = NULL, shape = NULL) +
   theme_pub(9.5) +
   theme(legend.position = "top")
 
@@ -925,7 +947,7 @@ pS3b <- ggplot(h3_dyn_df, aes(x = k_lab, y = estimate, colour = cat_lab, shape =
   labs(
     title = "B. Pooled staggered event study by IUCN category (unestimable strict bins omitted)",
     x = "Years relative to earliest legal protection instrument (2-year bins)",
-    y = "Rural wealth rank (centile points; 95% CI)", colour = NULL, shape = NULL
+    y = "Rural wealth rank (centile points; pointwise 95% CI)", colour = NULL, shape = NULL
   ) +
   theme_pub(9.5) +
   theme(legend.position = "top", axis.text.x = element_text(size = 8.2))
@@ -971,7 +993,7 @@ table2 <- h1_prim |>
                    "C02" = "Placebo 2x2 DID (1997-2008)",
                    "C01" = "Primary 2x2 DID (2008-2021)",
                    "C03" = "Staggered DID (7 waves, 1997-2021)"),
-    Estimator = ifelse(spec_id == "C03", "Gardner two-stage DID (did2s)", "Weighted OLS 2x2 DID"),
+    Estimator = ifelse(spec_id == "C03", "BJS (2024) imputation (didimputation 0.6.0)", "Weighted OLS 2x2 DID"),
     `Fixed effects` = ifelse(spec_id == "C03", "Cohort + survey wave (1st stage)", "Group + post indicators"),
     Estimate = round(estimate, 2),
     SE = round(std.error, 2),

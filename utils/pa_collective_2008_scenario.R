@@ -207,30 +207,35 @@ pa_c2008_build_dat2 <- function() {
 }
 
 pa_c2008_run_estimations <- function(dat2 = NULL, export = TRUE) {
+  if (!exists("bjs_imputation")) source("utils/bjs_imputation.R")
   if (is.null(dat2)) dat2 <- pa_c2008_build_dat2()
   fs_str <- paste(pa_c2008_controls_pap, collapse = " + ")
-  fs <- stats::as.formula(paste("~", fs_str, "| treatment_cohort + DHSYEAR"))
 
-  # 1. Staggered static did2s (H1)
-  m_static <- did2s::did2s(
+  # 1. Staggered static BJS (H1)
+  m_static <- bjs_imputation(
     data = dat2,
     yname = "wealth_centile_rural_weighted",
-    first_stage = fs,
-    second_stage = ~ i(treat_on, ref = FALSE),
-    treatment = "treat_on",
-    cluster_var = "cluster_uid",
-    weights = "w_all"
+    rhs_controls = fs_str,
+    fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on",
+    g_col = "g_eff",
+    t_col = "DHSYEAR",
+    w_col = "w_all",
+    cluster_col = "cluster_uid"
   )
 
-  # 2. Staggered event study did2s (H1, 2-yr bins)
-  m_es <- did2s::did2s(
+  # 2. Staggered event study BJS (H1, 2-yr bins)
+  m_es <- bjs_event_study_2yr(
     data = dat2,
     yname = "wealth_centile_rural_weighted",
-    first_stage = fs,
-    second_stage = ~ i(rel_year_2yr2, ref = c("-1", "never")),
-    treatment = "treat_on",
-    cluster_var = "cluster_uid",
-    weights = "w_all"
+    rhs_controls = fs_str,
+    fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on",
+    g_col = "g_eff",
+    t_col = "DHSYEAR",
+    bin_col = "rel_year_2yr2",
+    w_col = "w_all",
+    cluster_col = "cluster_uid"
   )
 
   # 3. Clean pre->post 2x2 DID (DHS 1997 -> DHS 2021, since DHS 2008 is post-onset)
@@ -248,16 +253,16 @@ pa_c2008_run_estimations <- function(dat2 = NULL, export = TRUE) {
   n_cl_97_21 <- dplyr::n_distinct(d_97_21$cluster_uid)
 
   res_export <- dplyr::bind_rows(
-    broom::tidy(m_static, conf.int = TRUE) |>
+    m_static$tidy |>
       dplyr::filter(term == "treat_on::1") |>
       dplyr::mutate(
         spec_id = "C14b",
-        analysis = "Collective 2008 order (V3a) - staggered static did2s",
+        analysis = "Collective 2008 order (V3a) - staggered static BJS",
         row_type = "effect",
-        estimator = "Gardner did2s two-stage (controls_pap)",
-        inference = "EA x survey-wave clusters; did2s two-stage-corrected variance",
-        n_obs = as.integer(stats::nobs(m_static)),
-        n_clusters = as.integer(n_cl_all)
+        estimator = "BJS (2024) WLS imputation (controls_pap)",
+        inference = "BJS Theorem 3 conservative EA x wave clustered SE",
+        n_obs = as.integer(m_static$n_obs),
+        n_clusters = as.integer(m_static$n_clusters)
       ),
     broom::tidy(m_2x2_97_21, conf.int = TRUE) |>
       dplyr::filter(term == "treat_post") |>
@@ -266,20 +271,28 @@ pa_c2008_run_estimations <- function(dat2 = NULL, export = TRUE) {
         analysis = "Collective 2008 order (V3a) - 2x2 DID (1997-2021)",
         row_type = "effect",
         estimator = "WLS feols 2x2 (controls_pap)",
-        inference = "EA x survey-wave clusters",
+        inference = "EA x survey-wave clusters (t-dist)",
         n_obs = as.integer(stats::nobs(m_2x2_97_21)),
         n_clusters = as.integer(n_cl_97_21)
       ),
-    broom::tidy(m_es, conf.int = TRUE) |>
-      dplyr::filter(grepl("^rel_year_2yr2::", term)) |>
+    m_es$tidy |>
+      dplyr::select(-dplyr::any_of("k")) |>
       dplyr::mutate(
         spec_id = "C14b",
-        analysis = "Collective 2008 order (V3a) - staggered event study (2-yr bins)",
+        analysis = "Collective 2008 order (V3a) - staggered event study BJS (2-yr bins)",
         row_type = "effect_dynamic",
-        estimator = "Gardner did2s two-stage (controls_pap)",
-        inference = "EA x survey-wave clusters; did2s two-stage-corrected variance",
-        n_obs = as.integer(stats::nobs(m_es)),
-        n_clusters = as.integer(n_cl_all)
+        estimator = dplyr::if_else(
+          component == "pretrend_untreated",
+          "BJS Sec. 4.3 separate untreated pre-trend WLS (controls_pap)",
+          "BJS (2024) WLS imputation (controls_pap)"
+        ),
+        inference = dplyr::if_else(
+          component == "pretrend_untreated",
+          "EA x survey-wave clusters on untreated sample (t-dist)",
+          "BJS Theorem 3 conservative EA x wave clustered SE"
+        ),
+        n_obs = as.integer(dplyr::if_else(component == "pretrend_untreated", m_es$n_obs_pre, m_es$n_obs)),
+        n_clusters = as.integer(dplyr::if_else(component == "pretrend_untreated", m_es$n_clusters_pre, m_es$n_clusters))
       )
   ) |>
     dplyr::mutate(

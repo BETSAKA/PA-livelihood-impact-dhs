@@ -1,6 +1,7 @@
-# Assignment C4: pooled H3; shared by chapter 07 and the independent driver.
+# Assignment C4: pooled H3; shared by chapter 08 and the independent driver.
 # Household data/model objects are saved only in the ignored private_C4 directory.
 source("utils/pa_iucn_categories.R")
+if (!exists("bjs_imputation")) source("utils/bjs_imputation.R")
 
 # Pure plot builders taking only tiny aggregate data frames so saveRDS()
 # never serializes parent-frame household microdata via ggplot layer closures.
@@ -64,10 +65,10 @@ c4_meta <- function(m, d, spec, analysis, estimator, formula_text) {
     inference = if (estimator == "pooled WLS") {
       "EA x wave clustered; fixest default SSC"
     } else {
-      "did2s two-stage-adjusted EA x wave covariance"
+      "BJS (2024) conservative EA x wave clustered covariance"
     },
     formula = formula_text,
-    n_obs = nobs(m),
+    n_obs = if (inherits(m, "bjs_imputation")) m$n_obs else nobs(m),
     n_clusters = n_distinct(d$cluster_uid),
     n_strict_eas = n_distinct(d$cluster_uid[d$category == "Strict"]),
     n_multi_eas = n_distinct(d$cluster_uid[d$category == "Multi"]),
@@ -310,24 +311,59 @@ c4_write_endpoint <- function(x) {
   )
 }
 
-# Independent dense two-stage influence-function check; no second-stage-only VCOV.
-c4_two_stage_check <- function(d, X1, X2, m) {
-  w <- d$w_all; y <- d$wealth_centile_rural_weighted; u <- d$treat_on == 0
-  X1 <- sweep(X1, 2, sqrt(colSums(X1[u, , drop = FALSE]^2 * w[u])), "/")
-  b1 <- lm.wfit(X1[u, , drop = FALSE], y[u], w[u])$coefficients
-  e1 <- y - drop(X1 %*% b1)
-  b2 <- lm.wfit(X2, e1, w)$coefficients
-  e2 <- e1 - drop(X2 %*% b2)
-  A <- solve(crossprod(X2 * sqrt(w)))
-  C <- crossprod(X2 * w, X1) %*% solve(crossprod(X1[u, , drop = FALSE] * sqrt(w[u])))
-  S <- X2 * (w * e2) - (X1 %*% t(C)) * (w * e1 * u)
-  Sg <- rowsum(S, d$cluster_uid, reorder = FALSE)
-  Vind <- A %*% crossprod(Sg) %*% A
-  errb <- max(abs(b2 - coef(m))); errv <- max(abs(Vind - vcov(m)))
-  stopifnot(errb < 1e-6, errv < 1e-5)
-  data.frame(max_coef_error = errb, max_two_stage_vcov_error = errv,
-    covariance = "cluster sums of full two-stage influence functions; no added SSC")
+# Independent dense BJS WLS check: verify exact linear weights, pkg SE match & full VCOV
+c4_bjs_check <- function(m_bjs) {
+  stopifnot(
+    inherits(m_bjs, "bjs_imputation"),
+    m_bjs$v_star_max_ortho < 1e-8,
+    m_bjs$est_identity_err < 1e-6,
+    m_bjs$se_diff_vs_pkg < 1e-7,
+    all(is.finite(m_bjs$vcov))
+  )
+  data.frame(
+    max_coef_error = m_bjs$est_identity_err,
+    max_ortho_error = m_bjs$v_star_max_ortho,
+    max_se_diff_vs_pkg = m_bjs$se_diff_vs_pkg,
+    didimputation_version = m_bjs$didimputation_version,
+    singleton_treated_cells = paste(m_bjs$singleton_treated_cells, collapse = ";"),
+    covariance = "BJS (2024) Theorem 3 conservative cluster-robust covariance (didimputation 0.6.0)",
+    stringsAsFactors = FALSE
+  )
 }
+
+c4_export_bjs <- function(m_bjs, d, spec, analysis, terms, estimator, formula_text) {
+  stopifnot(inherits(m_bjs, "bjs_imputation"), all(terms %in% names(m_bjs$coef)))
+  base <- m_bjs$tidy |>
+    mutate(row_type = "coefficient", df = NA_real_) |>
+    select(term, row_type, estimate, std.error, df, statistic, p.value, conf.low, conf.high)
+  ctr <- bjs_contrast(m_bjs, terms, c(1, -1), label = "Strict - Multi") |>
+    mutate(row_type = "contrast", df = NA_real_) |>
+    select(term, row_type, estimate, std.error, df, statistic, p.value, conf.low, conf.high)
+  # Independent scalar covariance identity for the contrast
+  V <- m_bjs$vcov
+  stopifnot(isTRUE(all.equal(
+    ctr$std.error^2,
+    V[terms[1], terms[1]] + V[terms[2], terms[2]] - 2 * V[terms[1], terms[2]],
+    tolerance = 1e-10
+  )))
+  base <- bind_rows(base, ctr)
+  base$effect <- ifelse(
+    base$term == terms[1],
+    "Strict vs common controls",
+    ifelse(
+      base$term == terms[2],
+      "Multi vs common controls",
+      "Strict - Multi"
+    )
+  )
+  base$p_BH <- NA_real_
+  base$adjust_family <- "outside endpoint families"
+  bind_cols(
+    c4_meta(m_bjs, d, spec, analysis, estimator, formula_text)[rep(1, nrow(base)), ],
+    base
+  )
+}
+
 c4_staggered <- function(x) {
   d <- x$data
   d$strict_base <- as.integer(d$category == "Strict")
@@ -341,8 +377,8 @@ c4_staggered <- function(x) {
   # Cohort FE already span eventual treated vs never membership. The extra strict
   # indicator identifies the strict/multi baseline difference within cohort 2015.
   # This is the full identified span of category + cohort + wave, not a dropped FE.
-  fs <- as.formula(paste("~", paste(c(x$controls, "strict_base"), collapse = " + "),
-    "| treatment_cohort + DHSYEAR"))
+  rhs_fs <- paste(c(x$controls, "strict_base"), collapse = " + ")
+  fs <- as.formula(paste("~", rhs_fs, "| treatment_cohort + DHSYEAR"))
   f1 <- as.formula(paste("wealth_centile_rural_weighted", paste(deparse(fs), collapse = " ")))
   X1 <- model.matrix(as.formula(paste("~",
     paste(c(x$controls, "strict_base", "treatment_cohort", "factor(DHSYEAR)"), collapse = " + "))), d)
@@ -363,22 +399,32 @@ c4_staggered <- function(x) {
     rank = rank, columns = ncol(X0), n_predictions = sum(is.finite(pred)),
     n_missing_predictions = sum(!is.finite(pred)), formula = paste(deparse(fs), collapse = " "))
   write_csv(rank_report, "output/diagnostics/h3_first_stage_rank.csv")
-  m <- did2s(data = d, yname = "wealth_centile_rural_weighted",
-    first_stage = fs, second_stage = ~ on_strict + on_multi,
-    treatment = "treat_on", cluster_var = "cluster_uid", weights = "w_all")
-  stopifnot(nobs(m) == nrow(d), identical(names(coef(m)), c("on_strict", "on_multi")))
-  validation <- c4_two_stage_check(d, X1, as.matrix(d[c("on_strict", "on_multi")]), m)
-  validation$analysis <- "staggered static"
-  r <- c4_export(m, d, "C20", "staggered static", c("on_strict", "on_multi"),
-    "pooled did2s", paste("first:", paste(deparse(fs), collapse = " "),
-      "; second:", paste(deparse(formula(m)), collapse = " ")))
+
+  # Pooled BJS static imputation with joint (on_strict, on_multi) covariance
+  m <- bjs_imputation(
+    data = d, yname = "wealth_centile_rural_weighted",
+    rhs_controls = rhs_fs, fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on", g_col = "g_eff", t_col = "DHSYEAR",
+    w_col = "w_all", cluster_col = "cluster_uid",
+    wtr_cols = c("on_strict", "on_multi"),
+    term_names = c("on_strict", "on_multi")
+  )
+  stopifnot(m$n_obs == nrow(d), identical(names(m$coef), c("on_strict", "on_multi")))
+  validation <- c4_bjs_check(m)
+  validation$analysis <- "staggered static (BJS)"
+  r <- c4_export_bjs(m, d, "C20", "staggered static", c("on_strict", "on_multi"),
+    "pooled BJS imputation", paste("first:", paste(deparse(fs), collapse = " "),
+      "; targets: on_strict, on_multi"))
   x$models$static <- m; x$models$first_stage <- m1; x$samples$static <- d
   x$results <- bind_rows(x$results, r)
-  x$checks <- bind_rows(x$checks, c4_check(TRUE, "first stage full rank with category baseline adjustment"),
+  x$checks <- bind_rows(x$checks,
+    c4_check(TRUE, "first stage full rank with category baseline adjustment"),
     c4_check(TRUE, "all first-stage predictions available"),
-    c4_check(TRUE, "static full two-stage covariance independently reproduced"))
+    c4_check(TRUE, "static BJS exact WLS linear weights and full covariance verified"))
 
-  # Existing two-year dynamic analysis retained only on supported category/bin cells.
+  # Dynamic 2-year binned event study under BJS:
+  #   - Post-treatment bins (k >= 0): exact BJS WLS imputation with full covariance
+  #   - Pre-treatment leads (k < -1, ref = -1): separate untreated-sample WLS (BJS Sec. 4.3)
   support <- c4_counts(d[d$category != "Control", ], c("category", "rel_year_2yr")) |>
     mutate(category = as.character(category)) |>
     tidyr::complete(category = c("Strict", "Multi"), rel_year_2yr = -5:5,
@@ -395,42 +441,97 @@ c4_staggered <- function(x) {
     d[[supported$term[j]]] <- as.integer(d$category == supported$category[j] &
       !is.na(d$rel_year_2yr) & d$rel_year_2yr == supported$rel_year_2yr[j])
   }
-  X2 <- as.matrix(d[supported$term])
-  stopifnot(qr(X2)$rank == ncol(X2), all(X2[d$category == "Control", ] == 0))
-  ss <- reformulate(supported$term, intercept = FALSE)
-  es <- did2s(data = d, yname = "wealth_centile_rural_weighted", first_stage = fs,
-    second_stage = ss, treatment = "treat_on", cluster_var = "cluster_uid", weights = "w_all")
-  stopifnot(nobs(es) == nrow(d), setequal(names(coef(es)), supported$term))
-  ve <- c4_two_stage_check(d, X1, X2, es); ve$analysis <- "staggered dynamic"
+
+  supp_pre  <- supported |> filter(rel_year_2yr < -1)
+  supp_post <- supported |> filter(rel_year_2yr >= 0)
+
+  # (a) BJS post-treatment horizons
+  es_post <- bjs_imputation(
+    data = d, yname = "wealth_centile_rural_weighted",
+    rhs_controls = rhs_fs, fe_vars = c("treatment_cohort", "DHSYEAR"),
+    treat_col = "treat_on", g_col = "g_eff", t_col = "DHSYEAR",
+    w_col = "w_all", cluster_col = "cluster_uid",
+    wtr_cols = supp_post$term, term_names = supp_post$term
+  )
+  ve <- c4_bjs_check(es_post); ve$analysis <- "staggered dynamic post (BJS)"
   validation <- bind_rows(validation, ve)
-  # Export every cell, including missing bins as NA and reference bins as NA,
-  # so neither a missing bin nor an omitted reference is portrayed as an estimate.
-  td <- broom::tidy(es, conf.int = TRUE)
-  dynamic <- support |> left_join(supported |> select(category, rel_year_2yr, term),
-    by = c("category", "rel_year_2yr")) |> left_join(td, by = "term")
+
+  # (b) BJS separate untreated-sample pre-trend regression (omitting -1 in each category)
+  f_pre <- as.formula(paste(
+    "wealth_centile_rural_weighted ~",
+    paste(c(supp_pre$term, rhs_fs), collapse = " + "),
+    "| treatment_cohort + DHSYEAR"
+  ))
+  es_pre <- feols(f_pre, data = d[u, ], weights = ~w_all, cluster = ~cluster_uid)
+  td_pre <- broom::tidy(es_pre, conf.int = TRUE) |>
+    filter(term %in% supp_pre$term) |>
+    mutate(component = "pretrend_untreated")
+  td_post <- es_post$tidy |>
+    mutate(component = "post_imputation")
+  td_all <- bind_rows(td_pre, td_post)
+
+  dynamic <- support |>
+    left_join(supported |> select(category, rel_year_2yr, term), by = c("category", "rel_year_2yr")) |>
+    left_join(td_all, by = "term") |>
+    mutate(
+      component = case_when(
+        rel_year_2yr == -1 ~ "reference",
+        n_households == 0 ~ "unestimable",
+        TRUE ~ component
+      )
+    )
+
+  # Category contrasts (Strict - Multi) per bin using exact full covariance
   contrast_rows <- lapply(setdiff(-5:5, -1), function(k) {
-    tt <- supported$term[match(paste(c("Strict","Multi"), k),
+    tt <- supported$term[match(paste(c("Strict", "Multi"), k),
       paste(supported$category, supported$rel_year_2yr))]
-    if (anyNA(tt)) return(data.frame(category = "Strict - Multi", rel_year_2yr = k,
-      status = "unestimable: at least one category has no observations", estimate = NA_real_,
-      std.error = NA_real_, conf.low = NA_real_, conf.high = NA_real_, p.value = NA_real_))
-    rr <- c4_export(es, d, "C20", "dynamic", tt, "pooled did2s", paste(deparse(ss), collapse = " "))
-    rr <- rr[rr$row_type == "contrast", ]
-    data.frame(category = "Strict - Multi", rel_year_2yr = k,
-      status = if (any(support$n_eas[support$rel_year_2yr == k] < 5)) "estimable: sparse (<5 EA-wave clusters)" else "estimable",
+    if (anyNA(tt)) {
+      return(data.frame(
+        category = "Strict - Multi", rel_year_2yr = k,
+        status = "unestimable: at least one category has no observations",
+        component = "unestimable",
+        estimate = NA_real_, std.error = NA_real_, conf.low = NA_real_,
+        conf.high = NA_real_, p.value = NA_real_, stringsAsFactors = FALSE
+      ))
+    }
+    st_lbl <- if (any(support$n_eas[support$rel_year_2yr == k] < 5)) {
+      "estimable: sparse (<5 EA-wave clusters)"
+    } else {
+      "estimable"
+    }
+    if (k >= 0) {
+      rr <- bjs_contrast(es_post, tt, c(1, -1), label = "Strict - Multi")
+      comp <- "post_imputation"
+    } else {
+      rr <- c4_export(es_pre, d[u, ], "C20", "dynamic pre", tt, "pooled WLS",
+                      paste(deparse(f_pre), collapse = " "))
+      rr <- rr[rr$row_type == "contrast", ]
+      comp <- "pretrend_untreated"
+    }
+    data.frame(
+      category = "Strict - Multi", rel_year_2yr = k, status = st_lbl, component = comp,
       estimate = rr$estimate, std.error = rr$std.error, conf.low = rr$conf.low,
-      conf.high = rr$conf.high, p.value = rr$p.value)
+      conf.high = rr$conf.high, p.value = rr$p.value, stringsAsFactors = FALSE
+    )
   })
   dynamic <- bind_rows(dynamic, bind_rows(contrast_rows))
-  dynamic$spec_id <- "C20"; dynamic$analysis <- "supplementary dynamic"
+  dynamic$spec_id <- "C20"; dynamic$analysis <- "supplementary dynamic (BJS)"
   dynamic$p_BH <- NA_real_; dynamic$adjust_family <- "outside endpoint families"
   dynamic$first_stage <- paste(deparse(fs), collapse = " ")
-  dynamic$second_stage <- paste(deparse(formula(es)), collapse = " ")
-  dynamic$n_obs <- nobs(es); dynamic$n_clusters <- n_distinct(d$cluster_uid)
-  dynamic$weight_scheme <- "original w_all"; dynamic$inference <- "did2s two-stage-adjusted EA x wave covariance"
-  x$models$dynamic <- es; x$dynamic <- dynamic; x$staggered_validation <- validation
-  x$checks <- bind_rows(x$checks, c4_check(TRUE, "dynamic reference support in both categories"),
-    c4_check(TRUE, "dynamic two-stage covariance independently reproduced"),
+  dynamic$second_stage <- paste("post BJS:", paste(supp_post$term, collapse = " + "),
+                                "; pre untreated:", paste(supp_pre$term, collapse = " + "))
+  dynamic$n_obs <- es_post$n_obs; dynamic$n_clusters <- n_distinct(d$cluster_uid)
+  dynamic$weight_scheme <- "original w_all"
+  dynamic$inference <- ifelse(
+    dynamic$component == "pretrend_untreated",
+    "BJS Sec. 4.3 separate untreated WLS (EA x wave clustered)",
+    "BJS (2024) Theorem 3 conservative EA x wave clustered covariance"
+  )
+  x$models$dynamic <- es_post; x$models$dynamic_pre <- es_pre
+  x$dynamic <- dynamic; x$staggered_validation <- validation
+  x$checks <- bind_rows(x$checks,
+    c4_check(TRUE, "dynamic reference support in both categories"),
+    c4_check(TRUE, "dynamic BJS post covariance and untreated pre-trends verified"),
     c4_check(TRUE, "all reported contrasts use full covariance"))
   write_csv(x$checks, "output/diagnostics/h3_validation_summary.csv")
   write_csv(validation, "output/diagnostics/h3_staggered_validation.csv")
@@ -439,7 +540,7 @@ c4_staggered <- function(x) {
   write_csv(dynamic, "output/main_results/h3_pa_type_event_study.csv")
   saveRDS(gt::gt(r |> select(effect, estimate, std.error, conf.low, conf.high, p.value, n_obs, n_clusters)),
     "paper/tables/h3_staggered_static_tb.rds")
-  saveRDS(gt::gt(dynamic |> select(category, rel_year_2yr, status, estimate, std.error, conf.low, conf.high, p.value)),
+  saveRDS(gt::gt(dynamic |> select(category, rel_year_2yr, status, component, estimate, std.error, conf.low, conf.high, p.value)),
     "paper/tables/h3_event_study_table.rds")
   p <- build_h3_event_study_plot(filter(dynamic, is.finite(estimate)))
   saveRDS(p, "paper/figures/h3_event_study_plot.rds")
