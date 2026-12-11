@@ -671,14 +671,10 @@ tm_shape(ns_wgs) +
     type = "polygons",
     fill = c("darkgreen", "orange"),
     border.col = c("black", "darkorange3"),
-    labels = c("Rivière Nosivolo (AP)", "Buffer d'exposition potentiel de 10 km")
+    labels = c("Rivière Nosivolo (PA)", "10km buffer")
   ) +
-  tm_title("Rivière Nosivolo (WDPAID 555697874) et buffer de 10 km",
-           size = 0.9, fontface = "bold") +
   tm_compass(type = "arrow", position = c("RIGHT", "TOP"), size = 0.8) +
   tm_scalebar(position = c("LEFT", "BOTTOM")) +
-  tm_credits("Source : dynamic conservation boundaries (dynamic_wdpa.gpkg) ; calculs en EPSG:29702.",
-             position = c("LEFT", "BOTTOM"), size = 0.5) +
   tm_layout(legend.position = tm_pos_in("left", "top"))
 
 # Vignette de situation (contour national + emprise de l'empreinte)
@@ -687,7 +683,7 @@ map_locator <- tm_shape(contour_mada) +
   tm_polygons(fill = "grey95", col = "grey40", lwd = 0.5) +
 tm_shape(ns_bbox_wgs) +
   tm_borders(col = "red", lwd = 1.2) +
-  tm_layout(title = "Situation", title.size = 0.7, frame = FALSE)
+  tm_layout(frame = FALSE)
 
 map_nosivolo <- tmap_arrange(map_ns, map_locator, ncol = 2,
                              widths = c(0.78, 0.22))
