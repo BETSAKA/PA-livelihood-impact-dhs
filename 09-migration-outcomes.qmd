@@ -1,0 +1,534 @@
+---
+output: typst
+editor_options: 
+  chunk_output_type: console
+---
+
+# Migration outcomes: household mobility and residential separation {#sec-migration}
+
+## Motivation
+
+In the pre-analysis plan, migration was excluded from the control vector because mobility can be affected both by protected-area (PA) creation and by changes in local living standards, making it a potential mediator or collider rather than a valid baseline control. Instead, migration and household demographic shifts are examined as outcomes and mechanisms to evaluate a central competing explanation for a positive conservation wealth effect: whether PA creation altered local population composition through selective in-migration of wealthier newcomers or selective departure of poorer residents, rather than improving the livelihoods of original residents [@Jones2018].
+
+Because repeated cross-sectional DHS, MIS, and MICS surveys do not follow households longitudinally, we explicitly separate three tiers of evidence:
+
+1. **Direct individual in-migration measures** (4 waves: 1997, 2008, 2018, 2021): derived from women's continuous duration of residence in the current locality (`v104` in DHS; `WB15` in MICS) and previous place of residence (`s104` in 1997; `v105` in 2008 and 2021; `WB16A`/`WB17` in 2018). Rather than lifetime ever-migrated status—which mixes moves occurring decades before PA creation with post-treatment inflows—the prioritized indicators focus on **recent in-migration** (arrived within 5 years) and **recent urban-origin in-migration**.
+2. **Residential separation proxies** (all 7 waves for summary counts; 4 waves for age-specific separation): surviving biological children of resident mothers living elsewhere (`v204 + v205` in DHS/MIS; `CM6 + CM7` in MICS 2018), supplemented descriptively by age-specific child residence (`BR` `b9`; `bh.sav` `BH7`) and MICS 2018 parental-migration modules (`HL15`, `HL19`, `HL20A`, `HL20BB`).
+3. **Household demographic and temporary-absence proxies** (**all 7 waves** for 100% of matched households via `PR` and `hl.sav`): *de jure* household size, working-age adult counts (ages 15–49), adult sex composition, and temporary absence of usual household members (`hv102 == 1 & hv103 == 0` in DHS/MIS; `HL7 == 2` in MICS 2018).
+
+**Identification boundaries.** Repeated cross-sections cannot directly observe **whole-household out-migration** (households that completely exited a cluster vanish from the sampling frame) or the **pre-displacement wealth of departed households**. Temporary-absence indicators are also sensitive to survey fieldwork timing across waves. Household residence-history indicators are used below for a complementary H1 sensitivity restricted to long-term resident households; however, conditioning on post-treatment residence status does **not** identify a causal effect on stayers because stayer selection may itself respond to treatment.
+
+## Variable definitions, coverage, and comparability
+
+| Construct | Epistemic tier | Source & variables | Waves covered | Denominator / comparability notes |
+|---|---|---|---|---|
+| Recent in-migration ($\le 5$ yrs) | Direct migration | `IR` `v104` (1997, 2008, 2021); `wm` `WB15` (2018) | 4 waves (1997, 2008, 2018, 2021) | Non-visitor rural women 15–49 with known duration (`95` = lifelong resident; `96` visitor and `97–99`/NA excluded). Absent (`NA`) in MIS 2011–2016. MICS `WB15` yields lower lifelong-residence shares and has no `96` visitor code. |
+| Recent urban-origin migration | Direct migration | `1997`: `s104`; `2008/2021`: `v105`; `2018`: `WB16A` + `WB17` | 4 waves (1997, 2008, 2018, 2021) | Defined over all eligible non-visitor women (not migrants only); recent movers with missing origin (`2` in 1997, `2` in 2008) strictly coded `NA`, never `0`. `1997` uses `s104` (`v105` is `NA`; `s104 == 3` *chef-lieu de firaisana* coded rural); `2018` `WB17 == 96` captures abroad. |
+| Surviving children living elsewhere | Residential separation | `IR` `v204 + v205` (DHS/MIS); `wm` `CM6 + CM7` (MICS) | **All 7 waves** (1997–2021) | Count (`n_ch_else`) over all interviewed women 15–49; childless women (`ceb == 0`) coded `0` (distinct from missing fertility info, of which there are `0` cases). Exact `CEB == home + elsewhere + dead` identity for 100% of women (handling MICS `CM1`/`CM5` skip patterns). Binary `any_ch_else` and conditional `share_ch_else` retained descriptively. |
+| Household size, working-age adults & sex composition | Demographic proxy | `PR` `hv102`, `hv104`, `hv105`; `hl` `HL4`, `HL6` | **All 7 waves** (1997–2021) | Covers **100% of matched households** (`11,214` HHs), including the 21.7%–27.0% of HHs without an interviewed woman 15–49. `prop_male_15_49` is strictly `NA` when `n_prime_15_49 == 0` (`1,229` HHs across 7 waves). |
+| Temporary absence of usual HH members | Temporary-absence proxy | `PR` `hv102 == 1 & hv103 == 0`; `hl` `HL7 == 2` | **All 7 waves** (1997–2021) | Denominator: matched HHs with `n_dejure > 0` (`1` visitor-only HH in 2008 coded `NA`). Sensitive to fieldwork months (MIS Mar–Jul; MICS Aug–Nov; 2008 DHS Jan–Jul & Dec). |
+| Age-specific child separation | Residential separation (descriptive) | `BR` `b8`, `b9`; `bh` `BH6`, `BH7` | 4 waves (1997, 2008, 2018, 2021) | Surviving children (`b5 == 1` / `BH5 == 1`) grouped as `0-4`, `5-14`, `15-17`, `18+`. Descriptive only. |
+| Previous region of residence | Origin detail (descriptive) | `wm` `WB17` vs `HH7` (2018); `IR` `v105a` vs `v024` (2021) | 2 waves (2018, 2021) | Ever-movers (`migrant_ever == 1`): same region, other region, Antananarivo (`v105a == 10`), abroad (`96`). Descriptive only. |
+| MICS parental migration | Child fostering (descriptive) | `hl` `HL12–HL20A`, `HL20BB` | 1 wave (2018) | Children 0–17 (`HL11 == 1`) living apart from living biological parents and parental-migration reason (`HL20BB == "B"`). Descriptive only. |
+
+### Sample, weighting, and covariate conventions
+
+- **Individual-level sample (`IR` + `wm.sav`):** Restricted strictly to **women aged 15–49** across all waves to preserve intertemporal comparability; men and women are **not** pooled (1997 DHS-III has no men's file; 2008 and 2021 `MR` cover ages 15–59 whereas MICS `mn.sav` covers 15–49; `MR` subsamples roughly half of households). In MICS 2018, only completed individual interviews (`WM17 == 1`) within completed household interviews (`HH46 == 1`, enforced upstream in the matched spine) are retained.
+- **Cross-wave wording and eligibility differences:** Duration of residence uses `v104` in DHS (1997, 2008, 2021) and `WB15` in MICS 2018 (absent in MIS 2011, 2013, 2016). DHS `v104` distinguishes visitors (`96`) from usual residents, whereas MICS `WB15` has no visitor code (`0.0%` visitors vs. `0.24%–1.20%` in DHS) and yields a lower share reporting lifelong residence (`59.5%` in 2018 vs. `70.8%` in 2008 and `70.5%` in 2021). For previous place of residence, 1997 DHS-III populates `s104` (while `v105` is `NA`), 2008 and 2021 DHS populate `v105`, and MICS 2018 separates urban/rural type (`WB16A`) from region/abroad (`WB17 == 96`). In household rosters, DHS/MIS `PR` records both usual (*de jure*, `hv102 == 1`) and *de facto* (`hv103 == 1`) members, whereas MICS `hl.sav` enumerates usual household members only and records overnight absence via `HL7 == 2`.
+- **Weights:** Individual-level outcomes (`IR`, `wm.sav`, `BR`, `bh.sav`) use individual survey weights multiplied by household matching weights (`w_ind = w_ind_svy * w_match`, where `w_ind_svy = v005 / 1e6` in DHS/MIS and `wmweight` in MICS 2018), without sex-specific renormalization. Birth-history records inherit the mother's individual survey weight (verified identical to `IR` `v005` and `wm.sav` `wmweight` with zero discrepancy) multiplied by `w_match`. Household-level outcomes (`PR`, `hl.sav`, and H1 stayer-sensitivity indicators) use household survey weights multiplied by matching weights (`w_all = w_svy * w_match`) from `utils/weights_load_matched.R` (`10km`, `original`).
+- **Regression covariates:** All C5b-2 regressions follow the PAP control specification with prior-year SPEI only (`spei_wc_n_1`), household-head sex (`hv219`) and age (`hv220`), and the five static 2000 matching covariates (`treecover_area_2000`, `slope_2000`, `elevation_2000`, `population_count_2000`, `traveltime_2000_2000`), plus respondent age (`v012`) for individual-level regressions. Respondent education is excluded.
+
+
+## Data construction and validation (C5b-1)
+
+All data loading, variable recoding, weighting, and integrity checks are centralized in `utils/migration_build_outcomes.R`, and all econometric estimation and multiple-testing helpers are centralized in `utils/migration_estimate_models.R`.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(haven)
+library(sf)
+library(gt)
+library(fixest)
+library(did2s)
+library(broom)
+
+options(scipen = 999)
+source("utils/migration_build_outcomes.R")
+source("utils/migration_estimate_models.R")
+```
+
+```{r}
+#| label: load-and-build-outcomes
+
+matched_spine <- load_matched_spine_10km()
+mig_women     <- build_migration_women_15_49(matched_spine)
+br_desc       <- build_descriptive_birth_history(matched_spine)
+hh_roster     <- build_household_roster_outcomes(matched_spine)
+mics_parental <- build_descriptive_mics_parental(matched_spine)
+hh_stayer     <- build_household_stayer_indicators(matched_spine, mig_women)
+```
+
+```{r}
+#| label: validate-outcomes
+
+# 1. Spine and household roster 1:1 coverage across all 7 waves
+stopifnot(
+  nrow(matched_spine) == 11214L,
+  nrow(hh_roster) == nrow(matched_spine),
+  nrow(hh_stayer) == nrow(matched_spine),
+  all(is.finite(matched_spine$w_all) & matched_spine$w_all > 0)
+)
+
+# 2. Women 15-49 eligibility, weights, origin missingness, and exact CEB identity
+mw4_chk <- mig_women |> filter(DHSYEAR %in% MIGRATION_DIRECT_WAVES)
+stopifnot(
+  all(mig_women$v012 >= 15 & mig_women$v012 <= 49),
+  all(is.finite(mig_women$w_ind) & mig_women$w_ind > 0),
+  all(mig_women$ceb == mig_women$n_ch_home + mig_women$n_ch_else + mig_women$n_ch_dead),
+  all(mig_women$n_ch_else[mig_women$ceb == 0] == 0),
+  all(!is.na(mig_women$n_ch_else)),
+  all(is.na(mig_women$migrant_recent[!(mig_women$DHSYEAR %in% MIGRATION_DIRECT_WAVES)])),
+  all(is.na(mw4_chk$migrant_recent_urban[mw4_chk$migrant_recent == 1L & is.na(mw4_chk$prev_type)])),
+  all(mw4_chk$migrant_recent_urban[mw4_chk$migrant_recent == 0L] == 0L, na.rm = TRUE)
+)
+
+# 3. Household roster denominators (undefined male share when n_prime_15_49 == 0)
+stopifnot(
+  all(is.na(hh_roster$prop_male_15_49[hh_roster$n_prime_15_49 == 0L])),
+  all(hh_roster$n_prime_15_49 == hh_roster$n_prime_m + hh_roster$n_prime_f),
+  all(is.na(hh_roster$any_absent_dejure[hh_roster$n_dejure == 0L]))
+)
+
+# 4. Birth-history weights and age-specific residential separation checks
+stopifnot(
+  all(is.finite(br_desc$w_ind) & br_desc$w_ind > 0),
+  all(!is.na(br_desc$lives_elsewhere))
+)
+
+# 5. Explicit separation of missing residence info from lifelong residence (95)
+stopifnot(
+  all(is.na(hh_stayer$hh_all_always[!hh_stayer$has_mig_module])),
+  all(is.na(hh_stayer$hh_all_always[!hh_stayer$has_ir])),
+  all(is.na(hh_stayer$hh_all_always[hh_stayer$n_women_mig_known == 0L])),
+  all(!is.na(hh_stayer$hh_all_always[hh_stayer$has_mig_module & hh_stayer$n_women_mig_known > 0L]))
+)
+```
+
+## Validated descriptive diagnostics (matched 10 km sample)
+
+### Sample coverage and completeness across waves
+
+```{r}
+#| label: tbl-sample-coverage
+#| tbl-cap: "Matched 10 km sample coverage across household rosters and women (15–49) modules"
+
+coverage_tbl <- matched_spine |>
+  group_by(DHSYEAR) |>
+  summarise(
+    Matched_HHs = n(),
+    Clusters = n_distinct(hv001),
+    .groups = "drop"
+  ) |>
+  left_join(
+    mig_women |>
+      group_by(DHSYEAR) |>
+      summarise(
+        Women_15_49 = n(),
+        HHs_with_IR = n_distinct(paste(hv001, hv002)),
+        Valid_recent_mig = sum(!is.na(migrant_recent)),
+        Valid_recent_urban = sum(!is.na(migrant_recent_urban)),
+        Visitors_96 = sum(is_visitor == 1L, na.rm = TRUE),
+        Valid_CEB_else = sum(!is.na(n_ch_else)),
+        .groups = "drop"
+      ),
+    by = "DHSYEAR"
+  ) |>
+  mutate(Pct_HHs_no_IR = round(100 * (1 - HHs_with_IR / Matched_HHs), 1))
+
+coverage_tbl |>
+  gt() |>
+  cols_label(
+    DHSYEAR = "Wave",
+    Matched_HHs = "Matched HHs (100% roster)",
+    Clusters = "EAs",
+    Women_15_49 = "Women 15–49",
+    HHs_with_IR = "HHs with IR/wm",
+    Pct_HHs_no_IR = "HHs w/o woman 15–49 (%)",
+    Valid_recent_mig = "Valid recent mig.",
+    Valid_recent_urban = "Valid urban-origin",
+    Visitors_96 = "Visitors (96)",
+    Valid_CEB_else = "Valid child-elsewhere"
+  )
+```
+
+Between **21.7% and 27.0%** of matched households contain no interviewed woman aged 15–49 (for example, older-adult or male-only households). Any individual-level analysis based on `IR`/`wm` omits those households, whereas the `PR`/`hl.sav` household-roster outcomes cover all **11,214 matched households** across all seven waves.
+
+### Weighted individual-level and household-level outcome summaries
+
+```{r}
+#| label: tbl-women-outcomes
+#| tbl-cap: "Weighted individual-level migration and birth-summary indicators (women 15–49)"
+
+w_mean <- function(x, w) {
+  ok <- !is.na(x) & !is.na(w)
+  if (!any(ok)) return(NA_real_)
+  sum(x[ok] * w[ok]) / sum(w[ok])
+}
+
+mig_women |>
+  group_by(DHSYEAR) |>
+  summarise(
+    N_women = n(),
+    Pct_visitor = round(100 * w_mean(as.numeric(is_visitor), w_ind), 2),
+    Pct_always_here = round(100 * w_mean(if_else(!is.na(migrant_ever), as.numeric(migrant_ever == 0L), NA_real_), w_ind), 1),
+    Pct_recent_mig = round(100 * w_mean(migrant_recent, w_ind), 1),
+    Pct_recent_urban = round(100 * w_mean(migrant_recent_urban, w_ind), 1),
+    Mean_age = round(w_mean(v012, w_ind), 1),
+    Mean_ch_else = round(w_mean(n_ch_else, w_ind), 3),
+    Pct_any_ch_else = round(100 * w_mean(any_ch_else, w_ind), 1),
+    Share_ch_else_cond = round(w_mean(share_ch_else, w_ind), 3),
+    .groups = "drop"
+  ) |>
+  gt() |>
+  sub_missing(everything(), missing_text = "—")
+```
+
+Recent 5-year in-migration is stable between the two directly comparable DHS rounds (**14.6%** in 2008 and **14.7%** in 2021; recent urban-origin inflows **3.6%** and **5.0%**). By contrast, 1997 DHS-III (24.6% recent; 52.6% always here) and 2018 MICS-6 (17.2% recent; 59.5% always here, with zero `96` visitors) show higher baseline mobility levels reflecting questionnaire and locality-definition differences, reinforcing the role of wave fixed effects in the staggered models and the primacy of the 2x2 DID (2008-2021) comparison. Surviving children living elsewhere (`v204 + v205` / `CM6 + CM7`) is 100% populated across all seven waves.
+
+```{r}
+#| label: tbl-household-outcomes
+#| tbl-cap: "Weighted household-level demographic and temporary-absence indicators (all 7 waves)"
+
+hh_roster |>
+  group_by(DHSYEAR) |>
+  summarise(
+    N_HHs = n(),
+    Mean_dejure_size = round(w_mean(n_dejure, w_all), 2),
+    Mean_adults_15_49 = round(w_mean(n_prime_15_49, w_all), 2),
+    Mean_prop_male_15_49 = round(w_mean(prop_male_15_49, w_all), 3),
+    Pct_any_absent_dejure = round(100 * w_mean(any_absent_dejure, w_all), 1),
+    Pct_female_head = round(100 * w_mean(female_head, w_all), 1),
+    .groups = "drop"
+  ) |>
+  gt()
+```
+
+### Descriptive-only extensions: age-specific separation, previous region, and MICS parental migration
+
+```{r}
+#| label: tbl-descriptive-extensions
+#| tbl-cap: "Descriptive residential separation by child age (BR/bh), previous region (2018/2021), and MICS parental migration"
+
+br_desc |>
+  group_by(DHSYEAR, child_age_grp) |>
+  summarise(
+    N_surv = n(),
+    Pct_elsewhere_w = round(100 * w_mean(lives_elsewhere, w_ind), 1),
+    .groups = "drop"
+  ) |>
+  pivot_wider(names_from = DHSYEAR, values_from = c(N_surv, Pct_elsewhere_w)) |>
+  gt()
+
+mig_women |>
+  filter(DHSYEAR %in% c(2018L, 2021L), migrant_ever == 1L) |>
+  group_by(DHSYEAR, origin_region_cat) |>
+  summarise(N_movers = n(), W_sum = sum(w_ind), .groups = "drop") |>
+  group_by(DHSYEAR) |>
+  mutate(Pct_weighted = round(100 * W_sum / sum(W_sum), 1)) |>
+  select(-W_sum) |>
+  gt()
+
+mics_parental |>
+  summarise(
+    Children_0_17 = n(),
+    Mother_alive_away = sum(mother_alive & !mother_in_hh, na.rm = TRUE),
+    Father_alive_away = sum(father_alive & !father_in_hh, na.rm = TRUE),
+    Neither_parent_in_hh = sum(neither_parent_in_hh, na.rm = TRUE),
+    Reason_parent_migration = sum(reason_parent_migration, na.rm = TRUE)
+  ) |>
+  gt()
+```
+
+### Household residence-history classification (for H1 2x2 DID (2008-2021) sensitivity)
+
+```{r}
+#| label: tbl-stayer-status
+#| tbl-cap: "Household residence-history classification (explicitly separating missingness from lifelong residence)"
+
+hh_stayer |>
+  count(DHSYEAR, hh_res_status, name = "N_HHs") |>
+  group_by(DHSYEAR) |>
+  mutate(Pct = round(100 * N_HHs / sum(N_HHs), 1)) |>
+  ungroup() |>
+  gt()
+```
+
+In 2008 and 2021, **1,110** (52.2%) and **1,481** (49.3%) matched households contain exclusively lifelong-resident interviewed women (`hh_all_always == TRUE`), while **541** (18.0%) households in 2021 include at least one woman who arrived after 2008. Households lacking an interviewed woman aged 15–49 or containing only visitors/missing durations are coded `NA` in `hh_all_always`, `hh_no_recent5`, and `hh_no_post2008` so missing residence information is never conflated with lifelong residence.
+
+---
+
+## Econometric analysis: migration, residential separation, and demographic composition (C5b-2)
+
+### Estimation design and multiple-testing convention
+
+All econometric specifications below are **nonregistered exploratory analyses** documented in `output/specification_manifest.csv` (`C26`–`C35`). Superseded legacy chunks from earlier drafts (pooled-sex lifetime migration, education controls, three-term SPEI lags, and dropped H3 migration heterogeneity) were removed and remain preserved in Git history (`9f52abc`).
+
+- **Approved outcome family (`C26`–`C32`, $m = 7$ outcomes):**
+  - *Individual level (women aged 15–49, weight `w_ind`, PAP controls + `v012`, education excluded):* recent in-migration (`migrant_recent`, 4 waves), recent urban-origin in-migration (`migrant_recent_urban`, 4 waves), and number of surviving children living elsewhere (`n_ch_else`, 7 waves).
+  - *Household level (matched spine, weight `w_all`, PAP controls):* *de jure* household size (`n_dejure`, 7 waves), number of adults aged 15–49 (`n_prime_15_49`, 7 waves), male share among adults aged 15–49 (`prop_male_15_49`, 7 waves, undefined when `n_prime_15_49 == 0`), and presence of temporarily absent usual members (`any_absent_dejure`, 7 waves, undefined when `n_dejure == 0`).
+- **Estimators and inference:** For each outcome, we estimate (i) **2x2 DID (2008-2021)** via WLS `fixest::feols`, (ii) **2x2 Placebo DID (1997-2008)** via WLS `fixest::feols`, and (iii) **Staggered DID** (Borusyak, Jaravel, & Spiess, 2024; exact WLS imputation via `utils/bjs_imputation.R`) over all available comparable waves (4 waves for `C26`–`C27`; 7 waves for `C28`–`C32`), using the C1 nominal-wave treatment convention, cohort `g_eff`, `treat_on`, and EA $\times$ survey-wave clustering (`cluster_uid`).
+- **Multiple hypothesis testing (`C35`, R `stats::p.adjust()`):** Kept strictly separate from the registered H2/H3 families (`C21`, unaltered). 2x2 DID (2008-2021) is the principal exploratory specification (Benjamini–Hochberg across $m = 7$ tests); Staggered DID is supplementary (separate BH across $m = 7$ tests); 2x2 Placebo DID (1997-2008) forms a separate diagnostic family (raw and Holm-adjusted p-values across $m = 7$ tests). All seven outcomes are reported regardless of statistical significance.
+
+```{r}
+#| label: c5b2-estimate-all
+#| message: false
+
+ind_est <- estimate_c5b2_outcome_block(mig_women, unit_level = "women_15_49")
+hh_est  <- estimate_c5b2_outcome_block(hh_roster, unit_level = "household")
+h1_est  <- estimate_c5b2_h1_stayer_sensitivity(hh_stayer)
+mht_res <- compute_c5b2_mht(ind_est$results, hh_est$results, h1_est$results)
+
+# Verify exact alignment with exported C5b-2 tables when present
+if (file.exists("output/migration/mht_exploratory_families.csv")) {
+  ref_mht <- readr::read_csv("output/migration/mht_exploratory_families.csv", show_col_types = FALSE) |>
+    arrange(mht_family, spec_id)
+  cur_mht <- mht_res$families |> arrange(mht_family, spec_id)
+  stopifnot(
+    nrow(ref_mht) == nrow(cur_mht),
+    max(abs(ref_mht$estimate - cur_mht$estimate)) < 1e-12,
+    max(abs(ref_mht$std.error - cur_mht$std.error)) < 1e-12,
+    max(abs(ref_mht$p_adjusted - cur_mht$p_adjusted)) < 1e-12
+  )
+}
+if (file.exists("output/migration/h1_stayer_sensitivity_estimates.csv")) {
+  ref_h1 <- readr::read_csv("output/migration/h1_stayer_sensitivity_estimates.csv", show_col_types = FALSE) |>
+    arrange(spec_id)
+  cur_h1 <- h1_est$results |> arrange(spec_id)
+  stopifnot(
+    nrow(ref_h1) == nrow(cur_h1),
+    max(abs(ref_h1$estimate - cur_h1$estimate)) < 1e-12,
+    max(abs(ref_h1$std.error - cur_h1$std.error)) < 1e-12
+  )
+}
+```
+
+### First-stage support for staggered BJS imputation
+
+Before interpreting staggered BJS imputation estimates, we verify untreated first-stage support (`treat_on == 0`) across treatment cohorts (`2009`, `2014`, `2015`, `2020`, and `never`) on both the 4-wave (`1997, 2008, 2018, 2021`) and 7-wave estimation samples.
+
+```{r}
+#| label: tbl-c5b2-fs-support
+#| tbl-cap: "Untreated first-stage cohort support for staggered static BJS imputation (4-wave and 7-wave samples)"
+
+bind_rows(ind_est$first_stage_support, hh_est$first_stage_support) |>
+  filter(spec_id %in% c("C26", "C27", "C28", "C29", "C31", "C32")) |>
+  select(spec_id, outcome, waves, treatment_cohort, n_untreated_obs, n_untreated_clusters, n_untreated_waves, estimable) |>
+  gt() |>
+  cols_label(
+    spec_id = "Spec",
+    outcome = "Outcome",
+    waves = "Waves",
+    treatment_cohort = "Cohort",
+    n_untreated_obs = "Untreated N",
+    n_untreated_clusters = "Untreated EAs",
+    n_untreated_waves = "Untreated waves",
+    estimable = "First stage estimable"
+  )
+```
+
+All four treated cohorts have positive untreated first-stage support and full fixed-effect rank in both the 4-wave and 7-wave specifications (zero missing cohorts, zero dropped fixed effects, zero collinear first-stage controls). Nevertheless, cohort `2020` rests on sparse untreated support—only **2 untreated clusters** (`48` women in the 4-wave sample; `55` households in the 7-wave sample)—and cohort `2014` has **5 untreated clusters** in the 4-wave sample (`6` in the 7-wave sample). Staggered DID estimates therefore remain supplementary to the 2x2 DID (2008-2021).
+
+### Individual-level estimates: women aged 15–49 (`C26`–`C28`)
+
+```{r}
+#| label: tbl-c5b2-individual
+#| tbl-cap: "Exploratory DiD estimates for individual-level migration and residential-separation outcomes (women 15–49, weight w_ind)"
+
+mht_res$families |>
+  filter(unit_level == "women_15_49") |>
+  mutate(
+    analysis = factor(analysis, levels = c("2x2 DID (2008-2021)", "Staggered DID", "2x2 Placebo DID (1997-2008)")),
+    ci_95 = sprintf("[%.3f, %.3f]", conf.low, conf.high)
+  ) |>
+  arrange(spec_id, analysis) |>
+  select(
+    spec_id, outcome_label, outcome_tier, analysis, outcome_mean_pre_ctrl,
+    estimate, std.error, ci_95, p.value, mht_method, p_adjusted, n_obs, n_clusters
+  ) |>
+  gt() |>
+  fmt_number(columns = c(outcome_mean_pre_ctrl, estimate, std.error, p.value, p_adjusted), decimals = 3) |>
+  cols_label(
+    spec_id = "Spec",
+    outcome_label = "Outcome",
+    outcome_tier = "Epistemic tier",
+    analysis = "Estimator",
+    outcome_mean_pre_ctrl = "Ref. mean",
+    estimate = "Estimate",
+    std.error = "SE",
+    ci_95 = "95% CI",
+    p.value = "Raw p",
+    mht_method = "MHT",
+    p_adjusted = "Adj. p",
+    n_obs = "N",
+    n_clusters = "Clusters"
+  ) |>
+  tab_footnote(
+    footnote = "Ref. mean = weighted mean among Control observations in pre-period (2x2 DID (2008-2021) / 2x2 Placebo DID (1997-2008)) or all untreated observations (Staggered DID). Controls: PAP H1 controls (spei_wc_n_1 prior-year only) + respondent age v012; education excluded. Cluster-robust SEs at EA x wave."
+  )
+```
+
+Across the two direct in-migration outcomes (`C26`, `C27`) and the residential-separation proxy (`C28`), 2x2 DID (2008-2021), Staggered DID, and 2x2 Placebo DID (1997-2008) estimates are small relative to their wide confidence intervals before and after multiple-testing adjustment. In the principal 2x2 DID (2008-2021) specification, recent 5-year in-migration changes by $+0.017$ (95% CI $[-0.050, +0.083]$, BH $p = 0.746$; 2008 control mean $0.154$), recent urban-origin in-migration by $-0.012$ (95% CI $[-0.047, +0.022]$, BH $p = 0.746$; 2008 control mean $0.032$), and surviving children living elsewhere by $+0.040$ children (95% CI $[-0.127, +0.207]$, BH $p = 0.746$; 2008 control mean $0.631$).
+
+### Household-level estimates: demographic composition and temporary absence (`C29`–`C32`)
+
+```{r}
+#| label: tbl-c5b2-household
+#| tbl-cap: "Exploratory DiD estimates for household demographic and temporary-absence proxies (all matched HHs, weight w_all)"
+
+mht_res$families |>
+  filter(unit_level == "household") |>
+  mutate(
+    analysis = factor(analysis, levels = c("2x2 DID (2008-2021)", "Staggered DID", "2x2 Placebo DID (1997-2008)")),
+    ci_95 = sprintf("[%.3f, %.3f]", conf.low, conf.high)
+  ) |>
+  arrange(spec_id, analysis) |>
+  select(
+    spec_id, outcome_label, outcome_tier, analysis, outcome_mean_pre_ctrl,
+    estimate, std.error, ci_95, p.value, mht_method, p_adjusted, n_obs, n_clusters
+  ) |>
+  gt() |>
+  fmt_number(columns = c(outcome_mean_pre_ctrl, estimate, std.error, p.value, p_adjusted), decimals = 3) |>
+  cols_label(
+    spec_id = "Spec",
+    outcome_label = "Outcome",
+    outcome_tier = "Epistemic tier",
+    analysis = "Estimator",
+    outcome_mean_pre_ctrl = "Ref. mean",
+    estimate = "Estimate",
+    std.error = "SE",
+    ci_95 = "95% CI",
+    p.value = "Raw p",
+    mht_method = "MHT",
+    p_adjusted = "Adj. p",
+    n_obs = "N",
+    n_clusters = "Clusters"
+  ) |>
+  tab_footnote(
+    footnote = "Ref. mean = weighted mean among Control HHs in pre-period (2x2 DID (2008-2021) / 2x2 Placebo DID (1997-2008)) or all untreated HHs (Staggered DID). Controls: PAP H1 household controls (spei_wc_n_1 prior-year only). prop_male_15_49 is undefined (NA) when n_prime_15_49 == 0; any_absent_dejure is NA for 1 visitor-only HH in 2008."
+  )
+```
+
+Household-level demographic and temporary-absence proxies likewise show imprecise near-zero differences in 2x2 DID (2008-2021), Staggered DID, and 2x2 Placebo DID (1997-2008) models. In the principal 2x2 DID (2008-2021) specification, *de jure* household size changes by $-0.200$ persons (95% CI $[-0.661, +0.261]$, BH $p = 0.746$; 2008 control mean $4.98$), working-age adults (15–49) by $+0.014$ (95% CI $[-0.165, +0.194]$, BH $p = 0.876$), male share among adults 15–49 by $+0.016$ (95% CI $[-0.022, +0.054]$, BH $p = 0.746$), and temporary absence of usual household members by $-0.028$ (95% CI $[-0.093, +0.038]$, BH $p = 0.746$).
+
+### Multiple-testing summary across the seven-outcome exploratory family (`C35`)
+
+```{r}
+#| label: tbl-c5b2-mht
+#| tbl-cap: "Multiple-testing family summary across the seven nonregistered exploratory migration and demographic outcomes (m = 7 per family)"
+
+mht_res$families |>
+  mutate(
+    mht_family = factor(
+      mht_family,
+      levels = c(
+        "exploratory_migration_2x2_BH",
+        "exploratory_migration_staggered_BH",
+        "exploratory_migration_placebo_Holm"
+      )
+    )
+  ) |>
+  arrange(mht_family, spec_id) |>
+  select(mht_family, mht_method, family_size, spec_id, outcome_label, outcome_units, estimate, std.error, p.value, p_adjusted) |>
+  gt() |>
+  fmt_number(columns = c(estimate, std.error, p.value, p_adjusted), decimals = 3) |>
+  cols_label(
+    mht_family = "MHT family",
+    mht_method = "Method",
+    family_size = "m",
+    spec_id = "Spec",
+    outcome_label = "Outcome",
+    outcome_units = "Units",
+    estimate = "Estimate",
+    std.error = "SE",
+    p.value = "Raw p",
+    p_adjusted = "Adj. p"
+  )
+```
+
+```{r}
+#| label: fig-c5b2-estimates
+#| fig-cap: "Exploratory 2x2 DID (2008-2021), Staggered DID, and 2x2 Placebo DID (1997-2008) estimates with pointwise 95% confidence intervals across all seven migration and demographic outcomes"
+#| fig-height: 6
+#| fig-width: 8
+
+plot_df <- mht_res$families |>
+  mutate(
+    panel_group = if_else(grepl("proportion", outcome_units), "Proportions (0–1 scale)", "Counts (persons / children)"),
+    analysis = factor(
+      analysis,
+      levels = c("2x2 DID (2008-2021)", "Staggered DID", "2x2 Placebo DID (1997-2008)")
+    ),
+    label_short = paste0(spec_id, ": ", outcome_label)
+  )
+
+ggplot(plot_df, aes(x = estimate, y = fct_rev(label_short), colour = analysis, shape = analysis)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+  geom_errorbarh(aes(xmin = conf.low, xmax = conf.high), height = 0.2, position = position_dodge(width = 0.55)) +
+  geom_point(size = 2.4, position = position_dodge(width = 0.55)) +
+  facet_wrap(~ panel_group, scales = "free", ncol = 1) +
+  labs(
+    x = "Estimated DiD effect (outcome units)",
+    y = NULL,
+    colour = "Specification",
+    shape = "Specification"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+```
+
+## Selective migration and H1: 2x2 DID (2008-2021) residence-history sensitivity (`C33`–`C34`)
+
+To examine whether the main 2x2 DID (2008-2021) H1 rural wealth centile estimate (`C01`) is driven by households with recorded post-2008 female arrivals, we estimate two complementary 2x2 DID (2008-2021) regressions preserving the exact C1 outcome (`wealth_centile_rural_weighted`), PAP controls (`spei_wc_n_1`, `hv219`, `hv220`, five static 2000 covariates), weights (`w_all`), WLS `feols` estimator, and EA $\times$ wave clustering:
+
+1. **Complete residence-history benchmark (`C33`, `!is.na(hh_no_post2008)`):** restricts to matched households in 2008 and 2021 that contain at least one interviewed woman aged 15–49 with known residence duration (excluding the 1,268 households without an interviewed woman 15–49 and 5 households containing only visitors or missing duration; zero households have partial missing duration). This benchmark isolates **survey-coverage and eligibility effects** from the long-term residence restriction itself.
+2. **Long-term resident restriction (`C34`, `hh_no_post2008 == TRUE`):** nested within `C33`, further excludes the 541 households in 2021 where at least one interviewed woman arrived after 2008 (strictly excluding unknown residence histories rather than classifying them as long-term residents).
+
+::: {.callout-important}
+## Descriptive composition sensitivity — not causal identification on stayers
+Conditioning on post-treatment residence status (`hh_no_post2008 == TRUE`) can introduce selection or collider bias if PA creation affects who arrives, stays, or departs. Accordingly, `C33` and `C34` are strictly **nonregistered descriptive sensitivity checks** outside both the registered H2/H3 families (`C21`) and the seven-outcome exploratory migration family (`C26`–`C32`), and must **not** be interpreted as an identified causal treatment effect among original residents.
+:::
+
+```{r}
+#| label: tbl-c5b2-h1-sensitivity
+#| tbl-cap: "H1 2x2 DID (2008-2021) residence-history sensitivity: separating survey coverage (C33) from post-2008 arrival exclusion (C34)"
+
+h1_est$results |>
+  mutate(ci_95 = sprintf("[%.2f, %.2f]", conf.low, conf.high)) |>
+  select(spec_id, analysis, outcome_mean_pre_ctrl, estimate, std.error, ci_95, p.value, n_obs, n_clusters) |>
+  gt() |>
+  fmt_number(columns = c(outcome_mean_pre_ctrl, estimate, std.error), decimals = 2) |>
+  fmt_number(columns = p.value, decimals = 4) |>
+  cols_label(
+    spec_id = "Spec",
+    analysis = "Sample restriction",
+    outcome_mean_pre_ctrl = "2008 Ctrl mean",
+    estimate = "Estimate",
+    std.error = "SE",
+    ci_95 = "95% CI",
+    p.value = "Raw p",
+    n_obs = "N HHs",
+    n_clusters = "Clusters"
+  )
+```
+
+Restricting the 2x2 DID (2008-2021) H1 model from the full matched sample (`C01`: $+13.0$ centiles, 95% CI $[0.8, 25.1]$, $n = 5,130$) to households with complete residence-history information (`C33`: $+12.7$ centiles, 95% CI $[-0.2, 25.6]$, $n = 3,857$) shifts the point estimate by $-0.3$ centile points while widening the confidence interval because 25% of matched households lack an interviewed woman aged 15–49. Further excluding the 541 households in 2021 with recorded post-2008 female arrivals (`C34`: $+12.9$ centiles, 95% CI $[-0.0, 25.8]$, $n = 3,316$) leaves the point estimate virtually unchanged ($+0.2$ centile points relative to `C33`).
+
+## Interpretation and limitations
+
+1. **No clear shifts detected—but not evidence of absent migration or displacement.** Across all seven exploratory migration, residential-separation, and household-composition outcomes, point estimates are modest and confidence intervals comfortably span zero in the 2x2 DID (2008-2021) (BH-adjusted $p \in [0.746, 0.876]$), Staggered DID (BH-adjusted $p = 0.931$), and 2x2 Placebo DID (1997-2008) (Holm-adjusted $p = 1.000$). However, confidence intervals are wide enough that modest-to-moderate mobility or compositional changes cannot be ruled out statistically (for example, the 2x2 DID (2008-2021) 95% CI for recent female in-migration spans $-5.0$ to $+8.3$ percentage points, and for *de jure* household size spans $-0.66$ to $+0.26$ persons).
+2. **Distinct constructs.** Direct individual in-migration (`migrant_recent`, `migrant_recent_urban`) captures recent residential inflows of interviewed women aged 15–49; surviving children living elsewhere (`n_ch_else`) captures within-family residential separation (including schooling, fostering, marriage, and labor mobility); household size, adult count, adult sex share, and temporary absence (`n_dejure`, `n_prime_15_49`, `prop_male_15_49`, `any_absent_dejure`) capture net demographic composition and short-term overnight absence rather than gross migration flows.
+3. **Unobservable whole-household out-migration.** Repeated cross-sections cannot observe households that departed conservation areas completely or measure the pre-departure wealth of displaced households. Combined with the H1 residence-history sensitivity (`C33`–`C34`), the evidence provides no positive indication that the main H1 wealth difference is driven by recorded recent in-migration of women or post-2008 arriving households, while leaving selective whole-household out-migration fundamentally unidentifiable without longitudinal panel data.

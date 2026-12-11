@@ -1,0 +1,1991 @@
+---
+output: typst
+editor_options: 
+  chunk_output_type: console
+---
+
+# Estimation with 2X2 and staggered DiD {#sec-estimation}
+
+## Objectives
+
+Le document présente l'estimation en double différence des groupes de traitement et de contrôle pour la période 2008 à 2021. Le principe est de comparer l'indice de richesse des ménages de contrôle et de traitement à une période antérieure et à une période postérieure à la mise en place des aires protégées. La période de pré-traitement sera la période de 1997 à 2008, et la période de post-traitement sera la période 2008 et 2021. Le groupe de traitement sont les ménages vivant à moins de 10km des aires protégées créées entre 2008 et 2021. Le groupe de contrôle sont les ménages vivant à plus de 10km des aires protégées créées jusqu'en 2021. Les ménages vivant à moins de 10km d'une aire protégée créée avant 2008 seront exclus de l'analyse.
+
+Dans nos estimations par DID, nous avons utilisé des erreurs standards robustes aux corrélations intra-grappes. Cette estimation permet de gérer la dépendance des observations au sein des grappes. Le but est d'ajuster les erreurs standards en tenant compte des corrélations intra-grappes présentes au sein des groupes par l'échantillonnage de la variable de résultat @Abadie2021. Cet ajustement se calcule sur la base des résidus du modèle et d'une estimation de variance intra-cluster. On calcule les résidus à partir du modèle de régression puis on utilise ces résidus pour construire une matrice variance-covariance robuste. La matrice va ajuster la corrélation intra-grappe en tenant compte la structure corporelle des erreurs.
+
+Reminder, we have the following hypothesis:
+
+-   H1-overall effect on livelihoods: PA reduce the living standards of nearby households by restricting access to natural resources, with insufficient compensation or benefits.
+
+-   H2-effect on inequalities: PA exacerbate economic inequalities, as better-off or better-connected individuals capture most of the benefits (tourism jobs, development projects).
+
+-   H3-heterogeneity: Impacts vary across PA depending on governance, community participation, and management approaches.
+
+## Overall effect on livelihoods
+
+### 2X2 DiD
+
+In our PAP, we stated:
+
+> "The difference-in-difference principle is to compare the wealth index of control and treatment households before and after the establishment of PA. Our treatment began in 2011, so we use 2008 DHS data for the pre-treatment and 2021 DHS data for the post-treatment. This method relies on the parallel trends assumption, meaning that, in the absence of treatment, treatment and control groups would have experienced similar changes over time. To verify this assumption, we include two pre-treatment, points (DHS 1997 and DHS 2008 data) and assess trends between these years. \[...\] The difference-in-difference method relies on the assumption of parallel trends. To validate this assumption, we will use as a reference, among the rural households surveyed in 1997, those living in an area located in or within of a PA created between 2008 and 2021 (placebo treatment group) and those matched to them using the method described above (placebo control group). We will graphically represent the evolution of the treatment and control groups in 1997, 2008 and 2021 for visual confirmation. To confirm the validity of the parallel trends assumption, we will conduct a placebo test 1997-2008 outcomes, as well as matching and control variables, while defining the treatment variable for post-2008 PA. If the estimated effect between 1997 and 2008 is null or statistically insignificant, this supports the parallel trends assumption."
+
+```{r}
+#| label: fig-h1-2x2-did
+#| fig-cap: "2×2 DiD estimates for wealth index centile (placebo and treatment periods)"
+library(tidyverse)
+library(haven)
+library(fixest)
+library(broom)
+library(ggplot2)
+library(gt)
+library(gtExtras)
+library(modelsummary)
+library(sf) # st_drop_geometry (contrôle des bornes temporelles)
+source("utils/bjs_imputation.R")
+
+# Dictionnaire de noms de variables
+var_labels <- c(
+  "treat_post" = "Treatment × Post",
+  "treat"      = "Treatment",
+  "post"       = "Post",
+  "spei_wc_n_1"= "SPEI (t-1)",
+  "treecover_area_2000"     = "Tree cover 2000",
+  "slope_2000"              = "Slope 2000",
+  "elevation_2000"          = "Elevation 2000",
+  "population_count_2000"   = "Population 2000",
+  "traveltime_2000_2000"    = "Travel time 2000",
+  "hv219Femme"      = "Female household head",
+  "hv220"      = "Age of household head",
+  "(Intercept)"= "Constant"
+  )
+
+# Date de référence des vagues (même définition que 01-treatment-assignment :
+# 1er juin, un seul point de définition)
+survey_reference_date <- function(year) {
+  as.Date(sprintf("%d-06-01", year))
+}
+
+# Contrôles du PAP : SPEI de l'année précédant l'enquête (t-1 uniquement),
+# sexe et âge du chef de ménage, et les covariables de matching (millésimes 2000).
+# Décision de l'auteur (5 décembre 2026) : l'harmonisation entre les rayons
+# 5/10/15 km suit le PAP — contrôle SPEI t-1 uniquement. Vérification de la
+# référence temporelle : `spei_wc_n_1` = `spei_wc_<vague - 1>` = moyenne
+# annuelle du SPEI (échelle 12) de l'année civile précédant la vague
+# (utils/spatial_compute_spei_10km.R ; fenêtre spei_years dans 05-variable-consolidation.qmd).
+# Cette spécification est identique à celle des bras de rayon du chapitre 09.
+controls_pap <- c(
+  "spei_wc_n_1", "hv219", "hv220",
+  "treecover_area_2000", "slope_2000", "elevation_2000",
+  "population_count_2000", "traveltime_2000_2000"
+)
+fs_controls <- paste(controls_pap, collapse = " + ")
+
+# Chargement des données via le chargeur commun (spécification "original", 10 km) :
+# mêmes échantillons appariés en cache, colonnes de poids normalisées
+# w_svy / w_match / w_all (cf. utils/weights_load_matched.R).
+source("utils/weights_load_matched.R")
+
+spei_rename <- function(yr) {
+  # c(spei_wc_n_2 = "spei_wc_<yr-2>", spei_wc_n_1 = "spei_wc_<yr-1>",
+  #   spei_wc_n = "spei_wc_<yr>")
+  setNames(
+    sprintf("spei_wc_%d", c(yr - 2, yr - 1, yr)),
+    c("spei_wc_n_2", "spei_wc_n_1", "spei_wc_n")
+  )
+}
+load_wave <- function(yr) {
+  load_matched_weights(yr, radius = "10km", weighting = "original") %>%
+    rename(!!!spei_rename(yr)) %>%
+    mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
+           hv220 = zap_labels(hv220)) # hhh age (num)
+}
+
+d97 <- load_wave(1997)
+d08 <- load_wave(2008)
+d11 <- load_wave(2011)
+d13 <- load_wave(2013)
+d16 <- load_wave(2016)
+d18 <- load_wave(2018)
+d21 <- load_wave(2021)
+
+# Préparation des données
+dat <- bind_rows(d97, d08, d11, d13, d16, d18, d21) %>%
+  filter(GROUP %in% c("Treatment","Control")) %>%
+  mutate(
+    hv219   = factor(hv219, levels = c(1,2), labels = c("Homme","Femme")), # sexe (cat.)
+    hv220   = as.numeric(hv220),                                           # âge
+    treat   = as.integer(GROUP == "Treatment"),  # appartenance au groupe de traitement éventuel (PAP), pas treated_now
+    treatment_date = as.Date(treatment_date),
+    survey_ref_date = survey_reference_date(DHSYEAR),
+    w_svy   = hv005 / 1e6,
+    w_all   = w_svy * weights, # poids d'enquête × poids de matching (si 'weights' existe)
+    id      = row_number(),
+    cluster_uid = interaction(DHSYEAR, hv001, drop = TRUE)
+    )
+
+# Assertion : la classification comporte bien les dates de traitement attendues
+stopifnot(
+  "07 : date de traitement manquante pour des observations Treatment" =
+    all(!is.na(dat$treatment_date[dat$treat == 1])),
+  "07 : date de traitement présente pour des observations Control" =
+    all(is.na(dat$treatment_date[dat$treat == 0]))
+)
+
+# Validation C1 : poids du loader et clés uniques (spécification "original")
+stopifnot(
+  "07 : poids de matching différent de 1 (spécification originale)" =
+    all(as.numeric(dat$weights) == 1),
+  "07 : identité w_all = w_svy * weights violée" =
+    isTRUE(all.equal(dat$w_all, dat$w_svy * as.numeric(dat$weights))),
+  "07 : clés ménage (vague/EA/ménage) en double" =
+    anyDuplicated(dat[c("DHSYEAR", "hv001", "hv002")]) == 0L
+)
+
+# Outcome h
+yvar <- "wealth_centile_rural_weighted"
+
+# fixest DID 2×2: placebo 1997–2008, traitement 2008–2021 ------------------
+
+# Placebo 1997–2008
+pre <- dat %>%
+  filter(DHSYEAR %in% c(1997, 2008)) %>%
+  mutate(post = as.integer(DHSYEAR == 2008),
+         treat_post = treat * post)
+
+f_pre <- as.formula(paste(
+  yvar, "~ treat + post + treat_post +", fs_controls
+))
+
+h1_m_pre_2x2 <- feols(f_pre, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
+
+# Traitement 2008–2021
+main <- dat %>%
+  filter(DHSYEAR %in% c(2008, 2021)) %>%
+  mutate(post = as.integer(DHSYEAR == 2021),
+         treat_post = treat * post)
+
+f_main <- f_pre  # même formule
+
+# Contrôle de cohérence des bornes temporelles avant le DiD principal :
+# les Traités de 2021 doivent être effectivement traités à la date de
+# référence de 2021 ; les éventuels Traités déjà traités en 2008 sont
+# signalés explicitement (AP concernées).
+did_2x2_check <- dat %>%
+  st_drop_geometry() %>%
+  filter(GROUP == "Treatment") %>%
+  group_by(DHSYEAR) %>%
+  summarise(
+    n_treatment   = n(),
+    n_already     = sum(treated_now == 1),
+    n_not_yet     = sum(treated_now == 0),
+    share_not_yet = mean(treated_now == 0),
+    untreated_pas = paste(sort(unique(WDPAID[treated_now == 0])),
+                          collapse = ";"),
+    .groups = "drop"
+  )
+print(did_2x2_check)
+
+# Garde-fou strict : pour le dessin principal 2008–2021, tout Traité de
+# 2008 doit être non traité à la date de référence de la baseline, et tout
+# Traité de 2021 doit être traité à celle de la vague finale (2021). En cas de violation,
+# les AP concernées sont listées (WDPAID, date de traitement, effectifs de
+# grappes et de ménages).
+did_2x2_violations_2021 <- dat %>%
+  st_drop_geometry() %>%
+  filter(GROUP == "Treatment", DHSYEAR == 2021, treated_now == 0) %>%
+  count(WDPAID, treatment_date, name = "n_households") %>%
+  mutate(n_clusters = vapply(WDPAID, function(id) {
+    n_distinct(dat$cluster_uid[dat$GROUP == "Treatment" & dat$DHSYEAR == 2021 &
+                               dat$treated_now == 0 & dat$WDPAID == id])
+  }, numeric(1)))
+
+stopifnot(
+  "07 : des observations Treatment de 2008 sont déjà traitées à la baseline" =
+    all(did_2x2_check$n_already[did_2x2_check$DHSYEAR == 2008] == 0),
+  "07 : des observations Treatment de 2021 ne sont pas encore traitées à la date de référence" =
+    all(did_2x2_check$n_not_yet[did_2x2_check$DHSYEAR == 2021] == 0)
+)
+
+h1_m_main_2x2 <- feols(f_main, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
+
+# Validation C1 : complete-case, effectifs ménages/EA/AP par vague et groupe
+cc_vars <- c(yvar, controls_pap)
+h1_sample_counts <- dat %>%
+  st_drop_geometry() %>%
+  mutate(complete_case = complete.cases(.[cc_vars])) %>%
+  group_by(DHSYEAR, GROUP) %>%
+  summarise(
+    n_households    = n(),
+    n_complete_case = sum(complete_case),
+    n_excluded      = sum(!complete_case),
+    n_eas           = n_distinct(hv001),
+    n_pas           = n_distinct(WDPAID[!is.na(WDPAID)]),
+    sum_w_all       = sum(w_all),
+    .groups = "drop"
+  )
+print(h1_sample_counts)
+write_csv(h1_sample_counts, "output/main_results/h1_wealth_sample_counts.csv")
+
+etable(h1_m_pre_2x2, h1_m_main_2x2, 
+  headers = c("Placebo 97–08", "Traitement 08–21"))
+
+tab_fixest <- modelsummary(
+  list("Placebo 97-08" = h1_m_pre_2x2, "Traitement 08-21" = h1_m_main_2x2),
+  coef_rename = var_labels, output = "gt"
+)
+
+saveRDS(tab_fixest, "paper/tables/table_DID_WI.rds")
+
+# Extraction compacte des deux effets DID
+did_row <- function(model, year_post, vc = ~ cluster_uid, term = "treat_post"){
+  summary(model, vcov = vc) %>% broom::tidy() %>%
+    filter(term == !!term) %>%
+    transmute(year = year_post, estimate, se = std.error)
+}
+did_df <- bind_rows(
+  did_row(h1_m_pre_2x2, 2008),
+  did_row(h1_m_main_2x2, 2021)
+) %>%
+  mutate(period = factor(ifelse(year == 2008, "1997–2008 (placebo)", "2008–2021 (effect)"),
+                         levels = c("1997–2008 (placebo)", "2008–2021 (effect)")),
+         lo = estimate - 1.96*se,
+         hi = estimate + 1.96*se)
+
+h1_2x2_plot <- ggplot(did_df, aes(x = period, y = estimate)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_errorbar(aes(ymin = lo, ymax = hi), width = .2) +
+  geom_point(size = 3) +
+  labs(x = NULL, y = "Effect on wealth index centile",
+       title = "Impact on well-being: 2x2 DiD impact on local population (< 10km)")
+
+h1_2x2_plot
+
+write_rds(h1_2x2_plot, "paper/figures/h1_2x2_plot.rds")
+
+
+h1_2x2_table <- modelsummary(
+  list(
+    "DID 2x2 placebo (1997-2008)" = h1_m_pre_2x2,
+    "DID 2x2 (2008-2021)" = h1_m_main_2x2
+  ),
+  coef_rename = var_labels
+)
+
+write_rds(h1_2x2_table, "paper/figures/h1_2x2_table.rds")
+h1_2x2_table
+
+# Format Latex
+modelsummary(
+  list(
+    "DID 2x2 placebo (1997-2008)" = h1_m_pre_2x2,
+    "DID 2x2 (2008-2021)" = h1_m_main_2x2
+  ),
+  coef_rename = var_labels,
+  vcov = ~ cluster_uid,
+  stars = c("*" = .1, "**" = .05, "***" = .01),
+  gof_map = list(
+    list(raw = "nobs", clean = "Observations", fmt = 0),
+    list(raw = "r.squared", clean = "R²", fmt = 3),
+    list(raw = "adj.r.squared", clean = "Adjusted R²", fmt = 3)
+  ),
+  title = "Impact on well-being: 2x2 DiD",
+  notes = "Standard errors clustered at the survey cluster level.",
+  output = "paper/tables/h1_2x2_table.tex"
+)
+```
+
+
+
+**Provenance des entrées.** Les entrées de ce chapitre (`data/derived/data_matched_<année>.rds` et l'export `cluster_treatment_classification_staggered.csv`) ont été régénérées le 25 novembre 2026 après l'audit des dates légales de traitement (cf. `01-treatment-assignment.qmd` et `utils/pa_legal_dates.R`). Les résultats présentés reflètent cette classification corrigée et remplacent les versions rendues avant cet audit. La sensibilité de ces estimations à la datation du traitement (décrets de création permanents) est évaluée au chapitre 09, section « Sensibilité à la datation du traitement : décrets de création permanents ».
+
+```{r}
+#| label: fig-count-binned-obs
+#| fig-cap: "Observation counts by relative year to treatment (annual and two-year bins)"
+# Construction de dat2
+dat2 <- dat %>%
+  mutate(
+    treat_on = as.integer(
+      GROUP == "Treatment" & survey_ref_date >= treatment_date
+    ),
+    # Cohorte de traitement g_eff : année calendaire d'entrée en traitement,
+    # décalée d'un an lorsque l'AP entre en vigueur après le 1er juin de son
+    # année (une AP créée en oct.–déc. 2008 appartient à la cohorte 2009 :
+    # toutes les observations de la vague 2008, y compris celles qui lui sont
+    # exposées, y sont pré-traitement). Les contrôles appartiennent à une
+    # cohorte "never" persistante. (Les NA de treatment_date des contrôles
+    # sont neutralisés sur une année fictive, g_eff restant NA pour eux.)
+    g_eff = {
+      ty <- as.integer(format(treatment_date, "%Y"))
+      ty[is.na(ty)] <- 2000L
+      if_else(
+        treat == 1L,
+        ty + as.integer(treatment_date > survey_reference_date(ty)),
+        NA_integer_
+      )
+    },
+    treatment_cohort = factor(
+      if_else(treat == 1L, as.character(g_eff), "never")
+    ),
+    # Temps d'événement fondé sur les dates réelles : années écoulées entre
+    # la date de référence de la vague et la date d'entrée en traitement de
+    # l'AP. floor() place strictement avant le traitement toute observation
+    # antérieure à cette date — cas des AP déclarées oct.–déc. 2008 vues à la
+    # baseline de juin 2008 : env. -0,4 an -> rel_year = -1 (pré-traitement),
+    # et non 0 comme avec l'ancienne construction DHSYEAR - treatment_year.
+    rel_year_frac = as.numeric(survey_ref_date - treatment_date) / 365.25,
+    rel_year = case_when(
+      treat == 1L & !is.na(treatment_date) ~ floor(rel_year_frac),
+      TRUE                                 ~ Inf
+    ),
+    rel_year_clipped = case_when(
+      is.infinite(rel_year) ~ NA_real_,
+      TRUE ~ pmax(pmin(rel_year, 10), -10)
+    ),
+    rel_year_2yr = case_when(
+      is.na(rel_year_clipped) ~ NA_integer_,
+      rel_year_clipped <= -9  ~ -5,
+      rel_year_clipped <= -7  ~ -4,
+      rel_year_clipped <= -5  ~ -3,
+      rel_year_clipped <= -3  ~ -2,
+      rel_year_clipped <= -1  ~ -1,
+      rel_year_clipped <=  1  ~  0,
+      rel_year_clipped <=  3  ~  1,
+      rel_year_clipped <=  5  ~  2,
+      rel_year_clipped <=  7  ~  3,
+      rel_year_clipped <=  9  ~  4,
+      TRUE                    ~  5
+    ),
+    GROUP2 = case_when(GROUP == "Treatment" ~ "Treat.",
+                      GROUP == "Control"   ~ "Ctrl."
+    )
+  )
+
+# Cohortes et temps d'événement bien définis, et équivalence du temps
+# d'événement par dates (floor) avec DHSYEAR - g_eff pour tout traité.
+stopifnot(
+  "07 : cohorte de traitement manquante" =
+    all(!is.na(dat2$g_eff[dat2$treat == 1L])) &&
+    all(!is.na(dat2$treatment_cohort)),
+  "07 : le temps d'événement par dates diverge de DHSYEAR - g_eff" =
+    all(dat2$rel_year[dat2$treat == 1L] ==
+          dat2$DHSYEAR[dat2$treat == 1L] - dat2$g_eff[dat2$treat == 1L])
+)
+
+## Label for binned years
+bin_label <- function(k) {
+  dplyr::case_when(
+    is.na(k) ~ NA_character_,
+    k == -5L ~ "min to -9",
+    k == -4L ~ "-8 to -7",
+    k == -3L ~ "-6 to -5",
+    k == -2L ~ "-4 to -3",
+    k == -1L ~ "-2 to -1",
+    k ==  0L ~ "0 to 1",
+    k ==  1L ~ "2 to 3",
+    k ==  2L ~ "4 to 5",
+    k ==  3L ~ "6 to 7",
+    k ==  4L ~ "8 to 9",
+    k ==  5L ~ "10 to max",
+    TRUE     ~ as.character(k)
+  )
+}
+
+# per-year bars (use unclipped years, otherwise -18 etc collapse to -10)
+year_counts <- dat2 %>%
+  filter(is.finite(rel_year), !is.na(GROUP2)) %>%
+  count(GROUP2, rel_year, name = "n_obs")
+
+# binned "top bars" + labels
+bin_top <- dat2 %>%
+  filter(is.finite(rel_year), !is.na(rel_year_2yr), !is.na(GROUP2)) %>%
+  group_by(GROUP2, rel_year_2yr) %>%
+  summarise(
+    y = dplyr::n(),
+    min_rel = min(rel_year),
+    max_rel = max(rel_year),
+    ymin = 0,
+    ymax = dplyr::n(),
+    xmin = min(rel_year) - 0.5,
+    xmax = max(rel_year) + 0.5,
+    .groups = "drop"
+  ) %>%
+  mutate(
+    lab = bin_label(rel_year_2yr),
+    xmin = case_when(
+      rel_year_2yr == -5L ~ min_rel - 0.5,
+      rel_year_2yr == -4L ~ -8.5,
+      rel_year_2yr == -3L ~ -6.5,
+      rel_year_2yr == -2L ~ -4.5,
+      rel_year_2yr == -1L ~ -2.5,
+      rel_year_2yr ==  0L ~ -0.5,
+      rel_year_2yr ==  1L ~  1.5,
+      rel_year_2yr ==  2L ~  3.5,
+      rel_year_2yr ==  3L ~  5.5,
+      rel_year_2yr ==  4L ~  7.5,
+      rel_year_2yr ==  5L ~  9.5
+    ),
+    xmax = case_when(
+      rel_year_2yr == -5L ~ -8.5,
+      rel_year_2yr == -4L ~ -6.5,
+      rel_year_2yr == -3L ~ -4.5,
+      rel_year_2yr == -2L ~ -2.5,
+      rel_year_2yr == -1L ~ -0.5,
+      rel_year_2yr ==  0L ~  1.5,
+      rel_year_2yr ==  1L ~  3.5,
+      rel_year_2yr ==  2L ~  5.5,
+      rel_year_2yr ==  3L ~  7.5,
+      rel_year_2yr ==  4L ~  9.5,
+      rel_year_2yr ==  5L ~  max_rel + 0.5
+    ),
+    xmid = (xmin + xmax) / 2
+  )
+
+count_binned_obs_plot <- ggplot() +
+  geom_col(
+    data = year_counts,
+    aes(x = rel_year, y = n_obs, fill = "Annual count"),
+    colour = NA
+  ) +
+  geom_rect(
+    data = bin_top,
+    aes(
+      xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
+      colour = "Binned count"
+    ),
+    fill = NA,
+    linewidth = 0.4
+  ) +
+  geom_text(
+    data = bin_top,
+    aes(x = xmid, y = y, label = lab),
+    vjust = -0.4,
+    size = 4,
+    show.legend = FALSE
+  ) +
+  scale_fill_manual(
+    name = NULL,
+    breaks = "Annual count",
+    values = c("Annual count" = "grey70")
+  ) +
+  scale_colour_manual(
+    name = NULL,
+    breaks = "Binned count",
+    values = c("Binned count" = "black")
+  ) +
+  guides(
+    fill = guide_legend(override.aes = list(colour = NA)),
+    colour = guide_legend(override.aes = list(fill = NA, linewidth = 0.8))
+  ) +
+  labs(x = "Relative year", y = "Number of observations") +
+  theme_minimal(base_size = 15) +
+  theme(
+    legend.position = "top",
+    legend.box = "horizontal"
+  )
+
+write_rds(count_binned_obs_plot, "paper/figures/count_binned_obs_plot.rds")
+count_binned_obs_plot
+```
+
+**Spécification échelonnée — estimateur d'imputation de @Borusyak2024 (BJS).** Conformément au PAP, l'estimateur de référence pour les analyses échelonnées en coupes répétées est l'estimateur d'imputation de @Borusyak2024, mis en œuvre via le paquet `didimputation` (v0.6.0, commit GitHub `e378dc1` corrigeant le bogue de pondération #33 présent jusqu'à CRAN 0.5.1) et encapsulé dans `utils/bjs_imputation.R` pour les pré-tendances binées de deux ans et les contrastes multi-cibles H3. Le premier stage est estimé sur les observations non traitées ($\Omega_0$, contrôles et traités pas encore en vigueur) avec effets fixes de **cohorte de traitement (`g_eff`) + année d'enquête (`DHSYEAR`)** et les covariables du PAP ; le second stage agrège les effets imputés $Y_{it} - \hat{Y}_{it}(0)$ sur les observations traitées (`treat_on = 1`, statique ou par binne post-traitement de deux ans) avec la variance conservatrice cluster-robuste du théorème 3 de BJS (clustering `cluster_uid` = EA $\times$ vague). Conformément à la section 4.3 de @Borusyak2024, les pré-tendances (binnes `-5` à `-2`, référence `-1`) et leur test conjoint de Wald sont estimés dans une régression séparée sur les seules observations non traitées, clusterisée au niveau EA $\times$ vague. L'estimateur de @Gardner2022 (`did2s`) est conservé comme estimateur alternatif dans la batterie de robustesse (`documentation/h1_staggered_did_robustness/`).
+
+Nota bene : Afin de stabiliser les estimations de l’event-study, nous avons appliqué un binning des années relatives au traitement, regroupant toutes les observations au-delà de ±5 années dans des catégories communes. Ce choix est motivé par l’espacement irrégulier des enquêtes disponibles, qui implique que certaines valeurs de temps relatif sont représentées par très peu d’observations et produisent des coefficients instables. Comme le soulignent Borusyak, Jaravel et Spiess (2024, p. 22) : “*In practice, it is common to bin distant leads and lags into a single category, both to improve statistical precision and to avoid presenting very noisy and uninformative coefficients.*” Cette approche permet ainsi de réduire le bruit aux extrêmes et de se concentrer sur l’interprétation des dynamiques principales autour du traitement.s
+
+**Temps d'événement fondé sur les dates.** Le temps relatif est calculé à partir des dates réelles : différence entre la date de référence de la vague (1er juin) et la date d'entrée en traitement de l'AP (`treatment_date`), arrondie à l'année inférieure. Cette correction importe pour les AP déclarées tardivement dans l'année d'une vague : une AP entrant en traitement en oct.–déc. 2008 est vue avant son entrée en traitement à la baseline de juin 2008 (`treat_on = 0`, cohérent avec la définition du groupe) et doit donc compter comme une observation **pré**-traitement dans l'event-study, et non comme une observation d'événement 0. La construction reste une approximation annuelle (une observation à +0,4 an compte comme année 0) ; le statut de traitement effectif, lui, est toujours déterminé par la comparaison exacte des dates dans `treat_on`. Ce temps d'événement par dates coïncide exactement avec `DHSYEAR - g_eff` (assertion vérifiée dans le code).
+
+**Cohortes.** Les cohortes sont définies par l'année calendaire d'entrée en traitement (`g_eff`), décalée d'un an lorsque l'AP entre en vigueur après le 1er juin de son année. Le tableau de support ci-dessous documente, pour chaque cohorte de traitement, le nombre d'AP, de vagues et de ménages observés avant et après le traitement, ainsi que les observations de premier stage (non traitées) par cohorte et par vague. NB : il s'agit de coupes répétées, pas d'un panel — les « cohortes » sont définies par la géographie de traitement, pas par des unités suivies dans le temps ; les effets fixes de cohorte ne sont pas équivalents à des effets fixes d'unités.
+
+```{r}
+#| label: cohort-support
+#| tab-cap: "Support des cohortes de traitement"
+cohort_support <- dat2 |>
+  st_drop_geometry() |>
+  filter(GROUP == "Treatment") |>
+  group_by(cohort = g_eff) |>
+  summarise(
+    n_pas          = n_distinct(WDPAID),
+    n_waves_before = n_distinct(DHSYEAR[treated_now == 0]),
+    n_waves_after  = n_distinct(DHSYEAR[treated_now == 1]),
+    n_hh_before    = sum(treated_now == 0),
+    n_hh_after     = sum(treated_now == 1),
+    .groups = "drop"
+  )
+
+# Observations du premier stage (non traitées) par cohorte et par vague :
+# le premier stage de did2s est estimé sur contrôles ("never") et traités
+# pas encore en vigueur ; chaque cohorte doit disposer d'un support
+# pré-traitement suffisant.
+fs_support <- dat2 |>
+  st_drop_geometry() |>
+  filter(treat_on == 0) |>
+  count(cohort = treatment_cohort, DHSYEAR, name = "n_untreated") |>
+  pivot_wider(names_from = DHSYEAR, values_from = n_untreated,
+              values_fill = 0)
+
+write_csv(cohort_support, "data/derived/cohort_support.csv")
+cohort_support
+
+fs_support
+```
+
+## Estimation statique
+
+```{r}
+#| label: h1-staggered-static
+# Statique (traitement "on/off") — BJS (2024) imputation WLS exacte
+bjs_static <- bjs_imputation(
+  data         = dat2,
+  yname        = yvar,
+  rhs_controls = fs_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
+)
+
+h1_staggered_static_tb <- gt::gt(bjs_static$tidy)
+h1_staggered_static_tb
+
+write_rds(h1_staggered_static_tb, "paper/tables/h1_staggered_static_tb.rds")
+
+```
+
+Now the event study
+
+```{r}
+#| label: h1-event-study
+
+dat2 <- dat2 |>
+  mutate(
+    rel_year_2yr2 = case_when(
+      is.na(rel_year_2yr) ~ "never",
+      TRUE ~ as.character(rel_year_2yr)
+    ),
+    rel_year_2yr2 = factor(
+      rel_year_2yr2,
+      levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")
+    )
+  )
+
+bjs_es_2yr <- bjs_event_study_2yr(
+  data         = dat2,
+  yname        = yvar,
+  rhs_controls = fs_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  bin_col      = "rel_year_2yr2",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
+)
+
+print(bjs_es_2yr$tidy)
+
+# Tidy coefficients and attach the support of each plotted event-time bin.
+event_support <- dat2 %>%
+  st_drop_geometry() %>%
+  filter(GROUP == "Treatment", !is.na(rel_year_2yr)) %>%
+  group_by(k = as.character(rel_year_2yr)) %>%
+  summarise(
+    n_households = n(),
+    n_clusters = n_distinct(cluster_uid),
+    n_pas = n_distinct(WDPAID),
+    .groups = "drop"
+  )
+
+# Re-insert the omitted reference bin (-2:-1) for the separate untreated pre-trend regression
+ref_bin <- event_support %>%
+  filter(k == "-1") %>%
+  mutate(
+    term = "rel_year_2yr2::-1",
+    component = "reference",
+    estimate = 0,
+    std.error = NA_real_, statistic = NA_real_, p.value = NA_real_,
+    conf.low = NA_real_, conf.high = NA_real_
+  )
+
+plot_bjs_2yr <- bjs_es_2yr$tidy %>%
+  left_join(event_support, by = "k") %>%
+  bind_rows(ref_bin) %>%
+  mutate(
+    k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")),
+    is_ref = k == "-1",
+    label_y = ifelse(is_ref, estimate, conf.low)
+  ) %>%
+  arrange(k)
+
+h1_event_study_plot <- ggplot(plot_bjs_2yr, aes(k, estimate)) +
+  geom_hline(yintercept = 0, colour = "grey45", linewidth = .4) +
+  geom_errorbar(
+    data = filter(plot_bjs_2yr, !is_ref),
+    aes(ymin = conf.low, ymax = conf.high), width = .12,
+    colour = "#315A7D", linewidth = .55
+  ) +
+  geom_point(aes(size = n_clusters, fill = component), shape = 21,
+             colour = "#315A7D", stroke = .45) +
+  geom_text(aes(y = label_y,
+                label = paste0("N=", n_households,
+                               "; clusters=", n_clusters,
+                               "; PAs=", n_pas,
+                               ifelse(is_ref, " (ref.)", ""))),
+            vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
+  scale_size_area(name = "Treated survey clusters", max_size = 7) +
+  scale_fill_manual(
+    name = "BJS component",
+    values = c("pretrend_untreated" = "grey75", "reference" = "white", "post_imputation" = "#E69F00")
+  ) +
+  labs(
+    x = "Year-to-treatment (binned by 2 and at ±10 years)",
+    y = "Estimated effect on wealth centile",
+    title = "Impact on well-being: BJS (2024) event study with 2-year bins",
+    subtitle = "Pre-treatment leads: separate untreated regression (ref. -2/-1); post-treatment: BJS imputation vs pooled untreated baseline",
+    caption = "Error bars are pointwise 95% EA x wave cluster-robust confidence intervals."
+  ) +
+  scale_x_discrete(limits = levels(droplevels(plot_bjs_2yr$k)), labels = bin_label) +
+  scale_y_continuous(expand = expansion(mult = c(.30, .08))) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "top", panel.grid.minor = element_blank())
+
+write_rds(h1_event_study_plot, "paper/figures/h1_event_study_plot.rds")
+
+# Export C1 : tableau tidy des quatre spécifications H1 primaires (2x2 WLS + BJS)
+h1_primary_results <- bind_rows(
+  broom::tidy(h1_m_pre_2x2, conf.int = TRUE) %>%
+    mutate(spec_id = "C02", analysis = "2x2 Placebo DID (1997-2008)",
+           row_type = "effect", component = "2x2_placebo",
+           estimator = "WLS feols 2x2 (controls_pap)",
+           inference = "EA x survey-wave clusters (t-dist)",
+           n_obs = nobs(h1_m_pre_2x2),
+           n_clusters = n_distinct(pre$cluster_uid)),
+  broom::tidy(h1_m_main_2x2, conf.int = TRUE) %>%
+    mutate(spec_id = "C01", analysis = "2x2 DID (2008-2021)",
+           row_type = "effect", component = "2x2_did",
+           estimator = "WLS feols 2x2 (controls_pap)",
+           inference = "EA x survey-wave clusters (t-dist)",
+           n_obs = nobs(h1_m_main_2x2),
+           n_clusters = n_distinct(main$cluster_uid)),
+  bjs_static$tidy %>%
+    mutate(spec_id = "C03", analysis = "Staggered static BJS (7 waves)",
+           row_type = "effect", component = "post_imputation",
+           estimator = "BJS (2024) WLS imputation (controls_pap)",
+           inference = "BJS Theorem 3 conservative EA x wave clustered SE",
+           n_obs = bjs_static$n_obs,
+           n_clusters = bjs_static$n_clusters),
+  bjs_es_2yr$tidy %>%
+    select(-k) %>%
+    mutate(spec_id = "C04", analysis = "Staggered event study BJS (2-yr bins)",
+           row_type = "effect",
+           estimator = if_else(component == "pretrend_untreated",
+                               "BJS Sec. 4.3 separate untreated pre-trend WLS (controls_pap)",
+                               "BJS (2024) WLS imputation (controls_pap)"),
+           inference = if_else(component == "pretrend_untreated",
+                               "EA x survey-wave clusters on untreated sample (t-dist)",
+                               "BJS Theorem 3 conservative EA x wave clustered SE"),
+           n_obs = if_else(component == "pretrend_untreated", bjs_es_2yr$n_obs_pre, bjs_es_2yr$n_obs),
+           n_clusters = if_else(component == "pretrend_untreated", bjs_es_2yr$n_clusters_pre, bjs_es_2yr$n_clusters)),
+  tibble(
+    term = "joint_pretrend_bins_-5_to_-2",
+    estimate = NA_real_, std.error = NA_real_,
+    statistic = as.numeric(bjs_es_2yr$wald$stat), p.value = as.numeric(bjs_es_2yr$wald$p),
+    conf.low = NA_real_, conf.high = NA_real_,
+    spec_id = "C04", analysis = "10 km - joint pretrend test (BJS untreated Wald, bins -5 to -2)",
+    row_type = "wald_test", component = "pretrend_untreated",
+    estimator = "BJS Sec. 4.3 separate untreated pre-trend WLS (controls_pap)",
+    inference = "EA x survey-wave clusters on untreated sample (Wald F)",
+    n_obs = bjs_es_2yr$n_obs_pre,
+    n_clusters = bjs_es_2yr$n_clusters_pre
+  )
+) %>%
+  mutate(
+    outcome = yvar,
+    outcome_units = "wealth centile 0-100",
+    weight_scheme = "original (w_all = survey x matching)"
+  )
+write_csv(h1_primary_results, "output/main_results/h1_wealth_primary_estimates.csv")
+
+# Return relevant objects
+list(
+  bjs_tidy = plot_bjs_2yr,
+  plot = h1_event_study_plot
+)
+```
+
+## Robustesse H1 (C2a) : mesures alternatives, pondérations alternatives et sensibilité à l'ajustement
+
+Trois blocs de robustesse H1 (10 km) sont ajoutés à cette étape :
+
+1. **Mesures alternatives de richesse** (C05–C08) : centiles ruraux « PAP »
+   (reconstruits pour 1997–2013, publiés pour 2016–2021), Index A regroupé à
+   échelle fixe (34 indicateurs, 1997–2021) et Index B regroupé à échelle fixe
+   (72 indicateurs, 2008–2021 ; intentionnellement absent en 1997), puis
+   exclusion de la seule vague MICS 2018 pour les estimations statiques
+   échelonnées des deux indices. Les échelles regroupées fixes sont préservées :
+   aucune normalisation ni re-classification intra-vague n'est appliquée. La
+   disponibilité des résultats est exportée et, lorsque des observations sont
+   manquantes, le résultat principal est ré-estimé sur l'échantillon
+   complete-case correspondant (comparaison à échantillon commun) afin de
+   distinguer les effets de mesure des effets de composition d'échantillon.
+2. **Pondérations alternatives** (C09–C10) : poids de matching fractionnaires
+   et recalibration approximative par entropie après appariement, via le
+   chargeur validé (`load_matched_weights`) et le poids d'estimation `w_all`
+   directement, sur le résultat principal (2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008),
+   Staggered DID). Le solde agrégé, le support et l'équilibre des covariables sont
+   préservés par construction (validation B3) ; les checks sont réassertés ici.
+3. **Sensibilité à l'ajustement par régression** (C22–C25) : analyse
+   explicitement **non préenregistrée** (instruction de l'auteur du
+   5 décembre 2026, enregistrée au protocole et au manifeste de
+   spécifications avant l'estimation) : spécifications 2x2 DID (2008-2021), 2x2 Placebo DID (1997-2008),
+   Staggered DID et event study **sans aucun covariable de régression**
+   (ni SPEI, ni caractéristiques du chef de ménage, ni covariables de
+   matching). Appariement d'origine, poids combinés, échantillons
+   d'estimation, définitions du traitement, effets fixes, conventions
+   d'event-time et regroupements conservés. Coefficients de pré-traitement
+   individuels, intervalles de confiance et test conjoint de pré-tendance
+   reportés lorsque estimables. Cette analyse ne modifie pas la hiérarchie
+   des spécifications primaires, quel que soit le résultat.
+
+```{r}
+#| label: c2a-helpers
+# =====================================================================
+# C2a — helpers réutilisant la structure d'estimation C1 : mêmes formules
+# (controls_pap / spei_wc_n_1), poids w_all, clustering EA x vague,
+# conventions de cohorte et d'event-time inchangées.
+# =====================================================================
+c2a_cc <- function(d, vars) {
+  vars <- trimws(unlist(strsplit(unlist(vars), "+", fixed = TRUE)))
+  vars <- vars[nzchar(vars)]
+  if (length(vars) == 0) return(d)
+  d[stats::complete.cases(d[, vars, drop = FALSE]), , drop = FALSE]
+}
+c2a_has <- function(controls) !is.null(controls) && nzchar(controls)
+
+# 2x2 DID (2008-2021) / 2x2 Placebo DID (1997-2008) : structure C1 (treat + post + treat_post + contrôles)
+c2a_2x2 <- function(d, y, waves = c(2008, 2021), post_wave = 2021,
+                    controls = fs_controls, cc_extra = NULL) {
+  m <- d |>
+    filter(DHSYEAR %in% waves) |>
+    mutate(post = as.integer(DHSYEAR == post_wave), treat_post = treat * post)
+  m <- c2a_cc(m, c(y, if (c2a_has(controls)) controls, cc_extra))
+  rhs <- "treat + post + treat_post"
+  if (c2a_has(controls)) rhs <- paste(rhs, "+", controls)
+  list(
+    model = feols(as.formula(paste(y, "~", rhs)), data = m,
+                  weights = ~ w_all, cluster = ~ cluster_uid),
+    data = m
+  )
+}
+c2a_placebo <- function(d, y, controls = fs_controls, cc_extra = NULL) {
+  c2a_2x2(d, y, waves = c(1997, 2008), post_wave = 2008,
+          controls = controls, cc_extra = cc_extra)
+}
+
+# Staggered BJS : structure C1 (imputation WLS exacte + pré-tendances séparées)
+c2a_bjs <- function(d2, y, controls = fs_controls, cc_extra = NULL,
+                    exclude_waves = NULL, event_study = FALSE) {
+  m <- if (length(exclude_waves)) filter(d2, !DHSYEAR %in% exclude_waves) else d2
+  m <- c2a_cc(m, c(y, if (c2a_has(controls)) controls, cc_extra))
+  rhs <- if (c2a_has(controls)) controls else ""
+  mod <- if (event_study) {
+    bjs_event_study_2yr(
+      data = m, yname = y, rhs_controls = rhs,
+      fe_vars = c("treatment_cohort", "DHSYEAR"),
+      treat_col = "treat_on", g_col = "g_eff", t_col = "DHSYEAR",
+      bin_col = "rel_year_2yr2", w_col = "w_all", cluster_col = "cluster_uid"
+    )
+  } else {
+    bjs_imputation(
+      data = m, yname = y, rhs_controls = rhs,
+      fe_vars = c("treatment_cohort", "DHSYEAR"),
+      treat_col = "treat_on", g_col = "g_eff", t_col = "DHSYEAR",
+      w_col = "w_all", cluster_col = "cluster_uid"
+    )
+  }
+  list(model = mod, data = m)
+}
+
+# Construction staggered (copie conforme du pipeline dat2 du chapitre ;
+# l'équivalence avec dat2 est assertée ci-dessous)
+c2a_build_dat2 <- function(d) {
+  d <- d |>
+    mutate(
+      treat_on = as.integer(GROUP == "Treatment" & survey_ref_date >= treatment_date),
+      g_eff = {
+        ty <- as.integer(format(treatment_date, "%Y"))
+        ty[is.na(ty)] <- 2000L
+        if_else(
+          treat == 1L,
+          ty + as.integer(treatment_date > survey_reference_date(ty)),
+          NA_integer_
+        )
+      },
+      treatment_cohort = factor(if_else(treat == 1L, as.character(g_eff), "never")),
+      rel_year_frac = as.numeric(survey_ref_date - treatment_date) / 365.25,
+      rel_year = case_when(
+        treat == 1L & !is.na(treatment_date) ~ floor(rel_year_frac),
+        TRUE                                 ~ Inf
+      ),
+      rel_year_clipped = case_when(
+        is.infinite(rel_year) ~ NA_real_,
+        TRUE ~ pmax(pmin(rel_year, 10), -10)
+      ),
+      rel_year_2yr = case_when(
+        is.na(rel_year_clipped) ~ NA_integer_,
+        rel_year_clipped <= -9  ~ -5,
+        rel_year_clipped <= -7  ~ -4,
+        rel_year_clipped <= -5  ~ -3,
+        rel_year_clipped <= -3  ~ -2,
+        rel_year_clipped <= -1  ~ -1,
+        rel_year_clipped <=  1  ~  0,
+        rel_year_clipped <=  3  ~  1,
+        rel_year_clipped <=  5  ~  2,
+        rel_year_clipped <=  7  ~  3,
+        rel_year_clipped <=  9  ~  4,
+        TRUE                    ~  5
+      ),
+      GROUP2 = case_when(GROUP == "Treatment" ~ "Treat.",
+                         GROUP == "Control"   ~ "Ctrl.")
+    )
+  d |>
+    mutate(
+      rel_year_2yr2 = case_when(
+        is.na(rel_year_2yr) ~ "never",
+        TRUE ~ as.character(rel_year_2yr)
+      ),
+      rel_year_2yr2 = factor(
+        rel_year_2yr2,
+        levels = c("-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "never")
+      )
+    )
+}
+c2a_chk2 <- c2a_build_dat2(dat)
+stopifnot(
+  "C2a : dat2 reconstruit diverge (treat_on)" =
+    isTRUE(all.equal(c2a_chk2$treat_on, dat2$treat_on)),
+  "C2a : dat2 reconstruit diverge (g_eff)" =
+    isTRUE(all.equal(c2a_chk2$g_eff, dat2$g_eff)),
+  "C2a : dat2 reconstruit diverge (cohortes)" =
+    isTRUE(all.equal(as.character(c2a_chk2$treatment_cohort),
+                     as.character(dat2$treatment_cohort))),
+  "C2a : dat2 reconstruit diverge (bins)" =
+    isTRUE(all.equal(as.character(c2a_chk2$rel_year_2yr2),
+                     as.character(dat2$rel_year_2yr2)))
+)
+rm(c2a_chk2)
+
+# Collecteur de résultats : tidy export direct depuis les objets ajustés
+c2a_env <- new.env()
+c2a_env$fits <- list()
+c2a_env$counts <- list()
+c2a_add <- function(spec_id, analysis, fit, outcome, units, weight_scheme,
+                    estimator, inference, row_type = "effect") {
+  i <- length(c2a_env$fits) + 1L
+  md <- fit$model; dd <- fit$data
+  if (!"WDPAID" %in% names(dd)) dd$WDPAID <- NA
+  if (inherits(md, "bjs_imputation")) {
+    td <- md$tidy |> mutate(component = "post_imputation")
+    n_obs_val <- md$n_obs
+    n_cl_val  <- md$n_clusters
+  } else if (is.list(md) && !is.null(md$tidy) && !is.null(md$post)) {
+    td <- md$tidy |> select(-any_of("k"))
+    n_obs_val <- md$n_obs
+    n_cl_val  <- md$n_clusters
+  } else {
+    td <- broom::tidy(md, conf.int = TRUE) |> mutate(component = "2x2")
+    n_obs_val <- nobs(md)
+    n_cl_val  <- n_distinct(dd$cluster_uid)
+  }
+  c2a_env$fits[[i]] <- td |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis,
+           row_type = .env$row_type, outcome = .env$outcome,
+           outcome_units = .env$units, weight_scheme = .env$weight_scheme,
+           estimator = .env$estimator, inference = .env$inference,
+           n_obs = n_obs_val, n_clusters = n_cl_val)
+  c2a_env$counts[[i]] <- st_drop_geometry(dd) |>
+    group_by(DHSYEAR, GROUP) |>
+    summarise(n_households = n(), n_eas = n_distinct(hv001),
+              n_pas = n_distinct(WDPAID[!is.na(WDPAID)]), .groups = "drop") |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis,
+           row_type = .env$row_type)
+  invisible(NULL)
+}
+
+# Validation de réutilisation : les helpers doivent reproduire exactement
+# les estimations C1 (C01, C02, C03) sur les mêmes données
+stopifnot(
+  "C2a : helper 2x2 DID ne reproduit pas C01" = isTRUE(all.equal(
+    coef(c2a_2x2(dat, yvar)$model)["treat_post"],
+    coef(h1_m_main_2x2)["treat_post"])),
+  "C2a : helper placebo ne reproduit pas C02" = isTRUE(all.equal(
+    coef(c2a_placebo(dat, yvar)$model)["treat_post"],
+    coef(h1_m_pre_2x2)["treat_post"])),
+  "C2a : helper statique ne reproduit pas C03" = isTRUE(all.equal(
+    unname(c2a_bjs(dat2, yvar)$model$coef["treat_on::1"]),
+    unname(bjs_static$coef["treat_on::1"])))
+)
+```
+
+```{r}
+#| label: c2a-alt-wealth
+# ---- C05–C08 : mesures alternatives de richesse ----
+c2a_missingness <- st_drop_geometry(dat) |>
+  group_by(DHSYEAR, GROUP) |>
+  summarise(
+    n_households = n(),
+    n_missing_primary = sum(is.na(wealth_centile_rural_weighted)),
+    n_missing_pap     = sum(is.na(wealth_centile_rural_pap)),
+    n_missing_A       = sum(is.na(score_A)),
+    n_missing_B       = sum(is.na(score_B)),
+    .groups = "drop"
+  ) |>
+  mutate(share_missing_pap = n_missing_pap / n_households,
+         share_missing_A   = n_missing_A / n_households,
+         share_missing_B   = n_missing_B / n_households)
+write_csv(c2a_missingness, "output/main_results/h1_wealth_outcome_missingness.csv")
+c2a_missingness
+
+units_cent <- "wealth centile 0-100"
+units_A <- "Index A fixed scale (pooled mean 0, SD 1)"
+units_B <- "Index B fixed scale (pooled mean 0, SD 1)"
+ws_orig <- "original (w_all = survey x matching)"
+est_2x2 <- "WLS feols 2x2 (controls_pap)"
+est_bjs <- "BJS (2024) WLS imputation (controls_pap)"
+inf_2x2 <- "EA x survey-wave clusters (t-dist)"
+inf_bjs <- "BJS Theorem 3 conservative EA x wave clustered SE"
+
+# C05 : centiles ruraux PAP (reconstruits 1997-2013, publiés 2016-2021)
+c2a_add("C05", "PAP rural centile - 2x2 DID (2008-2021)",
+        c2a_2x2(dat, "wealth_centile_rural_pap"),
+        "wealth_centile_rural_pap", units_cent, ws_orig, est_2x2, inf_2x2)
+c2a_add("C05", "PAP rural centile - 2x2 Placebo DID (1997-2008)",
+        c2a_placebo(dat, "wealth_centile_rural_pap"),
+        "wealth_centile_rural_pap", units_cent, ws_orig, est_2x2, inf_2x2)
+c2a_add("C05", "PAP rural centile - Staggered DID",
+        c2a_bjs(dat2, "wealth_centile_rural_pap"),
+        "wealth_centile_rural_pap", units_cent, ws_orig, est_bjs, inf_bjs)
+
+# C06 : Index A regroupé (échelle fixe) + benchmarks à échantillon commun
+c2a_add("C06", "Pooled Index A - 2x2 DID (2008-2021)",
+        c2a_2x2(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_2x2)
+c2a_add("C06", "Pooled Index A - 2x2 Placebo DID (1997-2008)",
+        c2a_placebo(dat, "score_A"), "score_A", units_A, ws_orig, est_2x2, inf_2x2)
+c2a_add("C06", "Pooled Index A - Staggered DID",
+        c2a_bjs(dat2, "score_A"), "score_A", units_A, ws_orig, est_bjs, inf_bjs)
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (2x2 DID, 2008-2021)",
+        c2a_2x2(dat, yvar, cc_extra = "score_A"),
+        yvar, units_cent, ws_orig, est_2x2, inf_2x2, row_type = "benchmark")
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (2x2 Placebo DID, 1997-2008)",
+        c2a_placebo(dat, yvar, cc_extra = "score_A"),
+        yvar, units_cent, ws_orig, est_2x2, inf_2x2, row_type = "benchmark")
+c2a_add("C06", "Benchmark: primary centile on Index A complete-case sample (Staggered DID)",
+        c2a_bjs(dat2, yvar, cc_extra = "score_A"),
+        yvar, units_cent, ws_orig, est_bjs, inf_bjs, row_type = "benchmark")
+
+# C07 : Index B regroupé (échelle fixe ; pas de placebo, absent en 1997)
+c2a_add("C07", "Pooled Index B - 2x2 DID (2008-2021)",
+        c2a_2x2(dat, "score_B"), "score_B", units_B, ws_orig, est_2x2, inf_2x2)
+c2a_add("C07", "Pooled Index B - Staggered DID",
+        c2a_bjs(dat2, "score_B"), "score_B", units_B, ws_orig, est_bjs, inf_bjs)
+c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (2x2 DID, 2008-2021)",
+        c2a_2x2(dat, yvar, cc_extra = "score_B"),
+        yvar, units_cent, ws_orig, est_2x2, inf_2x2, row_type = "benchmark")
+c2a_add("C07", "Benchmark: primary centile on Index B complete-case sample (Staggered DID)",
+        c2a_bjs(dat2, yvar, cc_extra = "score_B"),
+        yvar, units_cent, ws_orig, est_bjs, inf_bjs, row_type = "benchmark")
+
+# C08 : exclusion de la seule vague MICS 2018 (statique échelonnée, A et B)
+c2a_add("C08", "Pooled Index A - staggered static BJS excluding MICS 2018",
+        c2a_bjs(dat2, "score_A", exclude_waves = 2018),
+        "score_A", units_A, ws_orig, est_bjs, inf_bjs)
+c2a_add("C08", "Pooled Index B - staggered static BJS excluding MICS 2018",
+        c2a_bjs(dat2, "score_B", exclude_waves = 2018),
+        "score_B", units_B, ws_orig, est_bjs, inf_bjs)
+c2a_add("C08", "Benchmark: primary centile on Index A complete-case sample excluding MICS 2018 (static)",
+        c2a_bjs(dat2, yvar, cc_extra = "score_A", exclude_waves = 2018),
+        yvar, units_cent, ws_orig, est_bjs, inf_bjs, row_type = "benchmark")
+c2a_add("C08", "Benchmark: primary centile on Index B complete-case sample excluding MICS 2018 (static)",
+        c2a_bjs(dat2, yvar, cc_extra = "score_B", exclude_waves = 2018),
+        yvar, units_cent, ws_orig, est_bjs, inf_bjs, row_type = "benchmark")
+```
+
+```{r}
+#| label: c2a-alt-weights
+# ---- C09–C10 : pondérations alternatives (chargeur validé, w_all) ----
+c2a_build_dat <- function(weighting) {
+  d_list <- list(); cal_diag <- list()
+  for (yr in SURVEY_WAVES) {
+    x <- load_matched_weights(yr, radius = "10km", weighting = weighting,
+                             check_dual = FALSE) |>
+      rename(!!!spei_rename(yr)) |>
+      mutate(hv219 = zap_labels(hv219), hv220 = zap_labels(hv220))
+    if (weighting == "approx_calibrated") {
+      dg <- attr(x, "cal_diagnostics")
+      cal_diag[[as.character(yr)]] <- data.frame(
+        wave = yr, feasible_original = dg$feasible_original,
+        max_abs_smd_original = dg$max_abs_smd_original,
+        max_abs_smd_calibrated = dg$max_abs_smd,
+        kl = dg$kl, solver_status = dg$solver_status)
+    }
+    d_list[[as.character(yr)]] <- x
+  }
+  out <- bind_rows(d_list) |>
+    filter(GROUP %in% c("Treatment", "Control")) |>
+    mutate(
+      hv219   = factor(hv219, levels = c(1, 2), labels = c("Homme", "Femme")),
+      hv220   = as.numeric(hv220),
+      treat   = as.integer(GROUP == "Treatment"),
+      treatment_date = as.Date(treatment_date),
+      survey_ref_date = survey_reference_date(DHSYEAR),
+      w_svy   = hv005 / 1e6,
+      w_all   = w_svy * weights,
+      id      = row_number(),
+      cluster_uid = interaction(DHSYEAR, hv001, drop = TRUE)
+    )
+  if (weighting == "approx_calibrated") {
+    attr(out, "cal_diagnostics") <- bind_rows(cal_diag)
+  }
+  out
+}
+
+dat_f <- c2a_build_dat("fractional")
+dat_c <- c2a_build_dat("approx_calibrated")
+
+# Validation : identité des poids, poids des traités inchangés et poids de
+# contrôle total préservé (calibré), poids traités = w_svy (fractionnaire),
+# ensembles de grappes identiques
+c2a_weight_checks <- bind_rows(lapply(SURVEY_WAVES, function(yr) {
+  o <- st_drop_geometry(dat   |> filter(DHSYEAR == yr))
+  f <- st_drop_geometry(dat_f |> filter(DHSYEAR == yr))
+  c <- st_drop_geometry(dat_c |> filter(DHSYEAR == yr))
+  tro <- o$GROUP == "Treatment"; trc <- c$GROUP == "Treatment"
+  data.frame(
+    wave = yr,
+    n_original = nrow(o), n_fractional = nrow(f), n_calibrated = nrow(c),
+    treated_w_all_identical_cal = isTRUE(all.equal(sort(c$w_all[trc]), sort(o$w_all[tro]))),
+    control_total_w_rel_diff_cal = abs(sum(c$w_all[!trc]) - sum(o$w_all[!tro])) / sum(o$w_all[!tro]),
+    treated_w_all_equals_w_svy_frac = isTRUE(all.equal(
+      f$w_all[f$GROUP == "Treatment"], f$w_svy[f$GROUP == "Treatment"])),
+    cluster_sets_identical = setequal(unique(o$hv001), unique(c$hv001))
+  )
+}))
+stopifnot(
+  "C2a : identité w_all = w_svy * weights violée (fractionnaire)" =
+    isTRUE(all.equal(dat_f$w_all, dat_f$w_svy * as.numeric(dat_f$weights))),
+  "C2a : identité w_all = w_svy * weights violée (calibré)" =
+    isTRUE(all.equal(dat_c$w_all, dat_c$w_svy * as.numeric(dat_c$weights))),
+  "C2a : poids des traités modifiés (calibré)" =
+    all(c2a_weight_checks$treated_w_all_identical_cal),
+  "C2a : poids de contrôle total non préservé (calibré)" =
+    max(c2a_weight_checks$control_total_w_rel_diff_cal) < 1e-10,
+  "C2a : poids des traités != w_svy (fractionnaire)" =
+    all(c2a_weight_checks$treated_w_all_equals_w_svy_frac),
+  "C2a : ensemble de grappes modifié (calibré)" =
+    all(c2a_weight_checks$cluster_sets_identical)
+)
+c2a_weight_checks
+
+ws_frac <- "fractional (cluster matching weight redistributed uniformly over eligible households of retained clusters; treated weight 1)"
+ws_cal <- "approx_calibrated (control combined weights recalibrated by approximate entropy balancing; treated combined weights fixed)"
+for (wsp in list(
+    list(tag = "C09", w = "fractional", label = ws_frac),
+    list(tag = "C10", w = "approx_calibrated", label = ws_cal))) {
+  dw <- if (wsp$w == "fractional") dat_f else dat_c
+  d2w <- c2a_build_dat2(dw)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- 2x2 DID (2008-2021)"),
+          c2a_2x2(dw, yvar), yvar, units_cent, wsp$label, est_2x2, inf_2x2)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- 2x2 Placebo DID (1997-2008)"),
+          c2a_2x2(dw, yvar, waves = c(1997, 2008), post_wave = 2008),
+          yvar, units_cent, wsp$label, est_2x2, inf_2x2)
+  c2a_add(wsp$tag, paste("Weighting", wsp$w, "- Staggered DID"),
+          c2a_bjs(d2w, yvar), yvar, units_cent, wsp$label, est_bjs, inf_bjs)
+}
+
+# Diagnostics de calibration exportés (validation par vague)
+c2a_weighting_diagnostics <- left_join(attr(dat_c, "cal_diagnostics"),
+                                       c2a_weight_checks, by = "wave")
+write_csv(c2a_weighting_diagnostics, "output/main_results/h1_weighting_diagnostics.csv")
+c2a_weighting_diagnostics
+```
+
+```{r}
+#| label: c2a-nocov
+# ---- C22–C25 : sensibilité à l'ajustement par régression — analyse
+# explicitement NON préenregistrée (instruction de l'auteur du 5 décembre
+# 2026, enregistrée au protocole et au manifeste avant l'estimation) ----
+ws_nc <- "original (w_all = survey x matching)"
+est_nc_2x2 <- "WLS feols 2x2 (no covariates)"
+est_nc_bjs <- "BJS (2024) WLS imputation (no covariates)"
+c2a_add("C22", "No-covariate 2x2 DID (2008-2021)",
+        c2a_2x2(dat, yvar, controls = ""),
+        yvar, units_cent, ws_nc, est_nc_2x2, inf_2x2)
+c2a_add("C23", "No-covariate 2x2 Placebo DID (1997-2008)",
+        c2a_2x2(dat, yvar, waves = c(1997, 2008), post_wave = 2008, controls = ""),
+        yvar, units_cent, ws_nc, est_nc_2x2, inf_2x2)
+c2a_add("C24", "No-covariate Staggered DID",
+        c2a_bjs(dat2, yvar, controls = ""),
+        yvar, units_cent, ws_nc, est_nc_bjs, inf_bjs)
+c2a_nc_es <- c2a_bjs(dat2, yvar, controls = "", event_study = TRUE)
+c2a_add("C25", "No-covariate staggered event study BJS (2-yr bins)",
+        c2a_nc_es, yvar, units_cent, ws_nc, est_nc_bjs, inf_bjs)
+
+# Coefficients de pré-traitement individuels (bins -5 à -2) avec IC (régression BJS non traitée)
+c2a_nc_pretrends <- c2a_nc_es$model$pre$tidy |>
+  mutate(spec_id = "C25",
+         analysis = "No-covariate event study: BJS untreated pretreatment bins (-5 to -2)")
+c2a_nc_pretrends
+
+# Test conjoint de pré-tendance (Wald sur les bins de pré-traitement, échantillon non traité)
+c2a_nc_wald <- c2a_nc_es$model$wald
+c2a_nc_wald
+
+c2a_wald_row <- data.frame(
+  term = "joint_pretrend_bins_-5_to_-2",
+  estimate = NA_real_, std.error = NA_real_,
+  statistic = as.numeric(c2a_nc_wald$stat),
+  p.value = as.numeric(c2a_nc_wald$p),
+  conf.low = NA_real_, conf.high = NA_real_,
+  component = "pretrend_untreated"
+) |>
+  mutate(spec_id = "C25",
+         analysis = "No-covariate event study: joint pretrend test (BJS untreated Wald, bins -5 to -2)",
+         row_type = "wald_test", outcome = .env$yvar, outcome_units = units_cent,
+         weight_scheme = ws_nc, estimator = est_nc_bjs,
+         inference = "EA x survey-wave clusters on untreated sample (Wald F)",
+         n_obs = c2a_nc_es$model$n_obs_pre,
+         n_clusters = c2a_nc_es$model$n_clusters_pre)
+c2a_env$fits[[length(c2a_env$fits) + 1L]] <- c2a_wald_row
+```
+
+```{r}
+#| label: c2a-exports
+# Export C2a : table tidy complète, directement depuis les objets ajustés
+c2a_results <- bind_rows(c2a_env$fits) |>
+  relocate(spec_id, analysis, row_type, term)
+write_csv(c2a_results, "output/main_results/h1_wealth_measurement_and_weighting.csv")
+c2a_sample_counts <- bind_rows(c2a_env$counts) |>
+  relocate(spec_id, analysis, row_type, DHSYEAR, GROUP)
+write_csv(c2a_sample_counts, "output/main_results/h1_wealth_measurement_sample_counts.csv")
+
+# Résumé compact : termes de traitement (effets) et benchmarks
+c2a_results |>
+  filter(row_type %in% c("effect", "benchmark"),
+         term %in% c("treat_post", "treat_on::1")) |>
+  transmute(spec_id, analysis, row_type, term, estimate, std.error,
+            conf.low, conf.high, p.value, n_obs, n_clusters)
+```
+
+## Effect on inequalities
+
+**Statut des résultats H2 (décisions gelées du protocole de révision ;
+spécifications C15–C17 du manifeste).** Trois familles sont explicitement
+distinguées :
+
+1. **Résultat H2 préenregistré (C15)** : le z-score intra-grappe **signé** de
+   la richesse, $Z_i = (W_i - \mu_{g})/\sigma_{g}$, où $\mu_g$ et $\sigma_g$
+   sont la moyenne et l'écart-type (d'échantillon) du centile de richesse
+   rurale au sein de la grappe de référence. Il est reproduit tel qu'enregistré,
+   à titre de transparence uniquement. Par construction, sa moyenne **non
+   pondérée** est nulle et sa variance est unitaire **au sein de chaque grappe
+   de référence** : centrer et mettre à l'échelle à l'intérieur de chaque
+   grappe élimine mécaniquement toute variation inter-grappes. Un coefficient
+   de régression non nul reflète donc la position relative pondérée des ménages
+   traités au sein de leur grappe (sélection, pondération ou ajustement) ; il
+   **ne peut pas identifier une modification de la dispersion locale de la
+   richesse**. Un résultat non significatif n'est pas une preuve d'absence
+   d'effet sur les inégalités, et la dispersion seule ne permet pas d'inférer
+   une capture par les élites.
+2. **Estimations correctives H2 (C16–C17)**, issues de la révision et
+   clairement identifiées comme telles : écart-type intra-grappe du centile
+   rural de production (principal, C16) et écart-type intra-grappe de l'Index A
+   regroupé à échelle fixe (complémentaire, C17). Les deux sont calculés, en 03,
+   sur **l'ensemble des grappes rurales enquêtées, avant appariement**, et ne
+   sont jamais recalculés sur le sous-échantillon apparié ni sur un
+   sous-ensemble traité/contrôle ; un écart-type non défini (moins de deux
+   scores valides) n'est jamais remplacé par zéro.
+3. **Diagnostics de dispersion supplémentaires** (IQR, écart absolu moyen,
+   p90–p10, Gini) : conservés à titre clairement secondaire, avec leurs poids
+   et échantillons réels.
+
+Construction des estimations correctives : une observation par **vague
+nominale × zone d'énumération** ; poids d'estimation `w_cluster` = somme des
+poids combinés `w_all` des ménages appariés correspondants dans l'échantillon
+d'estimation ; l'écart-type est joint par clés uniques (vague, EA) depuis
+l'export full-cluster de l'Affectation A. Contrôles : les cinq covariables
+statiques 2000, le SPEI de l'année précédant l'enquête (`spei_wc_n_1`
+uniquement) et, agrégés aux poids combinés des ménages appariés, l'âge du chef
+de ménage (moyenne pondérée) et le sexe (part pondérée de cheffes). Avec une
+observation par vague × EA, le regroupement au niveau de l'EA équivaut à une
+inférence hétéroscédasticité-robuste au niveau grappe (correction d'échantillon
+fini par défaut de `fixest` respectée) ; la statique échelonnée conserve la
+variance corrigée en deux étapes de `did2s`. Corrections multiples : p-values
+brutes exportées pour toutes les spécifications ; ajustement BH **séparé** de la
+famille de révision constituée des deux tests 2x2 DID (2008-2021) correctifs (C16, C17) ;
+l'ajustement conjoint de la famille préenregistrée H2/H3 est reporté à
+l'Affectation C4.
+
+### Estimation en 2x2 DiD — résultat préenregistré (C15)
+
+```{r}
+#| label: fig-h2-2x2-did
+#| fig-cap: "2×2 DiD on the registered signed within-cluster wealth z-score (placebo and treatment periods). By construction the outcome has zero unweighted mean and unit variance within each reference cluster; the coefficients describe weighted relative position, not dispersion."
+# C15 — résultat H2 préenregistré : z-score intra-grappe SIGNÉ
+# (04-wealth-indices.qmd, add_zscore_from_centile). Reporting
+# transparent uniquement ; ce n'est PAS une mesure de dispersion/inégalité.
+c3_env <- new.env(); c3_env$fits <- list(); c3_env$counts <- list()
+
+# Collecteur C3 : export tidy direct depuis les objets ajustés
+c3_add <- function(spec_id, analysis, reporting_role, model, data, outcome,
+                   units, weight_scheme, estimator, inference,
+                   row_type = "effect") {
+  i <- length(c3_env$fits) + 1L
+  if (inherits(model, "bjs_imputation")) {
+    td <- model$tidy
+    n_obs_val <- model$n_obs
+    n_cl_val <- model$n_clusters
+  } else {
+    td <- broom::tidy(model, conf.int = TRUE)
+    n_obs_val <- nobs(model)
+    n_cl_val <- n_distinct(data$cluster_uid)
+  }
+  c3_env$fits[[i]] <- td |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis,
+           row_type = .env$row_type, reporting_role = .env$reporting_role,
+           outcome = .env$outcome, outcome_units = .env$units,
+           weight_scheme = .env$weight_scheme, estimator = .env$estimator,
+           inference = .env$inference,
+           n_obs = n_obs_val, n_clusters = n_cl_val)
+  invisible(NULL)
+}
+c3_count_hh <- function(d, spec_id, analysis) {
+  st_drop_geometry(d) |>
+    group_by(DHSYEAR, GROUP) |>
+    summarise(n_households = n(), n_clusters = n_distinct(hv001),
+              n_pas = n_distinct(WDPAID[!is.na(WDPAID)]),
+              sum_w_all = sum(w_all), .groups = "drop") |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis)
+}
+
+# Validation C15 : aucune exclusion complete-case silencieuse (échantillon C01-C03)
+stopifnot(
+  "C15 : z-score manquant dans l'échantillon apparié 10 km" =
+    !anyNA(dat$zscore_wealth),
+  "C15 : covariables manquantes (complete-case attendu intégral)" =
+    sum(!complete.cases(st_drop_geometry(dat)[, controls_pap])) == 0L
+)
+
+yvar <- "zscore_wealth"
+
+# Placebo 1997–2008
+h2_pre <- dat %>%
+  filter(DHSYEAR %in% c(1997, 2008)) %>%
+  mutate(post = as.integer(DHSYEAR == 2008),
+         treat_post = treat * post)
+
+f_h2 <- as.formula(paste(
+  yvar, "~ treat + post + treat_post +",
+  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
+))
+
+h2_m_pre <- feols(f_h2, data = h2_pre, weights = ~ w_all, cluster = ~ cluster_uid)
+
+# Traitement 2008–2021
+h2_main <- dat %>%
+  filter(DHSYEAR %in% c(2008, 2021)) %>%
+  mutate(post = as.integer(DHSYEAR == 2021),
+         treat_post = treat * post)
+
+h2_m_main <- feols(f_h2, data = h2_main, weights = ~ w_all, cluster = ~ cluster_uid)
+
+etable(h2_m_pre, h2_m_main, headers = c("Placebo 97–08", "Traitement 08–21"))
+
+tab_fixest <- modelsummary(
+  list("Placebo 97–08" = h2_m_pre, "Traitement 08–21" = h2_m_main),
+  output = "gt"
+)
+
+saveRDS(tab_fixest, "paper/tables/table_DID_zscore.rds")
+
+# Export tidy C15 : p-values brutes uniquement ; l'ajustement conjoint de la
+# famille préenregistrée H2/H3 est reporté à l'Affectation C4.
+c3_add("C15",
+       "Registered H2 (signed within-cluster z-score): 2x2 DID (2008-2021)",
+       "Registered - transparent reporting only (not an inequality measure)",
+       h2_m_main, h2_main, yvar,
+       "z-score (within-cluster mean 0, SD 1, by construction)",
+       "original: w_all = w_svy x matching weight (household level)",
+       "WLS feols 2x2 (controls_pap)",
+       "Cluster-robust at EA x survey wave")
+c3_add("C15",
+       "Registered H2 (signed within-cluster z-score): 2x2 Placebo DID (1997-2008) (design diagnostic)",
+       "Registered - design diagnostic",
+       h2_m_pre, h2_pre, yvar,
+       "z-score (within-cluster mean 0, SD 1, by construction)",
+       "original: w_all = w_svy x matching weight (household level)",
+       "WLS feols 2x2 (controls_pap)",
+       "Cluster-robust at EA x survey wave")
+c3_env$counts[[length(c3_env$counts) + 1L]] <- c3_count_hh(h2_main, "C15", "2x2 DID (2008-2021)")
+c3_env$counts[[length(c3_env$counts) + 1L]] <- c3_count_hh(h2_pre, "C15", "2x2 Placebo DID (1997-2008)")
+
+# Extraction compacte des deux effets DID
+# (h2_did_row est aussi utilisée par la section secondaire ci-dessous)
+h2_did_row <- function(model, year_post, vc = ~ cluster_uid, term = "treat_post"){
+  summary(model, vcov = vc) %>% broom::tidy() %>%
+    filter(term == !!term) %>%
+    transmute(year = year_post, estimate, se = std.error)
+}
+did_row <- h2_did_row
+
+h2_did_df <- bind_rows(
+  h2_did_row(h2_m_pre, 2008),
+  h2_did_row(h2_m_main, 2021)
+) %>%
+  mutate(period = factor(ifelse(year == 2008, "1997–2008 (placebo)", "2008–2021 (effect)"),
+                         levels = c("1997–2008 (placebo)", "2008–2021 (effect)")),
+         lo = estimate - 1.96*se,
+         hi = estimate + 1.96*se)
+
+h2_2x2_plot <- ggplot(h2_did_df, aes(x = period, y = estimate)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_errorbar(aes(ymin = lo, ymax = hi), width = .2) +
+  geom_point(size = 3) +
+  labs(x = NULL,
+       y = "Effect on the signed within-cluster wealth z-score",
+       title = "Registered H2 outcome (relative position, not dispersion): 2x2 DiD (< 10 km)",
+       caption = "Outcome standardized within each cluster (zero unweighted mean, unit variance by construction). Error bars: 95% CI, EA x survey-wave clustered SEs.")
+
+h2_2x2_plot
+
+write_rds(h2_2x2_plot, "paper/figures/h2_2x2_plot.rds")
+```
+
+### Analyse supplémentaire (non préenregistrée) : dispersion intra-grappe
+
+```{r}
+#| label: h2-supplementary-dispersion
+# Analyse SUPPLÉMENTAIRE, NON PRÉENREGISTRÉE : l'issue H2 préenregistrée reste
+# le z-score signé au niveau du ménage (ci-dessus). Les estimations correctives
+# C16/C17 (écart-type full-cluster, pondérées par la somme des w_all appariés)
+# figurent plus bas ; cette section reste clairement secondaire. On complète
+# ici par une estimation 2×2 sur cinq mesures directes de dispersion
+# intra-grappe : écart-type, IQR, écart absolu moyen, écart p90-p10 et Gini
+# corrigé du biais de petit échantillon. Elles sont calculées en 03 sur le
+# centile non normalisé.
+#
+# Unité d'analyse : la grappe appariée × vague. Les contrôles sont les
+# covariables de niveau grappe du PAP (SPEI t−1 + les cinq covariables
+# statiques 2000) ; le sexe et l'âge du chef de ménage, de niveau ménage, ne
+# s'agrègent pas de manière interprétable et sont écartés dans cette
+# spécification supplémentaire. Pas de pondération (agrégats de grappe) ;
+# erreurs types hétéroscédasticité-robustes.
+disp <- read_rds("data/derived/wealth_dispersion_clusters.rds")
+
+dat_cluster <- dat %>%
+  st_drop_geometry() %>%
+  distinct(DHSYEAR, hv001, GROUP, spei_wc_n_1, treecover_area_2000,
+           slope_2000, elevation_2000, population_count_2000,
+           traveltime_2000_2000) %>%
+  inner_join(disp, by = c("DHSYEAR", "hv001")) %>%
+  mutate(treat = as.integer(GROUP == "Treatment"))
+
+f_clust <- function(yvar) {
+  pre <- dat_cluster %>%
+    filter(DHSYEAR %in% c(1997, 2008)) %>%
+    mutate(post = as.integer(DHSYEAR == 2008), treat_post = treat * post)
+  main <- dat_cluster %>%
+    filter(DHSYEAR %in% c(2008, 2021)) %>%
+    mutate(post = as.integer(DHSYEAR == 2021), treat_post = treat * post)
+  fs <- as.formula(paste(yvar, "~ treat + post + treat_post +",
+    "spei_wc_n_1 + treecover_area_2000 + slope_2000 + elevation_2000 +",
+    "population_count_2000 + traveltime_2000_2000"))
+  list(
+    placebo = feols(fs, data = pre, vcov = "hetero"),
+    main    = feols(fs, data = main, vcov = "hetero"))
+}
+
+dispersion_outcomes <- c(
+  "wealth_sd_cluster", "wealth_iqr_cluster", "wealth_mad_cluster",
+  "wealth_p90_p10_cluster", "wealth_gini_cluster")
+disp_models <- setNames(lapply(dispersion_outcomes, f_clust),
+                        dispersion_outcomes)
+
+h2_supp <- imap_dfr(disp_models, function(mod, outcome) {
+  bind_rows(
+    did_row(mod$placebo, 2008, vc = "hetero"),
+    did_row(mod$main, 2021, vc = "hetero")) |>
+    mutate(outcome = outcome,
+           period = if_else(year == 2008, "1997-2008 (placebo)",
+                            "2008-2021 (effect)"))
+})
+
+write_csv(h2_supp, "output/main_results/h2_cluster_dispersion_2x2.csv")
+modelsummary::modelsummary(
+  setNames(lapply(disp_models, `[[`, "main"), dispersion_outcomes),
+  coef_map = c("treat_post" = "Treatment × post"),
+  gof_omit = ".*")
+```
+
+### Estimation statique échelonnée — sortie existante (C15)
+
+```{r}
+#| label: h2-staggered-static
+# C15 — sortie échelonnée statique BJS (même statut de transparence que le 2x2)
+bjs_static_h2 <- bjs_imputation(
+  data         = dat2,
+  yname        = yvar,
+  rhs_controls = fs_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
+)
+
+h2_staggered_static_tb <- gt::gt(bjs_static_h2$tidy)
+write_rds(h2_staggered_static_tb, "paper/tables/h2_staggered_static_tb.rds")
+h2_staggered_static_tb
+
+# Export tidy C15 statique (p brute uniquement ; hors familles d'ajustement)
+c3_env$fits[[length(c3_env$fits) + 1L]] <-
+  bjs_static_h2$tidy |>
+  mutate(spec_id = "C15",
+         analysis = "Registered H2 (signed within-cluster z-score): staggered static BJS (existing output)",
+         row_type = "effect",
+         reporting_role = "Registered staggered extension (existing output; supplementary)",
+         outcome = yvar,
+         outcome_units = "z-score (within-cluster mean 0, SD 1, by construction)",
+         weight_scheme = "original: w_all = w_svy x matching weight (household level)",
+         estimator = "BJS (2024) WLS imputation (controls_pap)",
+         inference = "BJS Theorem 3 conservative EA x wave clustered SE",
+         n_obs = bjs_static_h2$n_obs,
+         n_clusters = bjs_static_h2$n_clusters)
+c3_env$counts[[length(c3_env$counts) + 1L]] <-
+  c3_count_hh(dat2, "C15", "staggered static (7 waves)")
+
+```
+
+### Event study — sortie dynamique existante (C15)
+
+```{r}
+#| label: h2-event-study
+# Grille d'event study EXISTANTE (bins de 2 ans, ±10 ans ; réf. -1 et never) —
+# aucune nouvelle grille n'est introduite ; sortie exploratoire/supplémentaire.
+dat2 <- dat2 |>
+  mutate(
+    rel_year_2yr2 = case_when(
+      is.na(rel_year_2yr) ~ "never",
+      TRUE ~ as.character(rel_year_2yr)
+    ),
+    rel_year_2yr2 = factor(
+      rel_year_2yr2,
+      levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")
+    )
+  )
+
+bjs_es_2yr_h2 <- bjs_event_study_2yr(
+  data         = dat2,
+  yname        = yvar,
+  rhs_controls = fs_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  bin_col      = "rel_year_2yr2",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
+)
+
+ref_bin <- event_support %>%
+  filter(k == "-1") %>%
+  mutate(
+    term = "rel_year_2yr2::-1",
+    component = "reference",
+    estimate = 0,
+    std.error = NA_real_, statistic = NA_real_, p.value = NA_real_,
+    conf.low = NA_real_, conf.high = NA_real_
+  )
+
+plot_bjs_2yr_h2 <- bjs_es_2yr_h2$tidy %>%
+  left_join(event_support, by = "k") %>%
+  bind_rows(ref_bin) %>%
+  mutate(
+    k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")),
+    is_ref = k == "-1",
+    label_y = ifelse(is_ref, estimate, conf.low)
+  ) %>%
+  arrange(k)
+
+h2_event_study_plot <- ggplot(plot_bjs_2yr_h2, aes(k, estimate)) +
+  geom_hline(yintercept = 0, colour = "grey45", linewidth = .4) +
+  geom_errorbar(
+    data = filter(plot_bjs_2yr_h2, !is_ref),
+    aes(ymin = conf.low, ymax = conf.high), width = .12,
+    colour = "#315A7D", linewidth = .55
+  ) +
+  geom_point(aes(size = n_clusters), shape = 21, fill = "#E69F00",
+             colour = "#315A7D", stroke = .45) +
+  geom_text(aes(y = label_y,
+                label = paste0("n=", n_households,
+                               "; ", n_clusters, " sites",
+                               ifelse(is_ref, " (ref.)", ""))),
+            vjust = 1.7, size = 2.7, colour = "grey30", check_overlap = TRUE) +
+  scale_size_area(name = "Treated survey clusters", max_size = 7) +
+  labs(
+    x = "Year-to-treatment (binned by 2 and at ±10 years)",
+    y = "Estimated effect on the signed within-cluster wealth z-score",
+    title = "Registered H2 outcome (relative position, not dispersion): BJS event study, 2-year bins",
+    subtitle = "Point area shows treated-site support; pre-trends from separate untreated regression (ref. -2/-1)",
+    caption = "Error bars are pointwise 95% EA x wave cluster-robust confidence intervals."
+  ) +
+  scale_x_discrete(limits = levels(droplevels(plot_bjs_2yr_h2$k)), labels = bin_label) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "top", panel.grid.minor = element_blank())
+
+h2_event_study_plot
+
+write_rds(h2_event_study_plot, "paper/figures/h2_event_study_plot.rds")
+
+# Export tidy C15 event study (bins ; p brutes ; sortie existante, exploratoire)
+c3_env$fits[[length(c3_env$fits) + 1L]] <-
+  plot_bjs_2yr_h2 |>
+  filter(!is_ref) |>
+  transmute(term, estimate, std.error, statistic, p.value, conf.low, conf.high) |>
+  mutate(spec_id = "C15",
+         analysis = "Registered H2 (signed within-cluster z-score): staggered event study BJS, 2-yr bins (existing output)",
+         row_type = "effect_dynamic",
+         reporting_role = "Existing dynamic output (exploratory; outside the registered BH family)",
+         outcome = yvar,
+         outcome_units = "z-score (within-cluster mean 0, SD 1, by construction)",
+         weight_scheme = "original: w_all = w_svy x matching weight (household level)",
+         estimator = "BJS (2024) WLS imputation / Sec. 4.3 untreated pre-trends (controls_pap)",
+         inference = "BJS Theorem 3 conservative EA x wave clustered SE (post) / untreated cluster SE (pre)",
+         n_obs = bjs_es_2yr_h2$n_obs,
+         n_clusters = bjs_es_2yr_h2$n_clusters)
+c3_env$counts[[length(c3_env$counts) + 1L]] <-
+  c3_count_hh(dat2, "C15", "staggered event study (7 waves)")
+```
+
+### Estimations correctives H2 (C16–C17) : dispersion full-cluster au niveau grappe
+
+```{r}
+#| label: c3-cluster-helpers
+# =====================================================================
+# C3 — constructions correctives H2. C16 (principal) : SD du centile rural
+# de production ; C17 (complémentaire) : SD de l'Index A regroupé. Les
+# écarts-types sont ceux de l'Affectation A, calculés sur l'ensemble des
+# grappes rurales enquêtées AVANT appariement ; ils ne sont jamais recalculés
+# sur le sous-échantillon apparié ni sur un sous-ensemble traité/contrôle, et
+# un SD non défini (moins de deux scores valides) n'est jamais remplacé par
+# zéro. Une observation par vague nominale x EA ;
+# w_cluster = somme des w_all des ménages appariés correspondants.
+# =====================================================================
+c3_nogeo <- function(x) if (inherits(x, "sf")) st_drop_geometry(x) else x
+c3_static_covs <- c("treecover_area_2000", "slope_2000", "elevation_2000",
+                    "population_count_2000", "traveltime_2000_2000")
+c3_ctrl <- c("spei_wc_n_1", "age_w", "sex_f_w", c3_static_covs)
+# NB : les colonnes de dispersion ne figurent pas dans c3_const_cols (elles
+# sont vérifiées constantes en (a) sur dat, puis jointes depuis le fichier A
+# en (c) ; les inclure ici créerait des doublons de noms au moment des jointures).
+c3_const_cols <- c("GROUP", "treat", "WDPAID", "treatment_date", "spei_wc_n_1",
+                   c3_static_covs)
+c3_checks <- list()
+
+# (a) Covariables et dispersion constants au sein de chaque grappe vague
+c3_k <- dat |> c3_nogeo() |>
+  group_by(DHSYEAR, hv001) |>
+  summarise(across(all_of(c3_const_cols), n_distinct), .groups = "drop")
+c3_checks$cluster_constant_covariates <- all(vapply(
+  c3_const_cols, function(v) all(c3_k[[v]] == 1L), logical(1)))
+stopifnot("C3 : variable cluster-constante non constante au sein d'une grappe vague" =
+            c3_checks$cluster_constant_covariates)
+
+# (b) Agrégation pondérée des ménages appariés (une ligne par vague x EA)
+# age_w : moyenne pondérée de l'âge du chef (w_all, valeurs valides) ;
+# sex_f_w : part pondérée de cheffes de ménage (w_all, valeurs valides).
+c3_cl <- dat |> c3_nogeo() |>
+  group_by(DHSYEAR, hv001) |>
+  summarise(
+    w_cluster = sum(w_all),
+    n_hh_match = dplyr::n(),
+    age_w = if (any(!is.na(hv220)))
+      weighted.mean(hv220[!is.na(hv220)], w_all[!is.na(hv220)]) else NA_real_,
+    sex_f_w = if (any(!is.na(hv219)))
+      weighted.mean(hv219[!is.na(hv219)] == "Femme", w_all[!is.na(hv219)]) else NA_real_,
+    n_age_valid = sum(!is.na(hv220)),
+    n_sex_valid = sum(!is.na(hv219)),
+    across(all_of(c3_const_cols), ~ .x[which(!is.na(.x))[1]]),
+    cluster_uid = cluster_uid[1],
+    .groups = "drop") |>
+  mutate(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001))
+
+# Identifiants vague x EA uniques et poids strictement positifs
+c3_checks$unique_wave_ea_ids <-
+  anyDuplicated(paste(c3_cl$DHSYEAR, c3_cl$hv001)) == 0L
+c3_checks$positive_weights <- all(c3_cl$w_cluster > 0)
+stopifnot("C3 : identifiants vague x EA en double" = c3_checks$unique_wave_ea_ids,
+          "C3 : poids de grappe non strictement positifs" = c3_checks$positive_weights)
+
+# Identité d'équilibre pondérée : pour les covariables cluster-constantes, la
+# moyenne pondérée au niveau ménage (poids w_all) redonne la valeur de grappe
+c3_bal <- dat |> c3_nogeo() |>
+  group_by(DHSYEAR, hv001) |>
+  summarise(across(all_of(c("spei_wc_n_1", c3_static_covs)),
+                   ~ sum(.x * w_all) / sum(w_all)), .groups = "drop") |>
+  rename_with(function(x) paste0(x, "_whh"), !c(DHSYEAR, hv001)) |>
+  mutate(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001))
+c3_balchk <- c3_cl |> left_join(c3_bal, by = c("DHSYEAR", "hv001"))
+# Tolérance relative : sum(x*w)/sum(w) accumule une erreur d'arrondi
+# proportionnelle à la magnitude de x (p. ex. treecover ~ 3e4)
+c3_checks$weighted_balance_identity <- all(vapply(
+  c("spei_wc_n_1", c3_static_covs),
+  function(v) max(abs(c3_balchk[[v]] - c3_balchk[[paste0(v, "_whh")]]) /
+                    (abs(c3_balchk[[v]]) + 1)) < 1e-10,
+  logical(1)))
+stopifnot("C3 : identité d'équilibre pondérée violée (covariables cluster-constantes)" =
+            c3_checks$weighted_balance_identity)
+
+# (c) Dispersion full-cluster de l'Affectation A (source faisant foi)
+c3_disp <- readRDS("data/derived/wealth_dispersion_clusters.rds") |>
+  transmute(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001),
+            sd_cent_f = wealth_sd_cluster, sd_A_f = wealth_index_A_sd_cluster,
+            n_wealth_valid, n_index_A_valid, n_hh_cluster)
+
+# Cohérence avec les colonnes de dispersion portées par les données appariées (04)
+c3_carry <- dat |>
+  distinct(DHSYEAR, hv001, wealth_sd_cluster, wealth_index_A_sd_cluster) |>
+  mutate(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001))
+c3_carrychk <- c3_carry |>
+  left_join(c3_disp, by = c("DHSYEAR", "hv001"))
+c3_checks$carried_matches_file <-
+  isTRUE(all.equal(c3_carrychk$sd_cent_f, c3_carrychk$wealth_sd_cluster)) &&
+  isTRUE(all.equal(c3_carrychk$sd_A_f, c3_carrychk$wealth_index_A_sd_cluster))
+stopifnot("C3 : dispersion portée par les données appariées != export A" =
+            c3_checks$carried_matches_file)
+
+# (d) Correspondance exacte avec l'Affectation A : recalcul indépendant des SD
+# depuis les fichiers ruraux complets (SD d'échantillon, >= 2 scores valides)
+c3_rechk <- bind_rows(lapply(sort(unique(c3_disp$DHSYEAR)), function(yr) {
+  hh <- readRDS(paste0("data/derived/hh_", yr, "_rural_simpler.rds"))
+  base <- c3_disp |> filter(DHSYEAR == yr) |> select(hv001)
+  s1 <- hh |> filter(!is.na(wealth_centile_rural_weighted)) |>
+    group_by(hv001) |>
+    summarise(sd = sd(wealth_centile_rural_weighted), n_v = n(), .groups = "drop") |>
+    transmute(hv001, cent = sd, cent_n = n_v)
+  s2 <- hh |> filter(!is.na(score_A)) |>
+    group_by(hv001) |>
+    summarise(sd = sd(score_A), n_v = n(), .groups = "drop") |>
+    transmute(hv001, idxA = sd, idxA_n = n_v)
+  ntot <- hh |> count(hv001, name = "n_file")
+  base |> left_join(ntot, by = "hv001") |>
+    left_join(s1, by = "hv001") |> left_join(s2, by = "hv001") |>
+    mutate(DHSYEAR = yr)
+}))
+c3_rejoin <- c3_disp |> left_join(c3_rechk, by = c("DHSYEAR", "hv001"))
+c3_dcent <- c3_rejoin$sd_cent_f - c3_rejoin$cent
+c3_didxA <- c3_rejoin$sd_A_f - c3_rejoin$idxA
+c3_checks$A_recompute_centile <-
+  !anyNA(c3_dcent) && max(abs(c3_dcent)) < 1e-12 &&
+  all(c3_rejoin$n_wealth_valid == c3_rejoin$cent_n) &&
+  all(c3_rejoin$n_hh_cluster == c3_rejoin$n_file)
+c3_checks$A_recompute_indexA <-
+  !anyNA(c3_didxA) && max(abs(c3_didxA)) < 1e-12 &&
+  all(c3_rejoin$n_index_A_valid == c3_rejoin$idxA_n)
+stopifnot("C3 : recalcul full-cluster divergent (centiles de production)" =
+            c3_checks$A_recompute_centile,
+          "C3 : recalcul full-cluster divergent (Index A regroupé)" =
+            c3_checks$A_recompute_indexA)
+
+# (c') Jointure dans le cadre de grappes, avec les noms canoniques des résultats
+c3_cl <- c3_cl |>
+  left_join(c3_disp, by = c("DHSYEAR", "hv001")) |>
+  rename(wealth_sd_cluster = sd_cent_f,
+         wealth_index_A_sd_cluster = sd_A_f)
+stopifnot("C3 : grappes appariées absentes de l'export full-cluster A" =
+            !anyNA(c3_cl$wealth_sd_cluster),
+          !anyNA(c3_cl$wealth_index_A_sd_cluster))
+
+# (e) Traitement, cohortes et statut au niveau grappe — équivalence stricte
+# avec la construction ménage du chapitre (dat2) ; conventions inchangées
+# (g_eff avec décalage post-1er juin ; cohorte la plus ancienne NON
+# reclassée comme traitée en 2008).
+c3_dat2cl <- c3_cl |> mutate(
+  survey_ref_date = survey_reference_date(DHSYEAR),
+  treatment_date  = as.Date(treatment_date),
+  treat_on = as.integer(GROUP == "Treatment" & survey_ref_date >= treatment_date),
+  g_eff = {
+    ty <- as.integer(format(treatment_date, "%Y")); ty[is.na(ty)] <- 2000L
+    if_else(treat == 1L,
+            ty + as.integer(treatment_date > survey_reference_date(ty)),
+            NA_integer_)
+  },
+  treatment_cohort = factor(if_else(treat == 1L, as.character(g_eff), "never")))
+
+c3_hh <- dat2 |>
+  distinct(DHSYEAR, hv001, treat_on, g_eff, treatment_cohort) |>
+  mutate(DHSYEAR = as.integer(DHSYEAR), hv001 = as.integer(hv001))
+c3_eqchk <- c3_dat2cl |>
+  left_join(c3_hh |>
+              rename(h_treat_on = treat_on, h_g_eff = g_eff,
+                     h_cohort = treatment_cohort),
+            by = c("DHSYEAR", "hv001"))
+c3_checks$cohort_equivalence <-
+  identical(c3_eqchk$treat_on, c3_eqchk$h_treat_on) &&
+  identical(as.character(c3_eqchk$treatment_cohort),
+            as.character(c3_eqchk$h_cohort)) &&
+  isTRUE(all.equal(c3_eqchk$g_eff, c3_eqchk$h_g_eff))
+stopifnot("C3 : cohorte/statut de grappe divergents du niveau ménage" =
+            c3_checks$cohort_equivalence)
+
+# (f) Ajusteurs : complete-case au niveau grappe, 2x2 et statique échelonnée
+c3_cc_cluster <- function(m, y) {
+  keep <- stats::complete.cases(m[, c(y, c3_ctrl)])
+  list(data_cc = m[keep, , drop = FALSE], n_excl = sum(!keep))
+}
+c3_fit_2x2 <- function(cl, y, waves, post_wave) {
+  m <- cl |> filter(DHSYEAR %in% waves) |>
+    mutate(post = as.integer(DHSYEAR == post_wave), treat_post = treat * post)
+  cc <- c3_cc_cluster(m, y)
+  form <- as.formula(paste(y, "~ treat + post + treat_post +",
+                           paste(c3_ctrl, collapse = " + ")))
+  list(model = feols(form, data = cc$data_cc, weights = ~ w_cluster,
+                     cluster = ~ cluster_uid),
+       data = m, data_cc = cc$data_cc, n_excl = cc$n_excl)
+}
+c3_fit_static <- function(cl2, y) {
+  cc <- c3_cc_cluster(cl2, y)
+  rhs <- paste(c3_ctrl, collapse = " + ")
+  list(model = bjs_imputation(
+                 data = cc$data_cc, yname = y, rhs_controls = rhs,
+                 fe_vars = c("treatment_cohort", "DHSYEAR"),
+                 treat_col = "treat_on", g_col = "g_eff", t_col = "DHSYEAR",
+                 w_col = "w_cluster", cluster_col = "cluster_uid"
+               ),
+       data = cl2, data_cc = cc$data_cc, n_excl = cc$n_excl)
+}
+c3_count_cl <- function(fit, spec_id, analysis) {
+  a <- fit$data |> group_by(DHSYEAR, GROUP) |>
+    summarise(n_clusters = n(), n_households_underlying = sum(n_hh_match),
+              n_pas = n_distinct(WDPAID[!is.na(WDPAID)]),
+              sum_w_cluster = sum(w_cluster), .groups = "drop")
+  b <- fit$data_cc |> group_by(DHSYEAR, GROUP) |>
+    summarise(n_clusters_cc = n(), n_households_underlying_cc = sum(n_hh_match),
+              .groups = "drop")
+  a |> left_join(b, by = c("DHSYEAR", "GROUP")) |>
+    mutate(n_clusters_excluded = n_clusters - n_clusters_cc,
+           spec_id = .env$spec_id, analysis = .env$analysis)
+}
+
+# Rôles, unités et conventions d'étiquetage
+c3_role_pr <- "Revision-stage corrective outcome (principal)"
+c3_role_co <- "Revision-stage corrective outcome (complementary)"
+c3_w_cl <- "original (cluster weight = sum of matched w_all)"
+c3_est_2x2 <- "WLS feols 2x2 (CTRL_H2_CLUST)"
+c3_est_st <- "BJS (2024) WLS imputation (CTRL_H2_CLUST)"
+c3_inf_2x2 <- "Heteroskedasticity-robust at EA level (one obs per EA x wave; fixest finite-sample correction)"
+c3_inf_st <- "BJS Theorem 3 conservative variance; clusters = EA x survey wave (one obs per EA x wave)"
+c3_u_cent <- "SD of rural wealth centile (0-100 points)"
+c3_u_idxA <- "SD of pooled Index A (fixed scale: pooled mean 0, SD 1)"
+```
+
+```{r}
+#| label: c3-cluster-2x2
+# 2x2 DID (2008-2021) et 2x2 Placebo DID (1997-2008) pour les deux résultats correctifs
+c3_fits <- list(
+  C16_2x2     = c3_fit_2x2(c3_cl, "wealth_sd_cluster", c(2008, 2021), 2021),
+  C16_placebo = c3_fit_2x2(c3_cl, "wealth_sd_cluster", c(1997, 2008), 2008),
+  C17_2x2     = c3_fit_2x2(c3_cl, "wealth_index_A_sd_cluster", c(2008, 2021), 2021),
+  C17_placebo = c3_fit_2x2(c3_cl, "wealth_index_A_sd_cluster", c(1997, 2008), 2008)
+)
+
+c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): 2x2 DID (2008-2021)",
+       c3_role_pr, c3_fits$C16_2x2$model, c3_fits$C16_2x2$data_cc,
+       "wealth_sd_cluster", c3_u_cent, c3_w_cl, c3_est_2x2, c3_inf_2x2)
+c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): 2x2 Placebo DID (1997-2008) (design diagnostic)",
+       c3_role_pr, c3_fits$C16_placebo$model, c3_fits$C16_placebo$data_cc,
+       "wealth_sd_cluster", c3_u_cent, c3_w_cl, c3_est_2x2, c3_inf_2x2)
+c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): 2x2 DID (2008-2021)",
+       c3_role_co, c3_fits$C17_2x2$model, c3_fits$C17_2x2$data_cc,
+       "wealth_index_A_sd_cluster", c3_u_idxA, c3_w_cl, c3_est_2x2, c3_inf_2x2)
+c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): 2x2 Placebo DID (1997-2008) (design diagnostic)",
+       c3_role_co, c3_fits$C17_placebo$model, c3_fits$C17_placebo$data_cc,
+       "wealth_index_A_sd_cluster", c3_u_idxA, c3_w_cl, c3_est_2x2, c3_inf_2x2)
+
+for (nm in names(c3_fits)) {
+  c3_env$counts[[length(c3_env$counts) + 1L]] <-
+    c3_count_cl(c3_fits[[nm]], sub("_.*", "", nm),
+                paste0("corrective H2 ", sub("^[^_]*_", "", nm)))
+}
+
+# Exclusions complete-case au niveau grappe (attendu : 0) et préservation des
+# poids agrégés par rapport aux ménages appariés correspondants
+for (nm in names(c3_fits)) {
+  f <- c3_fits[[nm]]
+  c3_checks[[paste0("n_excl_", nm)]] <- f$n_excl
+  c3_checks[[paste0("wsum_", nm)]] <-
+    abs(sum(f$data_cc$w_cluster) - sum(f$data$w_cluster)) < 1e-6 &&
+    abs(sum(f$data$w_cluster) -
+          sum(dat$w_all[dat$DHSYEAR %in% unique(f$data$DHSYEAR)])) < 1e-6
+}
+c3_n_excl <- vapply(names(c3_fits), function(nm) c3_fits[[nm]]$n_excl, numeric(1))
+print(c3_n_excl)
+```
+
+```{r}
+#| label: c3-cluster-static
+# Statique échelonnée (7 vagues) pour les deux résultats correctifs
+c3_fits_s <- list(
+  C16_static = c3_fit_static(c3_dat2cl, "wealth_sd_cluster"),
+  C17_static = c3_fit_static(c3_dat2cl, "wealth_index_A_sd_cluster")
+)
+
+c3_add("C16", "Corrective H2 (principal: SD of production rural centiles): staggered static BJS",
+       c3_role_pr, c3_fits_s$C16_static$model, c3_fits_s$C16_static$data_cc,
+       "wealth_sd_cluster", c3_u_cent, c3_w_cl, c3_est_st, c3_inf_st)
+c3_add("C17", "Corrective H2 (complementary: SD of pooled Index A): staggered static BJS",
+       c3_role_co, c3_fits_s$C17_static$model, c3_fits_s$C17_static$data_cc,
+       "wealth_index_A_sd_cluster", c3_u_idxA, c3_w_cl, c3_est_st, c3_inf_st)
+
+for (nm in names(c3_fits_s)) {
+  c3_env$counts[[length(c3_env$counts) + 1L]] <-
+    c3_count_cl(c3_fits_s[[nm]], sub("_.*", "", nm),
+                paste0("corrective H2 ", sub("^[^_]*_", "", nm)))
+  c3_checks[[paste0("n_excl_", nm)]] <- c3_fits_s[[nm]]$n_excl
+  c3_checks[[paste0("wsum_", nm)]] <-
+    abs(sum(c3_fits_s[[nm]]$data_cc$w_cluster) -
+          sum(c3_fits_s[[nm]]$data$w_cluster)) < 1e-6 &&
+    abs(sum(c3_fits_s[[nm]]$data$w_cluster) - sum(dat$w_all)) < 1e-6
+}
+c3_n_excl_s <- vapply(names(c3_fits_s), function(nm) c3_fits_s[[nm]]$n_excl, numeric(1))
+print(c3_n_excl_s)
+
+# Support du premier stage (observations non traitées, niveau grappe) :
+# chaque cohorte doit disposer d'observations non traitées dans les vagues
+# antérieures ; la cohorte "never" est présente dans les sept vagues.
+c3_fs_support <- c3_dat2cl |>
+  filter(treat_on == 0) |>
+  count(cohort = treatment_cohort, DHSYEAR, name = "n_untreated_clusters") |>
+  pivot_wider(names_from = DHSYEAR, values_from = n_untreated_clusters,
+              values_fill = 0L)
+c3_fs_support
+write_csv(c3_fs_support, "output/diagnostics/h2_first_stage_support.csv")
+
+# Cohérence des effectifs de grappes avec les spécifications ménage C01-C03 :
+# les grappes d'estimation corrective = grappes appariées de dat/dat2
+c3_checks$cluster_sets_match_C1 <-
+  setequal(paste(c3_cl$DHSYEAR, c3_cl$hv001),
+           paste(dat$DHSYEAR, dat$hv001)) &&
+  nrow(c3_cl) == n_distinct(dat$cluster_uid)
+stopifnot("C3 : ensemble de grappes correctives != ensemble apparié du chapitre" =
+            c3_checks$cluster_sets_match_C1)
+```
+
+```{r}
+#| label: c3-exports
+# Export C3 : table tidy complète, directement depuis les objets ajustés ;
+# p-values brutes pour toutes les spécifications ; BH séparé appliqué à la
+# famille de révision = les deux tests 2x2 DID (2008-2021) correctifs (C16, C17).
+c3_results <- bind_rows(c3_env$fits) |>
+  relocate(spec_id, analysis, row_type, term)
+# Famille corrective de révision : les DEUX tests 2x2 DID (2008-2021) uniquement
+# (les placebos restent des diagnostics, hors famille substantive — protocole).
+c3_idx <- which(c3_results$spec_id %in% c("C16", "C17") &
+                  c3_results$row_type == "effect" &
+                  c3_results$term == "treat_post" &
+                  !grepl("Placebo|placebo", c3_results$analysis))
+c3_results$p_BH <- NA_real_
+c3_results$adjust_family <- NA_character_
+c3_results$adjust_family[c3_idx] <-
+  "corrective_H2_2x2 (revision-stage family; separate BH)"
+c3_results$p_BH[c3_idx] <- p.adjust(c3_results$p.value[c3_idx], method = "BH")
+c3_results$adjust_family[c3_results$spec_id == "C15" &
+                           c3_results$row_type == "effect" &
+                           c3_results$term == "treat_post"] <-
+  "registered_H2 (joint registered H2/H3 family deferred to C4)"
+write_csv(c3_results, "output/main_results/h2_inequality_estimates.csv")
+
+c3_sample_counts <- bind_rows(c3_env$counts) |>
+  relocate(spec_id, analysis, DHSYEAR, GROUP)
+write_csv(c3_sample_counts, "output/main_results/h2_inequality_sample_counts.csv")
+
+c3_validation <- tibble(check = names(c3_checks),
+                        value = unlist(c3_checks))
+write_csv(c3_validation, "output/diagnostics/h2_validation.csv")
+
+# Résumé compact : coefficients de traitement
+c3_results |>
+  filter(term %in% c("treat_post", "treat_on::1")) |>
+  transmute(spec_id, analysis, row_type, term, estimate, std.error,
+            conf.low, conf.high, p.value, p_BH, adjust_family, n_obs, n_clusters)
+```
+
+## Heterogeneity
+
+H3 compare les catégories de restriction IUCN : strictes (Ia, Ib, II, III, IV) et multi-usages (V, VI), selon la classification existante. Ces catégories ne décrivent pas directement la gouvernance ni la participation communautaire. Les ménages traités non classifiés sont recensés et exclus de H3, jamais reclassés comme contrôles. L'échantillon apparié à 10 km et les poids combinés originaux sont conservés.
+
+### 2x2 DID (2008-2021) et 2x2 Placebo DID (1997-2008) : comparaison commune
+
+Une seule régression par période utilise les contrôles jamais traités comme référence : `Y ~ category * post + controls`. Les effets principaux de catégorie et de période ainsi que les deux interactions sont inclus. Les contrôles sont le SPEI de l'année précédente, le sexe et l'âge du chef de ménage et les cinq covariables statiques de 2000. Le contraste strict moins multi-usages utilise la covariance complète des coefficients, avec clustering EA × vague et correction de petit échantillon de fixest. L'appartenance éventuelle à la catégorie reste fixe pendant le placebo 1997–2008.
+
+```{r}
+#| label: fig-h3-2x2-did
+#| fig-cap: "Pooled H3 2x2 DID (2008-2021) and 2x2 Placebo DID (1997-2008) estimates against common never-treated controls, and their direct contrast (95% confidence intervals)."
+#| error: false
+source("utils/estimation_h3_heterogeneity.R")
+h3_c4 <- c4_2x2(dat2, controls_pap)
+readRDS("paper/figures/h3_2x2_plot.rds")
+```
+
+```{r}
+#| label: tbl-h3-pooled-2x2
+#| tbl-cap: "Pooled H3 2x2 DID (2008-2021) and 2x2 Placebo DID (1997-2008) coefficients and contrast."
+readRDS("paper/tables/h3_2x2_table.rds")
+```
+
+```{r}
+#| label: tbl-h3-category-counts
+#| tbl-cap: "Households, EA × wave clusters and protected areas by eventual category and survey wave."
+gt::gt(h3_c4$raw_counts)
+```
+
+Le placebo des AP strictes est rapporté avec son incertitude, quelle que soit sa significativité. La mise en commun corrige le groupe de comparaison ; elle ne résout ni le faible nombre de grappes strictes ni les éventuels écarts de tendances préalables. Aucun site ni aucune spécification n'est sélectionné en fonction du placebo.
+
+### H3 échelonné : estimation groupée
+
+Le premier stage conserve les effets fixes de cohorte et de vague et ajoute `strict_base` aux contrôles. Les effets de cohorte couvrent déjà la différence de niveau entre la géographie de traitement éventuel et les contrôles ; `strict_base` identifie la différence stricte/multi-usages dans la cohorte 2015, seule cohorte stricte observée. Cette paramétrisation couvre l'espace identifié des effets de catégorie, cohorte et vague. Son rang et les prédictions sont vérifiés avant estimation.
+
+Le second stage agrège les effets imputés séparément sur `on_strict` et `on_multi` (deux indicatrices nulles pour les contrôles et les ménages pas encore traités) selon l'estimateur d'imputation de @Borusyak2024 (`utils/bjs_imputation.R`). Le contraste utilise la matrice de variance-covariance conservatrice complète du théorème 3 de BJS, vérifiée par l'identité d'orthogonalité $Z' v^* = 0$. Aucune covariance limitée au second stage n'est substituée.
+
+```{r}
+#| label: h3-staggered-pooled
+#| error: false
+h3_c4 <- c4_staggered(h3_c4)
+readRDS("paper/tables/h3_staggered_static_tb.rds")
+```
+
+### Dynamique et limites du support
+
+Les interactions catégorie × binne utilisent le même premier stage groupé, les binnes de deux ans existantes et la référence −1 (−2 à −1 ans), avec les jamais-traités comme référence commune. Les deux catégories ont un support de référence, mais les AP strictes n'ont que 1 à 3 grappes EA × vague dans chaque binne observée. Les binnes strictes −3, −2, 2, 4 et 5 sont sans observations : elles ne sont ni estimées ni remplacées par zéro. Les contrastes ne sont rapportés que lorsque les deux catégories sont estimables. Le tableau exporté distingue les références, les cellules creuses et les cellules non estimables.
+
+```{r}
+#| label: fig-h3-pooled-event-study
+#| fig-cap: "Pooled H3 dynamics and strict-minus-multiple-use contrasts. Sparse strict-category support limits interpretation; unsupported bins are omitted."
+readRDS("paper/figures/h3_event_study_plot.rds")
+```
+
+```{r}
+#| label: tbl-h3-pooled-dynamic
+#| tbl-cap: "H3 dynamics, direct contrasts and explicit estimability status."
+readRDS("paper/tables/h3_event_study_table.rds")
+```
+
+### Correction des tests secondaires
+
+```{r}
+#| label: h3-secondary-bh
+#| error: false
+h3_c4 <- c4_multiple_testing(h3_c4)
+readRDS("paper/tables/secondary_2x2_BH_C4.rds")
+```
+
+Seul le contraste 2x2 DID (2008-2021) H3 appartient à la famille secondaire enregistrée avec le 2x2 DID (2008-2021) H2 signé. Les effets H3 par catégorie, les placebos et les résultats échelonnés restent hors famille. La famille corrective C16–C17 est séparée ; les compositions exactes sont exportées et présentées au chapitre 10.

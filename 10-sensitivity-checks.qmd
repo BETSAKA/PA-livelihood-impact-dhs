@@ -17,20 +17,23 @@ Cette partie vérifie la robustesse des conclusions des estimations effectuées 
 #### Assignation des traitements
 
 ```{r}
+#| label: ch10-setup
 # Library
-library(tidyverse) 
-library(haven) 
-library(sf) 
-library(tmap) 
-library(gt)  
-library(geodata) 
-library(writexl)
-library(units) 
-library(leaflet) 
-library(readxl) 
-library(glue)
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(haven)
+  library(sf)
+  library(tmap)
+  library(gt)
+  library(geodata)
+  library(writexl)
+  library(units)
+  library(leaflet)
+  library(readxl)
+  library(glue)
+})
 
-# Date de référence des vagues (même définition que 01-treatment-assignation :
+# Date de référence des vagues (même définition que 01-treatment-assignment :
 # 1er juin, un seul point de définition)
 survey_reference_date <- function(year) {
   as.Date(sprintf("%d-06-01", year))
@@ -53,6 +56,21 @@ robust_path <- function(name, required = TRUE) {
   p
 }
 
+# Helper : le test de Wald joint exige une covariance inversible pour les
+# binnnes retenues ; quand une interaction est vide ou non estimable
+# (p. ex. AP strictes au tampon de 5 km), le test n'est pas défini —
+# on le signale au lieu d'interrompre le rendu.
+wald_safe <- function(model, keep) {
+  tryCatch(
+    fixest::wald(model, keep = keep),
+    error = function(e) {
+      cat("Test de pré-tendances (Wald joint) non calculable : matrice de ",
+          "covariance singulière (interactions non estimables, cf. texte).\n")
+      invisible(NULL)
+    }
+  )
+}
+
 
 # Systèmes de coordonnées de référence 
 standard_crs <- 4326
@@ -65,7 +83,7 @@ gps_2011_initial <- st_read("data/raw/dhs/DHS_2011/MDGE61FL/MDGE61FL.shp", quiet
 gps_2013_initial <- st_read("data/raw/dhs/DHS_2013/MDGE6AFL/MDGE6AFL.shp", quiet = TRUE) 
 gps_2016_initial <- st_read("data/raw/dhs/DHS_2016/MDGE71FL/MDGE71FL.shp", quiet = TRUE)
 gps_2021_initial <- st_read("data/raw/dhs/DHS_2021/MDGE81FL/MDGE81FL.shp", quiet = TRUE)
-gps_2018_initial <- st_read("data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp")  %>%
+gps_2018_initial <- st_read("data/raw/mics/2018/GPS Datasets/MadagascarMICS2018GPS.shp", quiet = TRUE)  %>%
   select(DHSYEAR = SVYYEARS,
          DHSCLUST = HH1,
          URBAN_RURA = HH6,
@@ -90,16 +108,108 @@ gps_2013 <- check_coordinates(gps_2013_initial, contour_mada)
 gps_2016 <- check_coordinates(gps_2016_initial, contour_mada)
 gps_2018 <- check_coordinates(gps_2018_initial, contour_mada)
 gps_2021 <- check_coordinates(gps_2021_initial, contour_mada)
+
+# =====================================================================
+# C2b — collecteur commun aux sensibilités H1 du chapitre 09 (rayons 5/15 km,
+# contrefactuels alternatifs C13). Export tidy direct depuis les objets
+# ajustés ; conventions identiques à C1/C2a (chapitre 07).
+# =====================================================================
+c2b_env <- new.env()
+c2b_env$fits <- list()
+c2b_env$counts <- list()
+c2b_add <- function(spec_id, analysis, model, data, outcome, units,
+                    weight_scheme, estimator, inference, row_type = "effect",
+                    cc_vars = NULL) {
+  dd <- if (inherits(data, "sf")) st_drop_geometry(data) else data
+  if (!"WDPAID" %in% names(dd)) dd$WDPAID <- NA
+  i <- length(c2b_env$fits) + 1L
+  if (inherits(model, "bjs_imputation")) {
+    td <- model$tidy |> mutate(component = "post_imputation")
+    n_obs_val <- model$n_obs
+    n_cl_val <- model$n_clusters
+  } else if (is.list(model) && !is.null(model$tidy) && !is.null(model$post)) {
+    td <- model$tidy |> select(-any_of("k"))
+    n_obs_val <- model$n_obs
+    n_cl_val <- model$n_clusters
+  } else {
+    td <- broom::tidy(model, conf.int = TRUE) |> mutate(component = "2x2")
+    n_obs_val <- nobs(model)
+    n_cl_val <- n_distinct(dd$cluster_uid)
+  }
+  c2b_env$fits[[i]] <- td |>
+    mutate(
+      spec_id = .env$spec_id, analysis = .env$analysis,
+      row_type = .env$row_type, outcome = .env$outcome,
+      outcome_units = .env$units, weight_scheme = .env$weight_scheme,
+      estimator = .env$estimator, inference = .env$inference,
+      n_obs = n_obs_val, n_clusters = n_cl_val
+    )
+  cc <- if (is.null(cc_vars)) c(outcome, "spei_wc_n_1", "hv219", "hv220",
+    "treecover_area_2000", "slope_2000", "elevation_2000",
+    "population_count_2000", "traveltime_2000_2000") else cc_vars
+  cc <- intersect(cc, names(dd))
+  dd$.cc <- if (length(cc)) stats::complete.cases(dd[, cc]) else TRUE
+  c2b_env$counts[[i]] <- dd |>
+    group_by(DHSYEAR, GROUP) |>
+    summarise(
+      n_households = n(),
+      n_complete_case = sum(.cc),
+      n_eas = n_distinct(hv001),
+      n_pas = n_distinct(WDPAID[!is.na(WDPAID)]),
+      .groups = "drop"
+    ) |>
+    mutate(spec_id = .env$spec_id, analysis = .env$analysis,
+           row_type = .env$row_type)
+  invisible(NULL)
+}
+c2b_add_wald <- function(spec_id, analysis, w, model, data, outcome, units,
+                         weight_scheme, estimator, inference) {
+  dd <- if (inherits(data, "sf")) st_drop_geometry(data) else data
+  i <- length(c2b_env$fits) + 1L
+  n_obs_val <- if (is.list(model) && !is.null(model$n_obs_pre)) model$n_obs_pre else nobs(model)
+  n_cl_val  <- if (is.list(model) && !is.null(model$n_clusters_pre)) model$n_clusters_pre else n_distinct(dd$cluster_uid)
+  c2b_env$fits[[i]] <- data.frame(
+    term = "joint_pretrend_bins_-5_to_-2",
+    estimate = NA_real_, std.error = NA_real_,
+    statistic = as.numeric(w$stat), p.value = as.numeric(w$p),
+    conf.low = NA_real_, conf.high = NA_real_,
+    component = "pretrend_untreated",
+    spec_id = spec_id, analysis = analysis, row_type = "wald_test",
+    outcome = outcome, outcome_units = units, weight_scheme = weight_scheme,
+    estimator = estimator, inference = inference,
+    n_obs = n_obs_val, n_clusters = n_cl_val
+  )
+  invisible(NULL)
+}
+
+source("utils/bjs_imputation.R")
+units_cent <- "wealth centile 0-100"
+ws_orig <- "original (w_all = survey x matching)"
+est_2x2_lab <- "WLS feols 2x2 (controls_pap)"
+est_bjs_lab <- "BJS (2024) WLS imputation (controls_pap)"
+inf_2x2_lab <- "EA x survey-wave clusters (t-dist)"
+inf_bjs_lab <- "BJS Theorem 3 conservative EA x wave clustered SE"
+
+# Chaînes de spécification H1 partagées par les bras de rayon (5/15 km) et la
+# section des contrefactuels alternatifs (C13) — identiques au chapitre 07
+# (décision de l'auteur du 5 décembre 2026 : SPEI t-1 uniquement) :
+c2b_outcome <- "wealth_centile_rural_weighted"
+c2b_controls <- "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
+c2b_formula_2x2 <- paste(c2b_outcome, "~ treat + post + treat_post +", c2b_controls)
+c2b_fs <- as.formula(paste("~", c2b_controls, "| treatment_cohort + DHSYEAR"))
 ```
 
 
-```{r fig.cap="Figure 2: Protected Areas in Madagascar"}
+```{r}
+#| label: fig-pa-map-5km
+#| fig-cap: "Protected areas in Madagascar"
+
 library(wdpar)
 
 # Load WDPA data
-dynamic_wdpa_metadata <- st_read("data/PA_creation/wdpa_data/dynamic_wdpa_metadata.csv")
+dynamic_wdpa_metadata <- st_read("data/PA_creation/wdpa_data/dynamic_wdpa_metadata.csv", quiet = TRUE)
 
-dynamic_pa_last <- st_read("data/PA_creation/wdpa_data/dynamic_pa_fixed_last.gpkg")
+dynamic_pa_last <- st_read("data/PA_creation/wdpa_data/dynamic_pa_fixed_last.gpkg", quiet = TRUE)
 
 # Convertir en sf (dynamic_pa_last est un SpatVector terra)
 pa_sf <- sf::st_as_sf(dynamic_pa_last) %>%
@@ -172,21 +282,23 @@ tm_add_legend(type = "polygons", fill = c("blue", "darkgreen"), labels = c("Befo
 ```
 
 
-```{r DHS survey clusters relative to existing protected areas}
+```{r}
+#| label: fig-dhs-clusters-existing-pa
+#| fig-cap: "DHS survey clusters relative to existing protected areas"
 
 
 # Classification des clusters-----------------------------------------------
 #| fig-cap: "Grappes d'enquêtes DHS par rapport aux aires protégées existantes"
 
 
-# Classification alignée sur 01-treatment-assignation (règles T1–T10 :
+# Classification alignée sur 01-treatment-assignment (règles T1–T10 :
 # datation par premier jalon juridique individuel — registre exporté par
 # 01 —, exclusion de la Rivière Nosivolo (G1) et des AP sans date
 # individuelle résolue, exposition pré-baseline et clusters urbains
 # exclus, traités futurs conservés avec treated_now = 0, placebo 1997
 # construit sur la géographie de 2008). Seul le rayon du buffer change
 # (5 km au lieu de 10 km).
-source("utils/treatment_classification_robustness.R")
+source("utils/spatial_classify_radii.R")
 tc_prepare()
 
 gps_all_class_5km <- tc_classify_buffer(
@@ -241,13 +353,13 @@ map_ap_5km <- tm_shape(buffer_5km_from_2008) +
 map_ap_5km
 
 # Enregistrer la carte------------------------------ 
-tmap_save(
+suppressMessages(tmap_save(
   tm       = map_ap_5km,
-  filename = "output/map_all_groups_5km.png",
+  filename = "output/descriptive/map_treatment_groups_5km.png",
   width    = 12,       # largeur en pouces
   height   = 8,        # hauteur en pouces
-  dpi      = 300       # résolution 
-)
+  dpi      = 300       # résolution
+))
 
 # Tableau récapitulatif du nombre de grappes d'enquête classées dans chaque groupe-----
 treated_sub_clusters <- gps_all_class_5km %>%
@@ -677,6 +789,9 @@ if(file.exists("data/derived/spatial_covars_staggered_5km.rds")) {cat("Le fichie
 Nous calculons ici l'évolution annuelle du SPEI, à l'échelle de 12 mois, pour un cluster pour la période de 1980 - 2021.
 
 ```{r}
+#| label: fig-spei-demo-5km
+#| fig-cap: "Annual SPEI for an example cluster, 5-km buffer"
+
 library(SPEI) # Calcul de l'indice SPEI
 library(labelled) # Manipulation des labels
 library(tibbletime) # Manipulation des données temporelles 
@@ -703,49 +818,8 @@ stopifnot(
 cat("SPEI 5km :", nrow(spatial_covars_5km),
     "grappes chargées depuis data/derived_robustness\n")
 
-# Function to compute SPEI
-compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
-  # tmin_tbl/tmax_tbl/prec_tbl: tibbles avec colonnes `datetime` (Date) et `value` (num)
-  d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
-  d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
-  d_prec <- tibble(date = prec_tbl$datetime, prec = prec_tbl$value)
-
-  d_merged <- reduce(list(d_tmin, d_tmax, d_prec), left_join, by = "date") %>%
-    arrange(date)
-
-  d_clean <- drop_na(d_merged)  # supprime lignes avec NA
-
-  # Si séries trop courtes, renvoyer squelette 1981:2021 en NA
-  if (nrow(d_clean) < 12) {
-    return(tibble(year = 1981:2021, spei_mean = NA_real_))
-  }
-
-  # PET (Hargreaves), bilan hydrique et SPEI mensuel
-  pet <- hargreaves(Tmin = d_clean$tmin,
-                    Tmax = d_clean$tmax,
-                    Pre  = d_clean$prec,
-                    lat  = lat_deg)
-
-  wb <- d_clean$prec - pet
-
-  wb_ts <- ts(wb,
-              start = c(year(min(d_clean$date)), month(min(d_clean$date))),
-              frequency = 12)
-
-  spei_obj <- spei(wb_ts,
-                   scale = 12,
-                   ref.start = c(1981, 1),
-                   ref.end   = c(2021, 12))
-
-  tibble(datetime = d_clean$date,
-         spei      = as.numeric(spei_obj$fitted)) %>%
-    filter(datetime >= as.Date("1981-01-01"),
-           datetime <= as.Date("2021-12-31")) %>%
-    mutate(year = year(datetime)) %>%
-    group_by(year) %>%
-    summarise(spei_mean = mean(spei, na.rm = TRUE), .groups = "drop") %>%
-    complete(year = 1981:2021, fill = list(spei_mean = NA_real_))
-}
+# Function to compute SPEI (PAP-compliant 1981-2010 reference, regular monthly grid)
+source("utils/spatial_compute_spei_common.R")
 
 # Latitude géodésique depuis la géométrie (centroïde)
 spatial_covars_spei_5km <- spatial_covars_5km %>%
@@ -1065,12 +1139,12 @@ matching_variables <- c(
   "population_count_2000","traveltime_2000_2000"
 )
 
-# Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
+# Appariement v2 (identique au chapitre 5, utils/matching_genetic.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
 # remède d'élargissement préenregistré. Caches suffixés _5km dans
 # data/derived_robustness/.
-source("utils/matching_v2.R")
+source("utils/matching_genetic.R")
 
 need_overwrite <- function(year) {
   match_path <- file.path(ROBUST_DERIVED_DIR, glue("matching_result_{year}_5km.rds"))
@@ -1079,7 +1153,9 @@ need_overwrite <- function(year) {
 }
 
 # --- Exécution avec progression ---
-yrs <- c(1997, 2008, 2011, 2013, 2016, 2021)
+# 2018 inclus : l'arm 5 km couvre désormais les sept vagues (MICS 2018
+# filtré sur les interviews complètes en amont, chapitre 03)
+yrs <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 
 res_list <- vector("list", length(yrs))
 names(res_list) <- yrs
@@ -1140,6 +1216,9 @@ Après le matching, nous obtenons:
 Nous allons vérifier l'équilibre relatif des variables mesurées dans des unités différentes avant le matching pour mesurer l'écart entre les moyennes des covariables dans les groupes de traitement et de contrôle pour un buffer de 5 km.
 
 ```{r}
+#| label: fig-balance-before-5km
+#| fig-cap: "Covariate distributions before matching, 5-km buffer"
+
 # Load (même harmonisation de suffixes que le chunk de chargement)
 hr_list <- setNames(
   lapply(yrs, function(y) load_hr_5km(y)),
@@ -1236,10 +1315,13 @@ Ci-suit le test de l'équilibre après l'appariement pour chaque covariable d'ap
 ##### Checking covariate balance: test after matching
 
 ```{r}
+#| label: fig-balance-after-5km
+#| fig-cap: "Covariate distributions after matching, 5-km buffer"
+
 # Balance test after matching: Quantile- quantile QQ Plot analysis
 library(ggpubr) # ggqqplot
 
-check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
+check_balance_after <- function(data_matched, year, matching_variables, plot_dir = NULL) {
   
   # Balance après appariement
   bal_after <- cobalt::bal.tab(
@@ -1252,30 +1334,31 @@ check_balance_after <- function(data_matched, year, matching_variables, plot_dir
   
   print(bal_after)
   
-  # QQ Plot
-  year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
-  dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  matching_variables %>% walk(function(var){
-  if(!is.numeric(data_matched[[var]])){
-    return(NULL)
+  # QQ Plot (optional disk export disabled by default during book render)
+  if (!is.null(plot_dir)) {
+    year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
+    dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
+    
+    matching_variables %>% walk(function(var){
+      if(!is.numeric(data_matched[[var]])){
+        return(NULL)
+      }
+      
+      p <- ggqqplot(
+        data_matched, x = var, color = "GROUP",
+        palette = c("#1f77b4", "#ff7f0e"),
+        title = glue("QQ Plot - {var} ({year})")
+      ) + 
+        geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
+        theme_minimal() +
+        labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
+        theme(plot.title = element_text(hjust = 0.5))
+      
+      ggsave(
+        filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
+      )
+    })
   }
-    
-    p <- ggqqplot(
-      data_matched, x = var, color = "GROUP",
-      palette = c("#1f77b4", "#ff7f0e"),
-      title = glue("QQ Polt - {var} ({year})")
-    ) + 
-      geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
-      theme_minimal() +
-      labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
-      theme(plot.title = element_text(hjust = 0.5))
-    
-    
-    ggsave(
-      filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
-    )
-  })
   
   return(list(balance = bal_after))
 }
@@ -1346,7 +1429,7 @@ Cette partie évalue dans quelle mesure les aires protégées influencent les co
 ```{r}
 #| label: pa-treatment-dates
 # Date exacte d'entrée en traitement de chaque AP — même recette que
-# 01-treatment-assignation (premier `valid_from` de la base dynamique,
+# 01-treatment-assignment (premier `valid_from` de la base dynamique,
 # correctif documenté du WDPAID 555697871, exclusion des AP "Proposed").
 # Le chapitre ne partage pas l'environnement de 01 : la recette est reproduite
 # ici de façon minimale et les assertions du design la vérifient.
@@ -1385,6 +1468,9 @@ rm(sf_dynamic_wdpa_sens, dynamic_wdpa_metadata_sens)
 ```
 
 ```{r}
+#| label: fig-wealth-2x2-es-5km
+#| fig-cap: "2×2 DiD and event-study estimates for wealth, 5-km buffer"
+
 # 2X2 DiD----------------------------------------------
 library(fixest)
 library(broom)
@@ -1425,6 +1511,15 @@ d16_5km <- readRDS(robust_path(glue("data_matched_2016_5km.rds"))) %>%
   mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
+# 2018 inclus : l'arm 5 km couvre les sept vagues (MICS 2018 filtré sur les
+# interviews complètes en amont, chapitres 03/04 ; caches B2).
+d18_5km <- readRDS(robust_path(glue("data_matched_2018_5km.rds"))) %>%
+  rename(spei_wc_n_2 = spei_wc_2016,
+         spei_wc_n_1 = spei_wc_2017,
+         spei_wc_n   = spei_wc_2018) %>%
+  mutate(hv219 = zap_labels(hv219),
+         hv220 = zap_labels(hv220))
+
 d21_5km <- readRDS(robust_path(glue("data_matched_2021_5km.rds"))) %>%
   rename(spei_wc_n_2 = spei_wc_2019,
          spei_wc_n_1 = spei_wc_2020,
@@ -1433,7 +1528,7 @@ d21_5km <- readRDS(robust_path(glue("data_matched_2021_5km.rds"))) %>%
          hv220 = zap_labels(hv220))
 
 # Préparation des données
-dat_5km <- bind_rows(d97_5km, d08_5km, d11_5km, d13_5km, d16_5km, d21_5km) %>%
+dat_5km <- bind_rows(d97_5km, d08_5km, d11_5km, d13_5km, d16_5km, d18_5km, d21_5km) %>%
   # La date d'entrée en traitement (premier jalon juridique individuel) et
   # les exclusions (Nosivolo G1, AP sans date résolue, "Proposed") sont
   # désormais portées par la classification alignée sur 01 : plus de
@@ -1472,10 +1567,11 @@ pre_5km <- dat_5km %>%
   mutate(post = as.integer(DHSYEAR == 2008),
          treat_post = treat * post)
 
-f_pre <- as.formula(paste(
-  yvar, "~ treat + post + treat_post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
+# Spécification H1 partagée (définie dans le chunk de setup du chapitre,
+# identique au chapitre 07) ; garde-fou d'identité ci-dessous.
+stopifnot("C2b 5km : résultat divergent de la spécification congelée" =
+            identical(yvar, c2b_outcome))
+f_pre <- as.formula(c2b_formula_2x2)
 
 m_pre <- feols(f_pre, data = pre_5km, weights = ~ w_all, cluster = ~ cluster_uid)
 
@@ -1515,8 +1611,8 @@ ggplot(did_df, aes(x = period, y = estimate)) +
 
 
 # Staggered diff-in-diff----------------------------------------
-# did2s (Gardner) : statique + event-study--------------------------------
-library(did2s)
+# BJS (Borusyak, Jaravel & Spiess, 2024) : statique + event-study ----------------
+# utils/bjs_imputation.R déjà sourcé en tête de chapitre
 
 dat3 <- dat_5km %>%
   mutate(
@@ -1546,8 +1642,34 @@ dat3 <- dat_5km %>%
       TRUE ~ Inf
     ),
     # Binning prudent pour stabilité (-5..5), Inf préservé
+    # (conservé pour les sections H2 existantes ; les spécifications H1 C2b
+    # utilisent la convention C1 harmonisée ci-dessous)
     rel_year_binned = if_else(is.finite(rel_year),
-                              pmax(pmin(rel_year, 5), -5), Inf)
+                              pmax(pmin(rel_year, 5), -5), Inf),
+    # Binning harmonisé sur le chapitre 07 (C1) : binnes de 2 ans bornées
+    # ±10, références -1 et "never" — spécification identique aux trois rayons
+    rel_year_clipped = case_when(
+      is.infinite(rel_year) ~ NA_real_,
+      TRUE ~ pmax(pmin(rel_year, 10), -10)
+    ),
+    rel_year_2yr = case_when(
+      is.na(rel_year_clipped) ~ NA_integer_,
+      rel_year_clipped <= -9  ~ -5L,
+      rel_year_clipped <= -7  ~ -4L,
+      rel_year_clipped <= -5  ~ -3L,
+      rel_year_clipped <= -3  ~ -2L,
+      rel_year_clipped <= -1  ~ -1L,
+      rel_year_clipped <=  1  ~  0L,
+      rel_year_clipped <=  3  ~  1L,
+      rel_year_clipped <=  5  ~  2L,
+      rel_year_clipped <=  7  ~  3L,
+      rel_year_clipped <=  9  ~  4L,
+      TRUE                    ~  5L
+    ),
+    rel_year_2yr2 = factor(
+      if_else(is.na(rel_year_2yr), "never", as.character(rel_year_2yr)),
+      levels = c("-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "never")
+    )
   )
 
 # Invariants de cohorte et de temps d'événement (cf. 07)
@@ -1559,141 +1681,85 @@ stopifnot(
           dat3$DHSYEAR[dat3$treat == 1L] - dat3$g_eff[dat3$treat == 1L])
 )
 
-# -- Statique (traitement "on/off")
-did2s_static_5km <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Statique BJS (traitement "on/off")
+bjs_static_5km <- bjs_imputation(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_static_5km, headers = "did2s statique")
+print(bjs_static_5km$tidy)
 
-# -- Event-study (avec binning -5..5, ref = -1 et never-treated)
-did2s_es_5km <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Event-study BJS (binnes de 2 ans ±10, pré-tendances non traitées ref -1)
+bjs_es_5km <- bjs_event_study_2yr(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  bin_col      = "rel_year_2yr2",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_es_5km, headers = "did2s event-study (-5..5)")
+print(bjs_es_5km$tidy)
 
-# Plot ES did2s
-plot_did2s_5km <- broom::tidy(did2s_es_5km, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_binned::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_binned::", "", term))) %>%
+# Plot ES BJS 5 km
+plot_bjs_5km <- bjs_es_5km$tidy %>%
+  mutate(k = as.numeric(k)) %>%
   arrange(k)
 
-ggplot(plot_did2s_5km, aes(k, estimate)) +
+ggplot(plot_bjs_5km, aes(k, estimate, colour = component)) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   geom_point() +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
-  labs(x = "Années relatives au 1er traitement (binnées -5..5)",
+  labs(x = "Années relatives au 1er traitement (binnes de 2 ans, ±10)",
        y = "Effet estimé",
-       title = "Event-study (did2s) - buffer 5 km")
+       title = "Event-study (BJS) - buffer 5 km")
 
-# Test joint de pré-tendances (tous les leads k < 0)
-# On construit un motif regex pour k = -5..-1 présents dans le modèle
-# Helper : le test de Wald joint exige une covariance inversible pour les
-# binnnes retenues ; quand une interaction est vide ou non estimable
-# (p. ex. AP strictes au tampon de 5 km), le test n'est pas défini —
-# on le signale au lieu d'interrompre le rendu.
-wald_safe <- function(model, keep) {
-  tryCatch(
-    fixest::wald(model, keep = keep),
-    error = function(e) {
-      cat("Test de pré-tendances (Wald joint) non calculable : matrice de ",
-          "covariance singulière (interactions non estimables, cf. texte).\n")
-      invisible(NULL)
-    }
-  )
-}
-leads_present_5km <- plot_did2s_5km$k[plot_did2s_5km$k < 0]
-if(length(leads_present_5km) > 0){
-  keep_regex <- paste0("^rel_year_binned::(", paste(leads_present_5km, collapse="|"), ")$")
-  w <- wald_safe(did2s_es_5km, keep = keep_regex)
-  if (!is.null(w)) print(w)
+c2b_wald_5km <- bjs_es_5km$wald
+if (!is.null(c2b_wald_5km)) print(c2b_wald_5km)
+
+# =====================================================================
+# C2b — export C11 (rayon 5 km) dans le collecteur commun
+# =====================================================================
+stopifnot(
+  "C2b 5km : formule 2x2 divergente de la spécification congelée" =
+    isTRUE(all.equal(paste(deparse(f_pre), collapse = ""),
+                     paste(deparse(as.formula(c2b_formula_2x2)), collapse = "")))
+)
+
+c2b_add("C11", "5 km - 2x2 DID (2008-2021)", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C11", "5 km - 2x2 Placebo DID (1997-2008)", m_pre, pre_5km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C11", "5 km - Staggered DID", bjs_static_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C11", "5 km - staggered event study BJS (2-yr bins)", bjs_es_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+if (!is.null(c2b_wald_5km)) {
+  c2b_add_wald("C11", "5 km - joint pretrend test (BJS untreated Wald, pretreatment bins)",
+               c2b_wald_5km, bjs_es_5km, dat3, yvar, units_cent, ws_orig, est_bjs_lab,
+               "EA x survey-wave clusters on untreated sample (Wald F)")
 }
 ```
 
 Les résultats de l'estimation DID 2x2 indiquent qu'avant la mise en place des aires protégées, il n'y avait aucune différence d'évolution significative entre les groupes traités et contrôles. Le coefficient placebo treat_post est non significatif (-8.62 ; SE = 13.1). De même, sur la période de traitement (2008-2021), le coefficient est négatif mais non significatif (-7.87 ; SE = 7.71), indiquant l'absence d'effet détectable des aires protégées sur le centile de richesse des ménages ruraux. Les graphiques confirment également cela: pour le pré-traitement, l'effet est proche de zéro, tandis que pour le post-traitement, l'effet est négatif mais non significatif.
 
-Dans l'analyse par event study (staggered adoption), un test de pre-trend a été réalisé à partir du test de Wald. Ce test examine l'hypothèse nulle H0 selon laquelle les coefficients associés aux périodes de pré-traitement rel_year_binned:: -5 et rel_year_binned::-4 sont conjointement égaux à zéro. Le résultat du test indique que le p_value est égal à 0.345, largement supérieur au seuil de 0.05, donc l'hypothèse nulle n'est pas rejetée. Cela suggère que les trajectoires des groupes traités et contrôles étaient similaires avant le traitement, soutenant l'hypothèse des tendances parallèles. L'estimation par event study fait apparaître un effet négatif et significatif une année après l'entrée en vigueur de l'aire protégée (rel_year = 1: -33.8\*\*\* ; SE = 9.6), mais ce coefficient repose sur un support très réduit (32 ménages, cohorte 2015 observés en 2016) ; les autres bins post-traitement (2, 4, 5) sont non significatifs (-6.8, -5.0, -7.2). Au total, ces résultats ne mettent pas en évidence d'effet régulier ou durable sur le centile de richesse au tampon de 5 km.
+Dans l'analyse par event study (staggered adoption), un test de pre-trend a été réalisé à partir du test de Wald. Ce test examine l'hypothèse nulle H0 selon laquelle les coefficients associés aux périodes de pré-traitement rel_year_binned:: -5 et rel_year_binned::-4 sont conjointement égaux à zéro. Le résultat du test indique que le p_value est égal à 0.345, largement supérieur au seuil de 0.05, donc l'hypothèse nulle n'est pas rejetée. Ce résultat est compatible avec des trajectoires pré-traitement similaires, mais un test non significatif ne peut pas établir l'hypothèse des tendances parallèles. L'estimation par event study fait apparaître un effet négatif et significatif une année après l'entrée en vigueur de l'aire protégée (rel_year = 1: -33.8\*\*\* ; SE = 9.6), mais ce coefficient repose sur un support très réduit (32 ménages, cohorte 2015 observés en 2016) ; les autres bins post-traitement (2, 4, 5) sont non significatifs (-6.8, -5.0, -7.2). Au total, ces résultats ne mettent pas en évidence d'effet régulier ou durable sur le centile de richesse au tampon de 5 km.
 
-##### Effect on inequalities
-
-###### Staggered DID
-
-Cette partie estime les effets sur les inégalités pour vérifier l'hypothèse 2: Les aires protégées exacerbent les inégalités économiques, car ce sont les personnes les plus aisées ou les mieux connectées qui profitent le plus des avantages.
-
-```{r}
-# Staggered DiD-----------------------------------------
-yvar <- "zscore_wealth"
-
-# did2s (Gardner) : statique + event-study--------------------------------
-# -- Statique (traitement "on/off")
-did2s_static_5km_zscore <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
-)
-etable(did2s_static_5km_zscore, headers = "did2s statique")
-
-# -- Event-study (avec binning -5..5, ref = -1 et never-treated)
-did2s_es_5km_zscore <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
-)
-etable(did2s_es_5km_zscore, headers = "did2s event-study (-5..5) - zscore - buffer 5 km")
-
-# Plot ES did2s
-plot_did2s_5km_zscore <- broom::tidy(did2s_es_5km_zscore, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_binned::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_binned::", "", term))) %>%
-  arrange(k)
-
-ggplot(plot_did2s_5km_zscore, aes(k, estimate)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point() +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
-  labs(x = "Années relatives au 1er traitement (binnées -5..5)",
-       y = "Effet estimé",
-       title = "Event-study (did2s) - zscore - buffer 5 km")
-
-# Test joint de pré-tendances (tous les leads k < 0)
-# On construit un motif regex pour k = -5..-1 présents dans le modèle
-leads_present_5km_zscore <- plot_did2s_5km_zscore$k[plot_did2s_5km_zscore$k < 0]
-if(length(leads_present_5km_zscore) > 0){
-  keep_regex <- paste0("^rel_year_binned::(", paste(leads_present_5km_zscore, collapse="|"), ")$")
-  w <- wald_safe(did2s_es_5km_zscore, keep = keep_regex)
-  if (!is.null(w)) print(w)
-}
-
-```
-
-L'estimation staggered statique montre que l'effet moyen d'être dans un cluster traité (situé à proximité des aires protégées créées après 2008) n'est pas statistiquement significatif sur le Z-score de l'indice de richesse (𝜷 = -0.016; SE = 0.017). De plus R² et R² ajusté sont proches de zéro et identiques, indiquant que le modèle n'explique pratiquement aucune part de la variation du niveau de richesse.
-
-Le modèle event study ne met en évidence aucune tendance significative avant la mise en place des aires protégées (test de Wald conjoint sur les bins -5 et -4 : p-value = 0.933 \> 0.05). Après la mise en place de l'aire protégée, l'effet est négatif à la limite du seuil de signification une année après l'entrée en vigueur (rel_year = 1: -0.042 ; SE = 0.022 ; p = 0.055), là encore sur un support très réduit (32 ménages, cohorte 2015 observés en 2016) ; les bins suivants (2, 4, 5) sont non significatifs (-0.003, -0.026, -0.016), indiquant que l'effet n'est pas durable. Le R² et R² ajusté montrent que la part de variance expliquée par le traitement est minimale.
+##### Effets distributifs (CiC, analyse complémentaire)
 
 ###### Quantile treatment effect
 
-Cette partie mesure l'effet du traitement à différents points de la distribution du zscore de l'indice de richesse: au niveau des ménages les plus pauvres (quantiles bas), la classe moyenne et au niveau des ménages les plus aisés (quantiles élevés).
+Cette partie mesure l'effet du traitement à différents points de la distribution du centile de richesse: au niveau des ménages les plus pauvres (quantiles bas), la classe moyenne et au niveau des ménages les plus aisés (quantiles élevés).
 
 ```{r}
+#| label: fig-qte-cic-5km
+#| fig-cap: "Quantile treatment effects for wealth, 5-km buffer"
+
 # Quantile treatment effects
 # Testing Quantile treatment effect------------------------------
 library(qte)
@@ -1730,7 +1796,7 @@ dat_placebo <- dat_5km %>%
 # with(dat_placebo, table(DHSYEAR, treat))
 
 cic_pre <-  suppressWarnings(CiC(
-  formla = wealth_centile_rural_simple ~ treat,
+  formla = wealth_centile_rural_weighted ~ treat,
   t = 2008, tmin1 = 1997, tname = "DHSYEAR",
   data = dat_placebo,
   panel = FALSE, # repeated cross-sections
@@ -1746,206 +1812,23 @@ ggqte(cic_pre) +
        title = "Placebo CiC QTET: 1997-2008")
 ```
 
-Pour l'estimation principale (2008-2021), les résultats de QTE indiquent un effet négatif et significatif sur l'ensemble de la distribution de la richesse des ménages. Toutefois, l'impact du traitement n'est pas homogène pour toutes les classes. Il est plus marqué pour les quantiles intermédiaires (Q35 à Q55, avec des effets entre -45 et -46) et un peu plus modéré aux extrémités de la distribution (Q5 : -17.4 ; Q95 : -24.9). L'effet moyen du traitement (ATE = -36.03 ; SE = 2.74) confirme une baisse significative du niveau de richesse associée à la proximité des aires protégées créées après 2008. Ces résultats suggèrent un appauvrissement généralisé des ménages situés à proximité immédiate des aires protégées, davantage concentré sur les quantiles intermédiaires de la distribution.
+Pour l'estimation principale (2008-2021), le QTET CiC est positif et significatif de Q5 à Q70, avec des effets compris entre environ 11 et 18 points (Q10 : 11.7, SE = 2.1 ; Q30 : 17.8, SE = 4.1 ; Q70 : 15.6, SE = 6.0) ; il n'est plus significatif au-delà de Q75 (Q90 : −1.0, SE = 9.3 ; Q95 : −2.8, SE = 11.9). L'effet moyen (ATE = 12.44 ; SE = 3.32 ; IC à 95 % \[5.92 ; 18.95\]) indique que, sur cette analyse complémentaire non pondérée, les ménages des grappes traitées présentent des centiles de richesse supérieurs à leur contrefactuelle CiC sur la majorité de la distribution.
 
-Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE = 7.68 ; SE = 9.76). Les ménages les plus pauvres semblent peu affectés, voire légèrement bénéficiaires, avec des QTE positifs mais non significatifs (de l'ordre de +19 à +29 aux premiers quantiles).
+Pour le placebo (1997-2008), l'effet moyen est faible et non significatif (ATE = 3.15 ; SE = 10.31). Tous les QTE restent non significatifs (entre −6.8 et +7.9 de Q30 à Q80 ; de +10.7 à +22.6 aux quantiles élevés Q85–Q95, avec des SE \> 13.7).
 
-##### Heterogeneity
-
-Cette partie vérifie l'hypothèse 3 portant sur l'hétérogénéité des effets selon le type de gouvernance des aires protégées.
-
-```{r}
-# DID 2x2-----------------------------------------------------
-dat2 <- dat_5km %>%
-  mutate(
-    treat_strict = as.integer(GROUP == "Treatment" & IUCN_CAT %in% c("Ia","Ib",
-                                                                     "II","III",
-                                                                     "IV")),
-    treat_multi  = as.integer(GROUP == "Treatment" & IUCN_CAT %in% c("V","VI"))
-  )
-
-
-# Placebo ---------------------------------------------------
-pre <- dat2 %>%
-  filter(DHSYEAR %in% c(1997, 2008)) %>%
-  mutate(post = as.integer(DHSYEAR == 2008))
-
-# Strict
-f_pre_strict <- as.formula(paste(
-  yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Multi
-f_pre_multi <- as.formula(paste(
-  yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_multi <- feols(f_pre_multi, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Main estimation ---------------------------
-
-main <- dat2 %>%
-  filter(DHSYEAR %in% c(2008, 2021)) %>%
-  mutate(post = as.integer(DHSYEAR == 2021))
-
-m_main_strict <- feols(f_pre_strict, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-m_main_multi  <- feols(f_pre_multi, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-
-
-did_row <- function(model, year_post, term){
-  summary(model) %>% broom::tidy() %>%
-    filter(term == !!term) %>%
-    transmute(year = year_post, estimate, se = std.error)
-}
-
-did_df <- bind_rows(
-  did_row(m_pre_strict, 2008, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_main_strict, 2021, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_pre_multi, 2008, "treat_multi:post") %>% mutate(type = "multi"),
-  did_row(m_main_multi, 2021, "treat_multi:post") %>% mutate(type = "multi")
-) %>%
-  mutate(
-    period = factor(ifelse(year == 2008, "1997–2008", "2008–2021"),
-                    levels = c("1997–2008","2008–2021")),
-    lo = estimate - 1.96*se,
-    hi = estimate + 1.96*se
-  )
-
-
-pd <- position_dodge(width = 0.2)
-
-ggplot(did_df, aes(x = period, y = estimate, colour = type)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point(size = 3, position = pd) +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = .2, position = pd) +
-  labs(x = NULL, y = "Effet DID (centile de richesse)",
-       title = "DID 2×2 par type d’AP (strict vs usage multiple)")
-
-
-# did2s (Gardner) : statique + event-study--------------------------------
-# Création du groupe IUCN 
-dat3 <- dat3 %>%
-  filter(!is.na(IUCN_CAT), !is.na(treat_on)) %>%
-  mutate(
-    IUCN_group = case_when(
-    IUCN_CAT %in% c("Ia", "Ib", "II", "III", "IV") ~ "strict",
-    IUCN_CAT %in% c("V", "VI") ~ "usage_multiple", 
-    TRUE ~ NA_character_
-  ),
-  IUCN_group = factor(IUCN_group, levels = c("strict", "usage_multiple")),
-  # Les contrôles (rel_year = Inf) sont regroupés dans un niveau "never"
-  # persistant, référence de l'event-study avec la binne -1 (cf. 07)
-  rel_year_binned = factor(
-    if_else(is.finite(rel_year_binned), as.character(rel_year_binned), "never"),
-    levels = c(as.character(-5:5), "never")
-  )
-  ) %>%
-  filter(!is.na(IUCN_group)) %>%
-  # le sous-échantillon IUCN ne contient que des clusters de géographie de
-  # traitement (les contrôles n'ont pas d'IUCN_CAT) : niveaux non observés
-  # (p. ex. "never") retirés pour la référence de l'event-study
-  mutate(rel_year_binned = droplevels(rel_year_binned))
-
-run_did2s_es <- function(data, yvar) {
-  
-  # DID Statique
-  did2s_static_5km <- did2s(
-    data        = data,
-    yname       = yvar,
-    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-    second_stage = ~ treat_on * IUCN_group,
-    treatment   = "treat_on",
-    cluster_var = "cluster_uid",
-    weights     = "w_all"
-  )
-  print(etable(did2s_static_5km, headers = paste("did2s statique -", yvar)))
-  
-# DID event study
-  
-  did2s_es_5km <- did2s(
-    data = data,
-    yname = yvar, 
-    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-    second_stage = ~ i(rel_year_binned, IUCN_group, ref = "-1"),
-    treatment   = "treat_on",
-    cluster_var = "cluster_uid",
-    weights     = "w_all"
-  )
-  
-  print(etable(did2s_es_5km, 
-               headers = paste("did2s event-study (-5..5) par statut IUCN - buffer de 5km", yvar)))
-  
-    # Extraction des coefficients
-  tidy_es <- broom::tidy(did2s_es_5km, conf.int = TRUE) %>%
-    filter(grepl("^rel_year_binned::", term)) %>%
-    mutate(
-      year = as.numeric(stringr::str_extract(term, "(?<=::)-?[0-9]+")),
-      
-      # identifier strict vs usage_multiple
-      group = case_when(
-        grepl("usage_multiple", term, ignore.case = TRUE) ~ "usage_multiple",
-        grepl("strict", term, ignore.case = TRUE) ~ "strict",
-        TRUE ~ NA_character_
-      ),
-      outcome = yvar
-    ) %>%
-    filter(!is.na(group))
-
-  #Plot
-  plot_title <- paste0("Event-study (did2s) -", yvar, "\nHétérogénéité par statut IUCN - buffer 5km")
-  
-  g <- ggplot(tidy_es, aes(x = year, y = estimate, color = group)) +
-    geom_hline(yintercept = 0, linetype = "dashed") +
-    geom_point(size = 2) +
-    geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0.2) +
-    labs(
-      x = "Années relatives au 1er traitement (binnées -5..5)",
-      y = "Effet estimé",
-      title = plot_title,
-      color = "Catégorie IUCN"
-    ) +
-    theme_minimal(base_size = 14)
-  
-  print(g)
-  
-  # Test de pré-tendances
-  leads <- tidy_es %>% filter(year < 0)
-  
-  if(nrow(leads) > 0){
-    keep_regex <- paste0("^rel_year_binned::(", paste(unique(leads$year), collapse="|"), "):")
-    w <- wald_safe(did2s_es_5km, keep = keep_regex)
-    if (!is.null(w)) print(w)
-  }
-  
-  return(list(
-    static = did2s_static_5km,
-    es     = did2s_es_5km,
-    coef   = tidy_es,
-    plot   = g
-  ))
-}
-
-
-res_wealth <- run_did2s_es(dat3, "wealth_centile_rural_weighted")
-```
-
-L'estimation du DID statique montre qu'être situé dans un rayon de 5 km autour d'une aire protégée en vigueur n'a pas d'effet significatif sur le centile de richesse (coefficient des aires strictes, catégorie de référence : -8.9 ; SE = 17.1), que ce soit pour les aires strictes ou pour les aires à usage multiple. Le support des aires strictes (IUCN I-IV) est toutefois très réduit dans le tampon de 5 km : après exclusion des AP jamais officialisées et passage à la temporalité exacte, seules 2 grappes traitées strictes sont observées en 2008 (62 ménages) et 1 en 2021 (29 ménages), ce qui rend l'interaction stricte non estimable dans le placebo et fragilise toute comparaison stricte vs multi-usage à cette échelle.
-
-L'analyse en event study confirme l'absence d'effet significatif avant le traitement (bins -5 et -4 de l'usage multiple : 0.86 et ≈0, non significatifs). Seuls les bins de l'usage multiple sont estimables ; l'effet à +2 ans est négatif mais non significatif (-9.3 ; SE = 11.4). Aucune conclusion robuste d'hétérogénéité par type de gouvernance ne peut donc être tirée au tampon de 5 km avec la temporalité exacte : l'échantillon de grappes traitées y est dominé par les aires à usage multiple (IUCN V-VI), et l'effet moyen y est de toute façon non significatif (cf. 2x2 et event study globaux).
+**Convention de pondération de l'estimateur CiC.** L'estimateur `qte::CiC` (coupes transversales répétées, `panel = FALSE`) n'admet pas de pondération : les QTET CiC sont non pondérés, sur les échantillons appariés dont les poids d'appariement originaux valent exactement 1 ; les poids d'enquête `hv005` utilisés par l'estimateur DID principal ne sont donc pas pris en compte dans cette analyse complémentaire. Les erreurs-types sont obtenues par bootstrap (200 réplications pour le principal, 100 pour le placebo, graine 123).
 
 ### Test pour une distance de 15km
 
-**Analyse 15 km — produits spatiaux restaurés.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds` : extractions `mapme.biodiversity` long format ; `spatial_covars_spei_staggered_15km.rds` : SPEI annuel 1981–2021) ont été restaurés à partir de l'extraction fournie par la collaboratrice ; le SPEI 15 km a été précalculé hors rendu par `utils/spei_precompute_15km.R` (même recette que le bloc documentaire ci-dessous, reproduisant la valeur de référence documentée, SPEI 2017 = −2,21 pour la grappe témoin). Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les deux blocs d'acquisition/extraction restent **non exécutés** (`eval: false`) et le bloc SPEI lit l'artefact précalculé ; les blocs aval (classification, consolidation, appariement v2, estimations) sont exécutés et consomment ces produits depuis `data/derived/`.
+**Analyse 15 km — produits spatiaux restaurés.** Les produits spatiaux consolidés du tampon de 15 km (`spatial_covars_staggered_15km.rds` : extractions `mapme.biodiversity` long format ; `spatial_covars_spei_staggered_15km.rds` : SPEI annuel 1981–2021) ont été restaurés à partir de l'extraction fournie par la collaboratrice ; le SPEI 15 km a été précalculé hors rendu par `utils/spatial_compute_spei_15km.R` (même recette que le bloc documentaire ci-dessous, reproduisant la valeur de référence documentée, SPEI 2017 = −2,21 pour la grappe témoin). Conformément à la règle de session — aucune acquisition ou extraction spatiale `mapme.biodiversity` ne doit être relancée — les deux blocs d'acquisition/extraction restent **non exécutés** (`eval: false`) et le bloc SPEI lit l'artefact précalculé ; les blocs aval (classification, consolidation, appariement v2, estimations) sont exécutés et consomment ces produits depuis `data/derived/`.
 
 #### Assignation du traitement
 
 ```{r}
 #| label: classification-15km
 #| eval: true
+#| fig-cap: "Protected areas and DHS clusters, 15-km buffer"
+
 library(dplyr)
 library(sf)
 library(tmap)
@@ -2020,7 +1903,7 @@ tm_add_legend(
 #| fig-cap: "Grappes d'enquêtes DHS par rapport aux aires protégées existantes"
 
 
-# Classification alignée sur 01-treatment-assignation (règles T1–T10 :
+# Classification alignée sur 01-treatment-assignment (règles T1–T10 :
 # datation par premier jalon juridique individuel — registre exporté par
 # 01 —, exclusion de la Rivière Nosivolo (G1) et des AP sans date
 # individuelle résolue, exposition pré-baseline et clusters urbains
@@ -2032,7 +1915,8 @@ gps_all_class_15km <- tc_classify_buffer(
   buffer_dist = 15000,
   gps_list = list(
     "1997" = gps_1997, "2008" = gps_2008, "2011" = gps_2011,
-    "2013" = gps_2013, "2016" = gps_2016, "2021" = gps_2021
+    "2013" = gps_2013, "2016" = gps_2016, "2018" = gps_2018,
+    "2021" = gps_2021
   )
 )
 
@@ -2171,11 +2055,22 @@ dhs_folder <- "data/raw/dhs"
 # Années disponibles
 years_all <- sort(unique(gps_all_class_15km$DHSYEAR))
 
-# Compte ménages (toutes observations) 
+# Compte ménages (toutes observations)
 households_counts_all <- map_dfr(years_all, function(y) {
+  # MICS 2018 : pas de HR DHS ; identifiants depuis hh.sav (même branche
+  # que le bras 5 km)
+  if (y == 2018) {
+    hr <- read_spss("data/raw/mics/2018/SPSS datasets/hh.sav") %>%
+      dplyr::transmute(
+        hv001 = HH1,
+        hv002 = HH2,
+        DHSYEAR = y
+      )
+  } else {
   # HR de l'année
   hr <- load_dhs_data(dhs_folder, y, "HR") %>%
     dplyr::mutate(DHSYEAR = y)  # pour la jointure avec la classification
+  }
 
   # Classification des grappes de l'année
   cl_y <- gps_all_class_15km %>%
@@ -2489,49 +2384,8 @@ Cette partie calcule l'évolution annuelle du SPEI, à l'échelle de 12 mois, po
 # Load data 
 spatial_covars_15km <- read_rds("data/derived/spatial_covars_staggered_15km.rds")
 
-# Function to compute SPEI
-compute_spei_annual <- function(tmin_tbl, tmax_tbl, prec_tbl, lat_deg) {
-  # tmin_tbl/tmax_tbl/prec_tbl: tibbles avec colonnes `datetime` (Date) et `value` (num)
-  d_tmin <- tibble(date = tmin_tbl$datetime, tmin = tmin_tbl$value)
-  d_tmax <- tibble(date = tmax_tbl$datetime, tmax = tmax_tbl$value)
-  d_prec <- tibble(date = prec_tbl$datetime, prec = prec_tbl$value)
-
-  d_merged <- reduce(list(d_tmin, d_tmax, d_prec), left_join, by = "date") %>%
-    arrange(date)
-
-  d_clean <- drop_na(d_merged)  # supprime lignes avec NA
-
-  # Si séries trop courtes, renvoyer squelette 1981:2021 en NA
-  if (nrow(d_clean) < 12) {
-    return(tibble(year = 1981:2021, spei_mean = NA_real_))
-  }
-
-  # PET (Hargreaves), bilan hydrique et SPEI mensuel
-  pet <- hargreaves(Tmin = d_clean$tmin,
-                    Tmax = d_clean$tmax,
-                    Pre  = d_clean$prec,
-                    lat  = lat_deg)
-
-  wb <- d_clean$prec - pet
-
-  wb_ts <- ts(wb,
-              start = c(year(min(d_clean$date)), month(min(d_clean$date))),
-              frequency = 12)
-
-  spei_obj <- spei(wb_ts,
-                   scale = 12,
-                   ref.start = c(1981, 1),
-                   ref.end   = c(2021, 12))
-
-  tibble(datetime = d_clean$date,
-         spei      = as.numeric(spei_obj$fitted)) %>%
-    filter(datetime >= as.Date("1981-01-01"),
-           datetime <= as.Date("2021-12-31")) %>%
-    mutate(year = year(datetime)) %>%
-    group_by(year) %>%
-    summarise(spei_mean = mean(spei, na.rm = TRUE), .groups = "drop") %>%
-    complete(year = 1981:2021, fill = list(spei_mean = NA_real_))
-}
+# Function to compute SPEI (PAP-compliant 1981-2010 reference, regular monthly grid)
+source("utils/spatial_compute_spei_common.R")
 
 # Latitude géodésique depuis la géométrie (centroïde)
 spatial_covars_spei_15km <- spatial_covars_15km %>%
@@ -2762,7 +2616,7 @@ La méthode de matching est appliquée pour rendre comparable les groupes trait�
 #| label: matching-15km
 #| eval: true
 
-# Appariement v2 (identique au chapitre 5, utils/matching_v2.R) : optimisation
+# Appariement v2 (identique au chapitre 5, utils/matching_genetic.R) : optimisation
 # génétique des poids sur la cible préenregistrée max |SMD| <= 0.1, puis
 # assignation gloutonne 1:1 sans remise sous caliper de distance, avec le
 # remède d'élargissement préenregistré. Les produits hr_<année>_final_15km.rds
@@ -2778,7 +2632,7 @@ matching_variables <- c(
   "population_count_2000","traveltime_2000_2000"
 )
 
-source("utils/matching_v2.R")
+source("utils/matching_genetic.R")
 
 need_overwrite <- function(year) {
   match_path <- glue("data/derived/matching_result_{year}_15km.rds")
@@ -2787,7 +2641,9 @@ need_overwrite <- function(year) {
 }
 
 # --- Exécution avec progression ---
-yrs <- c(1997, 2008, 2011, 2013, 2016, 2021)
+# 2018 inclus : l'arm 15 km couvre désormais les sept vagues (MICS 2018
+# filtré sur les interviews complètes en amont, chapitre 03)
+yrs <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
 
 res_list <- vector("list", length(yrs))
 names(res_list) <- yrs
@@ -2849,6 +2705,8 @@ Cette étape vérifie l'équilibre relatif des variables mesurées dans des unit
 ```{r}
 #| label: balance-before-15km
 #| eval: true
+#| fig-cap: "Covariate distributions before matching, 15-km buffer"
+
 # Load 
 hr_list <- setNames(
   lapply(yrs, function(y) read_rds(paste0("data/derived/hr_", y, "_final_15km.rds"))),
@@ -2943,8 +2801,10 @@ L'analyse de l'équilibre avant appariement montre que, pour la plupart des ann�
 ```{r}
 #| label: balance-after-15km
 #| eval: true
+#| fig-cap: "Covariate distributions after matching, 15-km buffer"
+
 # Balance test after matching: Quantile- quantile QQ Plot analysis
-check_balance_after <- function(data_matched, year, matching_variables, plot_dir = "plots") {
+check_balance_after <- function(data_matched, year, matching_variables, plot_dir = NULL) {
   
   # Balance après appariement
   bal_after <- cobalt::bal.tab(
@@ -2957,30 +2817,31 @@ check_balance_after <- function(data_matched, year, matching_variables, plot_dir
   
   print(bal_after)
   
-  # QQ Plot
-  year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
-  dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  matching_variables %>% walk(function(var){
-  if(!is.numeric(data_matched[[var]])){
-    return(NULL)
+  # QQ Plot (optional disk export disabled by default during book render)
+  if (!is.null(plot_dir)) {
+    year_dir <- file.path(plot_dir, glue("QQplots_{year}"))
+    dir.create(year_dir, recursive = TRUE, showWarnings = FALSE)
+    
+    matching_variables %>% walk(function(var){
+      if(!is.numeric(data_matched[[var]])){
+        return(NULL)
+      }
+      
+      p <- ggqqplot(
+        data_matched, x = var, color = "GROUP",
+        palette = c("#1f77b4", "#ff7f0e"),
+        title = glue("QQ Plot - {var} ({year})")
+      ) + 
+        geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
+        theme_minimal() +
+        labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
+        theme(plot.title = element_text(hjust = 0.5))
+      
+      ggsave(
+        filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
+      )
+    })
   }
-    
-    p <- ggqqplot(
-      data_matched, x = var, color = "GROUP",
-      palette = c("#1f77b4", "#ff7f0e"),
-      title = glue("QQ Polt - {var} ({year})")
-    ) + 
-      geom_abline(slope = 1, intercept = 0, linetype = "dashed") + 
-      theme_minimal() +
-      labs(x = "Quantiles théoriques", y = "Quantiles observés", color = "Groupe") + 
-      theme(plot.title = element_text(hjust = 0.5))
-    
-    
-    ggsave(
-      filename = file.path(year_dir, glue("QQplot_{var}_{year}.png")), plot = p, width = 7, height = 5
-    )
-  })
   
   return(list(balance = bal_after))
 }
@@ -3062,6 +2923,8 @@ L'indice de richesse utilisé dans cette section est celui défini dans le plan 
 ```{r}
 #| label: did2x2-15km
 #| eval: true
+#| fig-cap: "2×2 DiD and event-study estimates for wealth, 15-km buffer"
+
 # 2X2 DiD----------------------------------------------
 library(fixest)
 library(broom)
@@ -3102,6 +2965,15 @@ d16_15km <- read_rds("data/derived/data_matched_2016_15km.rds") %>%
   dplyr::mutate(hv219 = zap_labels(hv219),
          hv220 = zap_labels(hv220))
 
+# 2018 inclus : l'arm 15 km couvre les sept vagues (MICS 2018 filtré sur les
+# interviews complètes en amont, chapitres 03/04 ; caches B2).
+d18_15km <- read_rds("data/derived/data_matched_2018_15km.rds") %>%
+  rename(spei_wc_n_2 = spei_wc_2016,
+         spei_wc_n_1 = spei_wc_2017,
+         spei_wc_n   = spei_wc_2018) %>%
+  dplyr::mutate(hv219 = zap_labels(hv219),
+         hv220 = zap_labels(hv220))
+
 d21_15km <- read_rds("data/derived/data_matched_2021_15km.rds") %>%
   rename(spei_wc_n_2 = spei_wc_2019,
          spei_wc_n_1 = spei_wc_2020,
@@ -3110,7 +2982,7 @@ d21_15km <- read_rds("data/derived/data_matched_2021_15km.rds") %>%
          hv220 = zap_labels(hv220))
 
 # Préparation des données
-dat_15km <- bind_rows(d97_15km, d08_15km, d11_15km, d13_15km, d16_15km, d21_15km) %>%
+dat_15km <- bind_rows(d97_15km, d08_15km, d11_15km, d13_15km, d16_15km, d18_15km, d21_15km) %>%
   # La date d'entrée en traitement (premier jalon juridique individuel) et
   # les exclusions (Nosivolo G1, AP sans date résolue, "Proposed") sont
   # désormais portées par la classification alignée sur 01 : plus de
@@ -3149,10 +3021,19 @@ pre_15km <- dat_15km %>%
   dplyr::mutate(post = as.integer(DHSYEAR == 2008),
          treat_post = treat * post)
 
-f_pre <- as.formula(paste(
-  yvar, "~ treat + post + treat_post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
+# Spécification partagée avec le bras 5 km et le chapitre 07 (C2b) : mêmes
+# chaînes de contrôles, mêmes formules — l'identité est assertée ci-dessous.
+f_pre <- as.formula(c2b_formula_2x2)
+
+stopifnot(
+  "C2b 15km : formule 2x2 divergente de la spécification congelée" =
+    isTRUE(all.equal(paste(deparse(f_pre), collapse = ""),
+                     paste(deparse(as.formula(c2b_formula_2x2)), collapse = ""))),
+  "C2b 15km : premier stage BJS divergent" =
+    isTRUE(all.equal(paste(deparse(c2b_fs), collapse = ""),
+      paste(deparse(as.formula(paste("~", c2b_controls,
+        "| treatment_cohort + DHSYEAR"))), collapse = "")))
+)
 
 m_pre <- feols(f_pre, data = pre_15km, weights = ~ w_all, cluster = ~ cluster_uid)
 
@@ -3192,8 +3073,8 @@ ggplot(did_df, aes(x = period, y = estimate)) +
 
 
 # Staggered diff-in-diff----------------------------------------
-# did2s (Gardner) : statique + event-study--------------------------------
-library(did2s)
+# BJS (Borusyak, Jaravel & Spiess, 2024) : statique + event-study ----------------
+# utils/bjs_imputation.R déjà sourcé en tête de chapitre
 
 dat3 <- dat_15km %>%
   dplyr::mutate(
@@ -3220,8 +3101,34 @@ dat3 <- dat_15km %>%
       TRUE ~ Inf
     ),
     # Binning prudent pour stabilité (-5..5), Inf préservé
+    # (conservé pour les sections H2 existantes ; les spécifications H1 C2b
+    # utilisent la convention C1 harmonisée ci-dessous)
     rel_year_binned = if_else(is.finite(rel_year),
-                              pmax(pmin(rel_year, 5), -5), Inf)
+                              pmax(pmin(rel_year, 5), -5), Inf),
+    # Binning harmonisé sur le chapitre 07 (C1) : binnes de 2 ans bornées
+    # ±10, références -1 et "never" — spécification identique aux trois rayons
+    rel_year_clipped = case_when(
+      is.infinite(rel_year) ~ NA_real_,
+      TRUE ~ pmax(pmin(rel_year, 10), -10)
+    ),
+    rel_year_2yr = case_when(
+      is.na(rel_year_clipped) ~ NA_integer_,
+      rel_year_clipped <= -9  ~ -5L,
+      rel_year_clipped <= -7  ~ -4L,
+      rel_year_clipped <= -5  ~ -3L,
+      rel_year_clipped <= -3  ~ -2L,
+      rel_year_clipped <= -1  ~ -1L,
+      rel_year_clipped <=  1  ~  0L,
+      rel_year_clipped <=  3  ~  1L,
+      rel_year_clipped <=  5  ~  2L,
+      rel_year_clipped <=  7  ~  3L,
+      rel_year_clipped <=  9  ~  4L,
+      TRUE                    ~  5L
+    ),
+    rel_year_2yr2 = factor(
+      if_else(is.na(rel_year_2yr), "never", as.character(rel_year_2yr)),
+      levels = c("-5", "-4", "-3", "-2", "-1", "0", "1", "2", "3", "4", "5", "never")
+    )
   )
 
 # Invariants de cohorte et de temps d'événement (cf. 07)
@@ -3233,51 +3140,62 @@ stopifnot(
           dat3$DHSYEAR[dat3$treat == 1L] - dat3$g_eff[dat3$treat == 1L])
 )
 
-# -- Statique (traitement "on/off")
-did2s_static <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Statique BJS (traitement "on/off")
+bjs_static_15km <- bjs_imputation(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_static, headers = "did2s statique")
+print(bjs_static_15km$tidy)
 
-# -- Event-study (avec binning -5..5, ref = -1 et never-treated)
-did2s_es <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# -- Event-study BJS (binnes de 2 ans ±10, pré-tendances non traitées ref -1)
+bjs_es_15km <- bjs_event_study_2yr(
+  data         = dat3,
+  yname        = yvar,
+  rhs_controls = c2b_controls,
+  fe_vars      = c("treatment_cohort", "DHSYEAR"),
+  treat_col    = "treat_on",
+  g_col        = "g_eff",
+  t_col        = "DHSYEAR",
+  bin_col      = "rel_year_2yr2",
+  w_col        = "w_all",
+  cluster_col  = "cluster_uid"
 )
-etable(did2s_es, headers = "did2s event-study (-5..5) - buffer 15 km")
+print(bjs_es_15km$tidy)
 
-# Plot ES did2s
-plot_did2s <- broom::tidy(did2s_es, conf.int = TRUE) %>%
-  dplyr::filter(grepl("^rel_year_binned::", term)) %>%
-  dplyr::mutate(k = as.numeric(sub("^rel_year_binned::", "", term))) %>%
+# Plot ES BJS 15 km
+plot_bjs_15km <- bjs_es_15km$tidy %>%
+  dplyr::mutate(k = as.numeric(k)) %>%
   arrange(k)
 
-ggplot(plot_did2s, aes(k, estimate)) +
+ggplot(plot_bjs_15km, aes(k, estimate, colour = component)) +
   geom_hline(yintercept = 0, linetype = "dashed") +
   geom_point() +
   geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
-  labs(x = "Années relatives au 1er traitement (binnées -5..5)",
+  labs(x = "Années relatives au 1er traitement (binnes de 2 ans, ±10)",
        y = "Effet estimé",
-       title = "Event-study (did2s)")
+       title = "Event-study (BJS) - buffer 15 km")
 
-# Test joint de pré-tendances (tous les leads k < 0)
-# On construit un motif regex pour k = -5..-1 présents dans le modèle
-leads_present <- plot_did2s$k[plot_did2s$k < 0]
-if(length(leads_present) > 0){
-  keep_regex <- paste0("^rel_year_binned::(", paste(leads_present, collapse="|"), ")$")
-  w <- wald_safe(did2s_es, keep = keep_regex)
-  if (!is.null(w)) print(w)
+c2b_wald_15km <- bjs_es_15km$wald
+if (!is.null(c2b_wald_15km)) print(c2b_wald_15km)
+
+# =====================================================================
+# C2b — export C12 (rayon 15 km) dans le collecteur commun.
+# =====================================================================
+c2b_add("C12", "15 km - 2x2 DID (2008-2021)", m_main, main, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C12", "15 km - 2x2 Placebo DID (1997-2008)", m_pre, pre_15km, yvar, units_cent, ws_orig, est_2x2_lab, inf_2x2_lab)
+c2b_add("C12", "15 km - Staggered DID", bjs_static_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C12", "15 km - staggered event study BJS (2-yr bins)", bjs_es_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+if (!is.null(c2b_wald_15km)) {
+  c2b_add_wald("C12", "15 km - joint pretrend test (BJS untreated Wald, pretreatment bins)",
+               c2b_wald_15km, bjs_es_15km, dat3, yvar, units_cent, ws_orig, est_bjs_lab,
+               "EA x survey-wave clusters on untreated sample (Wald F)")
 }
 ```
 
@@ -3285,11 +3203,80 @@ Dans l'ensemble, les analyses DID 2x2 et staggered DID montrent que la création
 
 Les tests placebo (1997-2008) montre l'absence de d'effet avant la création des aires protégées, renforçant la crédibilité causale. Toutefois, on observe un léger effet positif moyen des aires protégées sur le centile de richesse dans les années 1 à 3 années suivant sa mise en place. Ces effets sont sont ni robustes ni durable.
 
+```{r}
+#| label: c2b-radius-exports
+# =====================================================================
+# C2b — export des sensibilités de rayon (C11/C12) et tableau comparatif
+# consolidé 5/10/15 km. La référence 10 km est la sortie C1 du chapitre 07
+# (output/main_results/h1_wealth_primary_estimates.csv), relue ici — aucune transcription
+# manuelle. Les limites d'équilibre (caliper élargi) sont relues depuis les
+# matching_result (diagnostics générés, jamais transcrits).
+# =====================================================================
+c2b_radius_results <- bind_rows(c2b_env$fits) |>
+  filter(spec_id %in% c("C11", "C12")) |>
+  relocate(spec_id, analysis, row_type, term)
+write_csv(c2b_radius_results, "output/sensitivity/buffer_radius_detailed_estimates.csv")
+
+c2b_radius_counts <- bind_rows(c2b_env$counts) |>
+  filter(spec_id %in% c("C11", "C12")) |>
+  relocate(spec_id, analysis, row_type, DHSYEAR, GROUP) |>
+  mutate(n_excluded = n_households - n_complete_case)
+write_csv(c2b_radius_counts, "output/sensitivity/buffer_radius_sample_counts.csv")
+
+# Tableau comparatif consolidé : coefficients de traitement (2x2 DID (2008-2021),
+# 2x2 Placebo DID (1997-2008), Staggered DID), binnes d'event-study et tests de pré-tendance, pour les
+# trois rayons (C01–C04 relus depuis la sortie C1 du chapitre 07).
+c2b_ref <- read_csv("output/main_results/h1_wealth_primary_estimates.csv", show_col_types = FALSE)
+c2b_radius_comparison <- bind_rows(
+  c2b_ref |>
+    filter(term %in% c("treat_post", "treat_on::1") |
+             grepl("^rel_year_2yr2::", term) |
+             term == "joint_pretrend_bins_-5_to_-2") |>
+    mutate(radius = "10 km"),
+  c2b_radius_results |>
+    filter(term %in% c("treat_post", "treat_on::1") |
+             grepl("^rel_year_2yr2::", term) |
+             term == "joint_pretrend_bins_-5_to_-2") |>
+    mutate(radius = if_else(spec_id == "C11", "5 km", "15 km"))
+) |>
+  relocate(radius, spec_id, analysis, row_type, term)
+write_csv(c2b_radius_comparison, "output/sensitivity/buffer_radius_comparison_5_10_15km.csv")
+
+# Limites d'équilibre connues (criterion préenregistré max |SMD| <= 0.1,
+# poids de matching seuls, dénominateur production) — relues depuis les
+# caches de matching ; les combinaisons signalées ne sont PAS réoptimisées.
+c2b_radius_cfgs <- tibble::tribble(
+  ~radius, ~cache_dir,               ~suffix,
+  "5 km",  "data/derived_robustness", "_5km",
+  "10 km", "data/derived",            "",
+  "15 km", "data/derived",            "_15km"
+)
+c2b_balance_flags <- purrr::pmap_dfr(c2b_radius_cfgs, function(radius, cache_dir, suffix) {
+  yrs <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
+  tibble::tibble(
+    radius = radius,
+    wave = yrs,
+    max_abs_smd_matching = vapply(sprintf("matching_result_%d%s.rds", yrs, suffix), function(f) {
+      p <- file.path(cache_dir, f)
+      if (!file.exists(p)) return(NA_real_)
+      round(max(abs(readRDS(p)$meta$smd_after)), 4)
+    }, numeric(1))
+  )
+}) |>
+  mutate(exceeds_registered_threshold = max_abs_smd_matching > 0.1)
+write_csv(c2b_balance_flags, "output/sensitivity/buffer_radius_balance_flags.csv")
+filter(c2b_balance_flags, exceeds_registered_threshold)
+```
+
+Trois combinaisons rayon–vague dépassent le critère d'équilibre préenregistré de 0,1 (poids de matching seuls) : 15 km–1997, 15 km–2013 et 5 km–2011. Il s'agit de calipers élargis conformément au remède préenregistré, dont l'élargissement était déjà épuisé au moment de la mise en cache ; ces combinaisons sont signalées telles quelles et ne sont pas réoptimisées (cf. livrable B2). Ces limites doivent être gardées à l'esprit dans la lecture des estimations correspondantes des bras de rayon.
+
 ###### Quantile treatment effect
 
 ```{r}
 #| label: qte-cic-15km
 #| eval: true
+#| fig-cap: "Quantile treatment effects for wealth, 15-km buffer"
+
 # Quantile treatment effects
 # Testing Quantile treatment effect------------------------------
 library(qte)
@@ -3326,7 +3313,7 @@ dat_placebo <- dat_15km %>%
 # with(dat_placebo, table(DHSYEAR, treat))
 
 cic_pre <-  suppressWarnings(CiC(
-  formla = wealth_centile_rural_simple ~ treat,
+  formla = wealth_centile_rural_weighted ~ treat,
   t = 2008, tmin1 = 1997, tname = "DHSYEAR",
   data = dat_placebo,
   panel = FALSE, # repeated cross-sections
@@ -3343,258 +3330,9 @@ ggqte(cic_pre) +
 
 ```
 
-Pour l'estimation principale (2008-2021), les résultats de QTE indiquent un effet négatif sur l'ensemble de la distribution de la richesse des ménages. Toutefois, l'impact du traitement n'est pas homogène pour toutes les classes. Il est plus marqué pour les classes moyennes (quantile variant de 0.30 à 0.60 avec des effets entre -20 et -23), tandis qu'il est plus faible ches les ménages les plus pauvres et les plus riches. L'effet moyen du traitement (ATE = -16.36) confirme une baisse significative du niveau de richesse associée à la proximité des aires protégées créées après 2008. Ces résultats suggèrent que la mise en place des aires protégées renforcent les inégalités.
+Pour l'estimation principale (2008-2021), le QTET CiC est positif et significatif de Q5 à Q65, avec des effets compris entre environ 10 et 12 points (Q5 : 10.0, SE = 2.6 ; Q35 : 12.4, SE = 2.2 ; Q65 : 5.7, SE = 2.8), puis non significatif au-delà de Q70. L'effet moyen (ATE = 6.73 ; SE = 1.31 ; IC à 95 % \[4.17 ; 9.30\]) indique que, sur cette analyse complémentaire non pondérée, les ménages des grappes traitées présentent des centiles de richesse supérieurs à leur contrefactuelle CiC sur la majorité de la distribution.
 
-Pour le placebo (1997-2008), Les ménages les plus pauvres semblent peu affectés, voire légèrement bénéficiaires de la mise en place des aires protégées, avec des QTE positifs.
-
-##### Effect on inequalities
-
-###### Staggered DID
-
-```{r}
-#| label: staggered-zscore-15km
-#| eval: true
-# Staggered DiD-----------------------------------------
-yvar <- "zscore_wealth"
-
-# did2s (Gardner) : statique + event-study--------------------------------
-# -- Statique (traitement "on/off")
-did2s_static <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
-)
-etable(did2s_static, headers = "did2s statique")
-
-# -- Event-study (avec binning -5..5, ref = -1 et never-treated)
-did2s_es <- did2s(
-  data        = dat3,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(rel_year_binned, ref = c(-1, Inf)),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
-)
-etable(did2s_es, headers = "did2s event-study (-5..5)")
-
-# Plot ES did2s
-plot_did2s <- broom::tidy(did2s_es, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_binned::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_binned::", "", term))) %>%
-  arrange(k)
-
-ggplot(plot_did2s, aes(k, estimate)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point() +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
-  labs(x = "Années relatives au 1er traitement (binnées -5..5)",
-       y = "Effet estimé",
-       title = "Event-study (did2s) - 15 km")
-
-# Test joint de pré-tendances (tous les leads k < 0)
-# On construit un motif regex pour k = -5..-1 présents dans le modèle
-leads_present <- plot_did2s$k[plot_did2s$k < 0]
-if(length(leads_present) > 0){
-  keep_regex <- paste0("^rel_year_binned::(", paste(leads_present, collapse="|"), ")$")
-  w <- wald_safe(did2s_es, keep = keep_regex)
-  if (!is.null(w)) print(w)
-}
-
-```
-
-L'estimation DID 2x2 montre que l'effet moyen d'être dans un cluster traité (situé à proximité des aires protégées créées après 2008) n'est pas statistiquement significatif sur le Z-score de l'indice de richesse (𝜷 = -7.35$e^-5$; SE = 0.0053). De plus R² et R² ajusté sont proches de zéro et identiques, indiquant que le modèle n'explique pratiquement aucune part de la variation du niveau de richesse.
-
-Le modèle event study ne met en évidence aucune tendance significative avant la mise en place des aires protégées. L'hypothèse des tendances parallèles est vérifié car l'hypothèse nulle est rejeté (p-value = 0.6222184 \> 0.05). Après la mise en place de l'aire protégée, un effet positif émerge deux ans après l'intervention (rel_year = 2: 0.0190\*\*\*). Toutefois, cet effet disparaît au bout de trois ans, indiquant que l'effet n'est pas durable. Le R² et R² ajusté montrent que la part de variance expliquée par le traitement est minimale.
-
-##### Heterogeneity
-
-```{r}
-#| label: heterogeneity-iucn-15km
-#| eval: true
-# DID 2x2-----------------------------------------------------
-dat2 <- dat_15km %>%
-  mutate(
-    treat_strict = as.integer(GROUP == "Treatment" & IUCN_CAT %in% c("Ia","Ib",
-                                                                     "II","III",
-                                                                     "IV")),
-    treat_multi  = as.integer(GROUP == "Treatment" & IUCN_CAT %in% c("V","VI"))
-  )
-
-
-# Placebo ---------------------------------------------------
-pre <- dat2 %>%
-  filter(DHSYEAR %in% c(1997, 2008)) %>%
-  mutate(post = as.integer(DHSYEAR == 2008))
-
-# Strict
-f_pre_strict <- as.formula(paste(
-  yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_strict <- feols(f_pre_strict, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Multi
-f_pre_multi <- as.formula(paste(
-  yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_multi <- feols(f_pre_multi, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Main estimation ---------------------------
-
-main <- dat2 %>%
-  filter(DHSYEAR %in% c(2008, 2021)) %>%
-  mutate(post = as.integer(DHSYEAR == 2021))
-
-m_main_strict <- feols(f_pre_strict, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-m_main_multi  <- feols(f_pre_multi, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-
-
-did_row <- function(model, year_post, term){
-  summary(model) %>% broom::tidy() %>%
-    filter(term == !!term) %>%
-    transmute(year = year_post, estimate, se = std.error)
-}
-
-did_df <- bind_rows(
-  did_row(m_pre_strict, 2008, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_main_strict, 2021, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_pre_multi, 2008, "treat_multi:post") %>% mutate(type = "multi"),
-  did_row(m_main_multi, 2021, "treat_multi:post") %>% mutate(type = "multi")
-) %>%
-  mutate(
-    period = factor(ifelse(year == 2008, "1997–2008", "2008–2021"),
-                    levels = c("1997–2008","2008–2021")),
-    lo = estimate - 1.96*se,
-    hi = estimate + 1.96*se
-  )
-
-
-pd <- position_dodge(width = 0.2)
-
-ggplot(did_df, aes(x = period, y = estimate, colour = type)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point(size = 3, position = pd) +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = .2, position = pd) +
-  labs(x = NULL, y = "Effet DID (centile de richesse)",
-       title = "DID 2×2 par type d’AP (strict vs usage multiple)")
-
-
-# did2s (Gardner) : statique + event-study--------------------------------
-# Création du groupe IUCN 
-dat3 <- dat3 %>%
-  filter(!is.na(IUCN_CAT), !is.na(treat_on)) %>%
-  mutate(
-    IUCN_group = case_when(
-    IUCN_CAT %in% c("Ia", "Ib", "II", "III", "IV") ~ "strict",
-    IUCN_CAT %in% c("V", "VI") ~ "usage_multiple", 
-    TRUE ~ NA_character_
-  ),
-  IUCN_group = factor(IUCN_group, levels = c("strict", "usage_multiple")),
-  # Les contrôles (rel_year = Inf) sont regroupés dans un niveau "never"
-  # persistant, référence de l'event-study avec la binne -1 (cf. 07)
-  rel_year_binned = factor(
-    if_else(is.finite(rel_year_binned), as.character(rel_year_binned), "never"),
-    levels = c(as.character(-5:5), "never")
-  )
-  ) %>%
-  filter(!is.na(IUCN_group)) %>%
-  # le sous-échantillon IUCN ne contient que des clusters de géographie de
-  # traitement (les contrôles n'ont pas d'IUCN_CAT) : niveaux non observés
-  # (p. ex. "never") retirés pour la référence de l'event-study
-  mutate(rel_year_binned = droplevels(rel_year_binned))
-
-run_did2s_es <- function(data, yvar) {
-  
-  # DID Statique
-  did2s_static_15km <- did2s(
-    data        = data,
-    yname       = yvar,
-    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-    second_stage = ~ treat_on * IUCN_group,
-    treatment   = "treat_on",
-    cluster_var = "cluster_uid",
-    weights     = "w_all"
-  )
-  print(etable(did2s_static_15km, headers = paste("did2s statique -", yvar)))
-  
-# DID event study
-  
-  did2s_es_15km <- did2s(
-    data = data,
-    yname = yvar, 
-    first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-    second_stage = ~ i(rel_year_binned, IUCN_group, ref = "-1"),
-    treatment   = "treat_on",
-    cluster_var = "cluster_uid",
-    weights     = "w_all"
-  )
-  
-  print(etable(did2s_es, 
-               headers = paste("did2s event-study (-5..5) par statut IUCN - buffer 15km", yvar)))
-  
-    # Extraction des coefficients
-  tidy_es <- broom::tidy(did2s_es_15km, conf.int = TRUE) %>%
-    filter(grepl("^rel_year_binned::", term)) %>%
-    mutate(
-      year = as.numeric(stringr::str_extract(term, "(?<=::)-?[0-9]+")),
-      
-      # identifier strict vs usage_multiple
-      group = case_when(
-        grepl("usage_multiple", term, ignore.case = TRUE) ~ "usage_multiple",
-        grepl("strict", term, ignore.case = TRUE) ~ "strict",
-        TRUE ~ NA_character_
-      ),
-      outcome = yvar
-    ) %>%
-    filter(!is.na(group))
-
-  #Plot
-  plot_title <- paste0("Event-study (did2s) -", yvar, "\nHétérogénéité par statut IUCN - buffer 15km")
-  
-  g <- ggplot(tidy_es, aes(x = year, y = estimate, color = group)) +
-    geom_hline(yintercept = 0, linetype = "dashed") +
-    geom_point(size = 2) +
-    geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0.2) +
-    labs(
-      x = "Années relatives au 1er traitement (binnées -5..5) - buffer 15 km",
-      y = "Effet estimé",
-      title = plot_title,
-      color = "Catégorie IUCN"
-    ) +
-    theme_minimal(base_size = 14)
-  
-  print(g)
-  
-  # Test de pré-tendances
-  leads <- tidy_es %>% filter(year < 0)
-  
-  if(nrow(leads) > 0){
-    keep_regex <- paste0("^rel_year_binned::(", paste(unique(leads$year), collapse="|"), "):")
-    w <- wald_safe(did2s_es_15km, keep = keep_regex)
-    if (!is.null(w)) print(w)
-  }
-  
-  return(list(
-    static = did2s_static_15km,
-    es     = did2s_es_15km,
-    coef   = tidy_es,
-    plot   = g
-  ))
-}
-
-
-res_wealth <- run_did2s_es(dat3, "wealth_centile_rural_weighted")
-res_zscore <- run_did2s_es(dat3, "zscore_wealth")
-
-```
+Pour le placebo (1997-2008), le QTET CiC est positif sur l'ensemble de la distribution et significatif (ATE = 19.47 ; SE = 1.88 ; IC à 95 % \[15.79 ; 23.15\]) ; ce placebo significatif constitue un signal de diagnostic défavorable pour cette analyse complémentaire non pondérée du bras 15 km (cf. convention de pondération notée dans la section 5 km).
 
 ## Sensibilité au mode d'appariement (GenMatch par défaut)
 
@@ -3603,6 +3341,7 @@ Le chapitre 5 retient pour l'appariement une implémentation « v2 » (cf. chapi
 ### Appariement selon les réglages par défaut de GenMatch
 
 ```{r}
+#| label: genmatch-default-run
 # Library
 library(tidyverse)
 library(haven)
@@ -3675,7 +3414,30 @@ run_genmatch_default <- function(year, overwrite = FALSE) {
 }
 
 yrs_gm <- c(1997, 2008, 2011, 2013, 2016, 2018, 2021)
-res_gm <- setNames(lapply(yrs_gm, run_genmatch_default), yrs_gm)
+
+# Garde-fou C2b : un cache construit avant la correction MICS 2018 (chapitres
+# 03/04, A/B2) doit être recalculé une fois. Les vagues dont les entrées sont
+# inchangées réutilisent leur cache (comparaison du compte éligible actuel au
+# meta du cache) ; aucune réoptimisation systématique au rendement.
+gm_stale <- vapply(yrs_gm, function(y) {
+  p <- file.path("data/derived_robustness", glue("genmatch_default_result_{y}.rds"))
+  if (!file.exists(p)) return(FALSE)
+  m <- readRDS(p)$meta
+  dm <- readRDS(glue("data/derived/hr_{y}_final.rds")) |>
+    filter(GROUP %in% c("Treatment", "Control")) |>
+    mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L)) |>
+    tidyr::drop_na(dplyr::all_of(matching_variables))
+  !identical(as.integer(m$n_eligible), nrow(dm))
+}, logical(1))
+if (any(gm_stale)) {
+  cat(glue(">> caches GenMatch par défaut obsolètes (entrées modifiées depuis la mise en cache) : ",
+           paste(yrs_gm[gm_stale], collapse = ", "), " -> réoptimisation\n"))
+}
+res_gm <- setNames(
+  lapply(seq_along(yrs_gm), function(i)
+    run_genmatch_default(yrs_gm[i], overwrite = unname(gm_stale[i]))),
+  yrs_gm
+)
 
 # Équilibre obtenu : comparaison GenMatch défauts vs implémentation v2 (chapitre 5)
 bal_cmp <- imap_dfr(res_gm, function(r, y) {
@@ -3690,7 +3452,7 @@ bal_cmp <- imap_dfr(res_gm, function(r, y) {
 })
 bal_cmp
 
-write_csv(bal_cmp, "output/balance_genmatch_default_vs_v2.csv")
+write_csv(bal_cmp, "output/sensitivity/genmatch_default_vs_optimized_balance.csv")
 ```
 
 Les réglages par défaut convergent très vite (0,6 à 14,5 minutes par vague ; l'algorithme s'arrête dès que la fonction objectif lexicographique cesse de s'améliorer), mais ils laissent un équilibre nettement moins bon que l'implémentation v2 : le max |SMD| après appariement s'échelonne de 0,04 à 0,35 selon la vague et dépasse le seuil préenregistré de 0,1 dans six vagues sur sept, contre une fourchette de 0,01 à 0,08 — toujours sous le seuil — pour l'implémentation principale. Ce constat confirme rétroactivement le choix de la fonction objectif opéré au chapitre 5 : la perte par défaut de `GenMatch()` (p-values des tests t et de Kolmogorov-Smirnov) ne cible pas directement le critère préenregistré, et l'appariement avec remise, sans caliper, réutilise un sous-ensemble restreint de contrôles (les lignes appariées incluent des doublons de contrôles).
@@ -3698,6 +3460,7 @@ Les réglages par défaut convergent très vite (0,6 à 14,5 minutes par vague ;
 ### Ré-estimation du DID échelonné sous l'appariement par défaut
 
 ```{r}
+#| label: genmatch-default-estimates
 library(did2s)
 
 load_waves_gm <- function(dir_fmt) {
@@ -3755,594 +3518,239 @@ dat_gm <- build_dat_gm(load_waves_gm("data/derived_robustness/data_matched_genma
 dat_v2 <- build_dat_gm(load_waves_gm("data/derived/data_matched_%s.rds"))
 
 yvar_gm <- "wealth_centile_rural_weighted"
-fs_gm <- ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 +
-  elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR
+rhs_gm <- c2b_controls
 
-est_static_gm <- function(d) did2s(
-  data = d, yname = yvar_gm, first_stage = fs_gm,
-  second_stage = ~ i(treat_on, ref = FALSE), treatment = "treat_on",
-  cluster_var = "cluster_uid", weights = "w_all")
-est_es_gm <- function(d) did2s(
-  data = d, yname = yvar_gm, first_stage = fs_gm,
-  second_stage = ~ i(rel_year_2yr2, ref = c("-1","never")), treatment = "treat_on",
-  cluster_var = "cluster_uid", weights = "w_all")
+est_static_gm <- function(d) bjs_imputation(
+  data = d, yname = yvar_gm, rhs_controls = rhs_gm,
+  fe_vars = c("treatment_cohort", "DHSYEAR"), treat_col = "treat_on",
+  g_col = "g_eff", t_col = "DHSYEAR", w_col = "w_all", cluster_col = "cluster_uid")
+est_es_gm <- function(d) bjs_event_study_2yr(
+  data = d, yname = yvar_gm, rhs_controls = rhs_gm,
+  fe_vars = c("treatment_cohort", "DHSYEAR"), treat_col = "treat_on",
+  g_col = "g_eff", t_col = "DHSYEAR", bin_col = "rel_year_2yr2",
+  w_col = "w_all", cluster_col = "cluster_uid")
+
+# Les quatre modèles sont conservés pour l'export C2b et la vérification de
+# comparabilité avec la référence 10 km (chapitre 08).
+m_static_gm <- est_static_gm(dat_gm)
+m_static_v2 <- est_static_gm(dat_v2)
+m_es_gm <- est_es_gm(dat_gm)
+m_es_v2 <- est_es_gm(dat_v2)
+
+# Comparabilité C2b : dat_v2 réestime la spécification C03 (chapitre 08) sur
+# les entrées 10 km de production (mêmes formules, poids, cohortes, binnes) ;
+# l'écart avec la référence C1 doit être numériquement nul.
+c2b_ref_csv <- "output/main_results/h1_wealth_primary_estimates.csv"
+if (file.exists(c2b_ref_csv)) {
+  c03_ref <- read_csv(c2b_ref_csv, show_col_types = FALSE) |>
+    filter(spec_id == "C03", term == "treat_on::1")
+  stopifnot("C2b : dat_v2 ne reproduit pas la référence C03 (statique 10 km)" =
+    isTRUE(all.equal(unname(m_static_v2$coef["treat_on::1"]),
+                     c03_ref$estimate[1], tolerance = 1e-8)))
+}
 
 # Comparaison de l'effet statique
 cmp_static <- bind_rows(
-  broom::tidy(est_static_gm(dat_gm), conf.int = TRUE) |>
+  m_static_gm$tidy |>
     filter(term == "treat_on::1") |>
     mutate(specification = "GenMatch défauts (avec remise, sans caliper)"),
-  broom::tidy(est_static_gm(dat_v2), conf.int = TRUE) |>
+  m_static_v2$tidy |>
     filter(term == "treat_on::1") |>
-    mutate(specification = "Implémentation v2 (chapitre 5)")
+    mutate(specification = "Implémentation v2 (chapitre 6)")
 ) |>
   dplyr::select(specification, estimate, std.error, p.value, conf.low, conf.high) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 cmp_static
-write_csv(cmp_static, "output/did_static_genmatch_default_vs_v2.csv")
+write_csv(cmp_static, "output/sensitivity/genmatch_default_vs_optimized_estimates.csv")
 
 # Comparaison de l'event study
 cmp_es <- bind_rows(
-  broom::tidy(est_es_gm(dat_gm), conf.int = TRUE) |>
-    filter(grepl("^rel_year_2yr2::", term)) |>
+  m_es_gm$tidy |>
     mutate(specification = "GenMatch défauts"),
-  broom::tidy(est_es_gm(dat_v2), conf.int = TRUE) |>
-    filter(grepl("^rel_year_2yr2::", term)) |>
-    mutate(specification = "v2 (chapitre 5)")
+  m_es_v2$tidy |>
+    mutate(specification = "v2 (chapitre 6)")
 ) |>
-  dplyr::select(specification, term, estimate, std.error, p.value) |>
+  dplyr::select(specification, component, term, estimate, std.error, p.value) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 cmp_es
+
+# =====================================================================
+# C2b — export C13c (appariement par défaut) dans le collecteur commun,
+# avec le test conjoint de pré-tendance BJS non traité.
+# =====================================================================
+c2b_add("C13", "Default GenMatch matching - staggered static BJS",
+        m_static_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_add("C13", "Default GenMatch matching - staggered event study BJS (2-yr bins)",
+        m_es_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_bjs_lab, inf_bjs_lab)
+c2b_wald_gm <- m_es_gm$wald
+if (!is.null(c2b_wald_gm)) {
+  print(c2b_wald_gm)
+  c2b_add_wald("C13", "Default GenMatch matching - joint pretrend test (BJS untreated Wald, pretreatment bins)",
+               c2b_wald_gm, m_es_gm, dat_gm, yvar_gm, units_cent, ws_orig, est_bjs_lab,
+               "EA x survey-wave clusters on untreated sample (Wald F)")
+}
 ```
 
 L'effet statique conserve le même signe positif (+6,3 centiles ; SE = 4,3) mais devient non significatif au seuil de 5 % (p = 0,15), contre +10,3 centiles (SE = 4,2 ; p = 0,01) pour la spécification principale. L'event study reproduit la même dynamique qualitative : aucun bin pré-traitement significatif (p ≥ 0,32) et des coefficients post-traitement positifs et croissants, mais individuellement non significatifs. Cette ampleur moindre et cette significativité plus faible sont cohérentes avec la moins bonne qualité d'équilibre de l'appariement par défaut, et avec la réutilisation avec remise d'un pool restreint de contrôles, qui réduit la puissance statistique. La conclusion qualitative — un effet positif, et non négatif, sur le niveau de vie des ménages — est inchangée ; c'est l'implémentation v2, alignée sur le plan pré-enregistré, qui fournit l'estimation la plus précise et la mieux équilibrée.
 
-## Test pour l'hypothèse multiple
+## Contrefactuels alternatifs H1 (C2b)
 
-Cette partie présente le tes tests multiples sur les variables de résultat et les hypothèses. Lorsqu'on teste beaucoup d'hypothèses, on augmente automatiquement le risque d'inférer à tort des effets significatifs, des problèmes de multiplicité des tests. Afin de mitiger ce risque, @benjamini1995 propose de contrôler la proportion moyenne des faux positifs parmi les résultats déclarés significatifs. La méthode de False Discovery Rate (FDR) est donc appliqué aux hypothèses secondaires H2 sur les inégalités entre ménages (évaluées via un z-score de l'indice de richesse) et H3 sur l'importance du mode de gouvernance des aires protégées. Pour se faire, les p-values des tests de H2 et H3 sont récupérées et triées dans l'ordre croissant avant d'appliquer la règle BH. Si pBH \< 0.05, le test est considéré comme significatif.
+Cette section conserve les comparaisons de contrefactuels déjà implémentées pour l'hypothèse H1 (10 km), ré-estimées sur les entrées finalisées (A/B2) avec les conventions de spécification congelées (contrôles du PAP, clustering EA × vague). Deux designs sont ré-estimés ici en réutilisant l'implémentation existante de `paper/design_diagnostics.R` :
 
-### Test multiple pour l'hypothèse H2
+- **DID ajusté sans appariement (« unmatched adjusted »)** : l'échantillon est la **population rurale éligible complète** (groupes Treatment/Control des fichiers `hr_<année>_final.rds`), pondérée par les **seuls poids d'enquête**, avec le même ajustement par régression. L'estimande est un contraste ajusté sur la population éligible — **pas** l'ATT apparié du chapitre 07 : ni l'échantillon ni la pondération ne sont ceux de la spécification principale.
+- **Entropy balancing sans appariement génétique** : rééquilibrage par entropie de la population éligible (`WeightIt`, méthode `"ebal"`, estimande ATT, poids d'enquête en `s.weights`, factor de vague), regroupé sur les deux vagues du 2x2 DID (2008 et 2021) — une règle de pondération unique, comme dans l'implémentation d'origine. L'estimande est un contraste de type ATT sur la population éligible, obtenu sans aucun appariement.
 
-H2-effect on inequalities: PA exacerbate economic inequalities, as better-off or better-connected individuals capture most of the benefits (tourism jobs, development projects).
+La comparaison avec la **calibration approximative post-appariement** (C10, chapitre 07) doit rester explicite : C10 part de l'échantillon **apparié** et ne recalibre que les poids de contrôle autour des poids combinés existants, alors que les deux designs ci-dessus ne passent jamais par l'appariement. La comparaison de l'**appariement aux réglages par défaut de GenMatch** (section précédente) complète le trio des contrefactuels alternatifs approuvés. Aucune nouvelle recherche d'appariement n'est lancée ; aucune restriction de support pré-traitement au niveau des AP n'est introduite ; la chronologie légale et la convention de datation restent inchangées (la sensibilité aux décrets permanents est traitée dans sa propre section).
 
 ```{r}
-# NB : fuzzySim était chargé ici mais jamais utilisé ; bibliothèque retirée
-# (package non installé, aucun appel dans le chapitre).
-library(did2s)
+#| label: c2b-alt-counterfactuals
+# =====================================================================
+# C13 — contrefactuels alternatifs H1 existants (10 km), réutilisés depuis
+# paper/design_diagnostics.R (même construction ; entrées finalisées A/B2 ;
+# contrôles, clustering et convention 2x2 identiques au chapitre 07).
+# =====================================================================
+library(WeightIt)
+# Dénominateur SMD de production (défini dans utils/weights_load_matched.R,
+# déjà sourcé par le chapitre 07 dans un rendu complet du livre)
+if (!exists("compute_smd_denominator")) source("utils/weights_load_matched.R")
 
-# Chargement des données
-d97 <- read_rds("data/derived/data_matched_1997.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_1995,
-         spei_wc_n_1 = spei_wc_1996,
-         spei_wc_n   = spei_wc_1997) %>%
-  mutate(hv219 = zap_labels(hv219), # hhh sex (1/2)
-         hv220 = zap_labels(hv220)) # hhh age (num)
+c2b_matching_vars <- c(
+  "treecover_area_2000", "slope_2000", "elevation_2000",
+  "population_count_2000", "traveltime_2000_2000"
+)
 
-d08 <- read_rds("data/derived/data_matched_2008.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2006,
-         spei_wc_n_1 = spei_wc_2007,
-         spei_wc_n   = spei_wc_2008) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d11 <- read_rds("data/derived/data_matched_2011.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2009,
-         spei_wc_n_1 = spei_wc_2010,
-         spei_wc_n   = spei_wc_2011) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d13 <- read_rds("data/derived/data_matched_2013.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2011,
-         spei_wc_n_1 = spei_wc_2012,
-         spei_wc_n   = spei_wc_2013) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d16 <- read_rds("data/derived/data_matched_2016.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2014,
-         spei_wc_n_1 = spei_wc_2015,
-         spei_wc_n   = spei_wc_2016) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d18 <- read_rds("data/derived/data_matched_2018.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2016,
-         spei_wc_n_1 = spei_wc_2017,
-         spei_wc_n   = spei_wc_2018) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-d21 <- read_rds("data/derived/data_matched_2021.rds") %>%
-  rename(spei_wc_n_2 = spei_wc_2019,
-         spei_wc_n_1 = spei_wc_2020,
-         spei_wc_n   = spei_wc_2021) %>%
-  mutate(hv219 = zap_labels(hv219),
-         hv220 = zap_labels(hv220))
-
-# Préparation des données
-dat <- bind_rows(d97, d08, d11, d13, d16, d18, d21) %>%
-  filter(GROUP %in% c("Treatment","Control")) %>%
-  mutate(
-    hv219   = factor(hv219, levels = c(1,2), labels = c("Homme","Femme")), # sexe (cat.)
-    hv220   = as.numeric(hv220),                                           # âge
-    treat   = as.integer(GROUP == "Treatment"),
-    w_svy   = hv005 / 1e6,
-    w_all   = w_svy * weights, # poids d'enquête × poids de matching (si 'weights' existe)
-    id      = row_number(),
-    treatment_date = as.Date(treatment_date),
-    treat_on = as.integer(treat == 1 & survey_reference_date(DHSYEAR) >= treatment_date),
-    # Cohorte de traitement g_eff (année calendaire d'entrée en traitement,
-# décalée d'un an si l'AP entre en vigueur après le 1er juin) ; contrôles
-# dans une cohorte "never" persistante. (NA neutralisés sur une année fictive.)
-    g_eff = {
-      ty <- as.integer(format(treatment_date, "%Y"))
-      ty[is.na(ty)] <- 2000L
-      if_else(treat == 1,
-              ty + as.integer(treatment_date > survey_reference_date(ty)),
-              NA_integer_)
-    },
-    treatment_cohort = factor(if_else(treat == 1, as.character(g_eff), "never")),
+# Population éligible 10 km des vagues 2008 et 2021 (comme design_diagnostics.R :
+# SPEI t-1 reconstruit depuis spei_wc_<vague - 1>, cf. add_spei).
+c2b_yrs_2x2 <- c(2008, 2021)
+c2b_add_spei <- function(y) {
+  d <- readRDS(glue("data/derived/hr_{y}_final.rds")) |>
+    dplyr::filter(GROUP %in% c("Treatment", "Control"))
+  d$spei_wc_n_1 <- d[[paste0("spei_wc_", y - 1L)]]
+  d
+}
+c2b_elig <- purrr::map2_dfr(c2b_yrs_2x2, c2b_yrs_2x2, ~ c2b_add_spei(.x)) |>
+  dplyr::mutate(
+    treat = as.integer(GROUP == "Treatment"),
+    # 2x2 DID (2008-2021) comme design_diagnostics.R : vague 2008 = pré, 2021 = post
+    post = as.integer(DHSYEAR == 2021),
+    treat_post = treat * post,
+    hv219 = factor(haven::zap_labels(hv219)),
+    hv220 = as.numeric(haven::zap_labels(hv220)),
+    w_svy = hv005 / 1e6,
     cluster_uid = interaction(DHSYEAR, hv001, drop = TRUE)
-    )
-
-# compute relative years and binned relative years
-dat2 <- dat %>%
-  mutate(
-    rel_year = if_else(treat == 1, as.numeric(DHSYEAR - g_eff), Inf),
-    rel_year_clipped = case_when(
-      is.infinite(rel_year) ~ NA_real_,
-      TRUE ~ pmax(pmin(rel_year, 10), -10)
-    ),
-    rel_year_2yr = case_when(
-      is.na(rel_year_clipped) ~ NA_integer_,
-      rel_year_clipped <= -9  ~ -5,
-      rel_year_clipped <= -7  ~ -4,
-      rel_year_clipped <= -5  ~ -3,
-      rel_year_clipped <= -3  ~ -2,
-      rel_year_clipped <= -1  ~ -1,
-      rel_year_clipped <=  1  ~  0,
-      rel_year_clipped <=  3  ~  1,
-      rel_year_clipped <=  5  ~  2,
-      rel_year_clipped <=  7  ~  3,
-      rel_year_clipped <=  9  ~  4,
-      TRUE                    ~  5
-    ),
-    GROUP2 = case_when(GROUP == "Treatment" ~ "Treat.",
-                      GROUP == "Control"   ~ "Ctrl.")
-  ) 
-
-## Label for binned years
-bin_label <- function(k) {
-  dplyr::case_when(
-    is.na(k) ~ NA_character_,
-    k == -5L ~ "min to -9",
-    k == -4L ~ "-8 to -7",
-    k == -3L ~ "-6 to -5",
-    k == -2L ~ "-4 to -3",
-    k == -1L ~ "-2 to -1",
-    k ==  0L ~ "0 to 1",
-    k ==  1L ~ "2 to 3",
-    k ==  2L ~ "4 to 5",
-    k ==  3L ~ "6 to 7",
-    k ==  4L ~ "8 to 9",
-    k ==  5L ~ "10 to max",
-    TRUE     ~ as.character(k)
   )
-}
+if (inherits(c2b_elig, "sf")) c2b_elig <- sf::st_drop_geometry(c2b_elig)
 
-# per-year bars (use unclipped years, otherwise -18 etc collapse to -10)
-year_counts <- dat2 %>%
-  filter(is.finite(rel_year), !is.na(GROUP2)) %>%
-  count(GROUP2, rel_year, name = "n_obs")
+# C13a : DID ajusté, population éligible complète, poids d'enquête seuls
+c2b_add("C13", "Unmatched adjusted - 2x2 DID (2008-2021) (eligible population, survey weights)",
+        feols(as.formula(c2b_formula_2x2),
+              data = c2b_elig, weights = ~ w_svy, cluster = ~ cluster_uid),
+        c2b_elig, c2b_outcome, units_cent,
+        "survey weights only (w_svy; no matching)", est_2x2_lab, inf_2x2_lab)
 
-# binned "top bars" + labels
-bin_top <- dat2 %>%
-  filter(is.finite(rel_year), !is.na(rel_year_2yr), !is.na(GROUP2)) %>%
-  group_by(GROUP2, rel_year_2yr) %>%
-  summarise(
-    y = dplyr::n(),
-    min_rel = min(rel_year),
-    max_rel = max(rel_year),
-    ymin = 0,
-    ymax = dplyr::n(),
-    xmin = min(rel_year) - 0.5,
-    xmax = max(rel_year) + 0.5,
-    .groups = "drop"
-  ) %>%
-  mutate(
-    lab = bin_label(rel_year_2yr),
-    xmin = case_when(
-      rel_year_2yr == -5L ~ min_rel - 0.5,
-      rel_year_2yr == -4L ~ -8.5,
-      rel_year_2yr == -3L ~ -6.5,
-      rel_year_2yr == -2L ~ -4.5,
-      rel_year_2yr == -1L ~ -2.5,
-      rel_year_2yr ==  0L ~ -0.5,
-      rel_year_2yr ==  1L ~  1.5,
-      rel_year_2yr ==  2L ~  3.5,
-      rel_year_2yr ==  3L ~  5.5,
-      rel_year_2yr ==  4L ~  7.5,
-      rel_year_2yr ==  5L ~  9.5
-    ),
-    xmax = case_when(
-      rel_year_2yr == -5L ~ -8.5,
-      rel_year_2yr == -4L ~ -6.5,
-      rel_year_2yr == -3L ~ -4.5,
-      rel_year_2yr == -2L ~ -2.5,
-      rel_year_2yr == -1L ~ -0.5,
-      rel_year_2yr ==  0L ~  1.5,
-      rel_year_2yr ==  1L ~  3.5,
-      rel_year_2yr ==  2L ~  5.5,
-      rel_year_2yr ==  3L ~  7.5,
-      rel_year_2yr ==  4L ~  9.5,
-      rel_year_2yr ==  5L ~  max_rel + 0.5
-    ),
-    xmid = (xmin + xmax) / 2
-  )
+# C13b : entropy balancing SANS appariement génétique (pooled 2008-2021)
+c2b_2x2 <- c2b_elig |> dplyr::filter(DHSYEAR %in% c(2008, 2021)) |>
+  dplyr::mutate(wave = factor(DHSYEAR))
+c2b_wobj <- weightit(
+  reformulate(c(c2b_matching_vars, "wave"), response = "treat"),
+  data = c2b_2x2, method = "ebal", estimand = "ATT",
+  s.weights = c2b_2x2$w_svy)
+c2b_2x2$w_entropy <- as.numeric(weights(c2b_wobj)) * c2b_2x2$w_svy
 
-count_binned_obs_plot <- ggplot() +
-  geom_col(
-    data = year_counts,
-    aes(x = rel_year, y = n_obs, fill = "Annual count"),
-    colour = NA
-  ) +
-  geom_rect(
-    data = bin_top,
-    aes(
-      xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-      colour = "Binned count"
-    ),
-    fill = NA,
-    linewidth = 0.4
-  ) +
-  geom_text(
-    data = bin_top,
-    aes(x = xmid, y = y, label = lab),
-    vjust = -0.4,
-    size = 4,
-    show.legend = FALSE
-  ) +
-  scale_fill_manual(
-    name = NULL,
-    breaks = "Annual count",
-    values = c("Annual count" = "grey70")
-  ) +
-  scale_colour_manual(
-    name = NULL,
-    breaks = "Binned count",
-    values = c("Binned count" = "black")
-  ) +
-  guides(
-    fill = guide_legend(override.aes = list(colour = NA)),
-    colour = guide_legend(override.aes = list(fill = NA, linewidth = 0.8))
-  ) +
-  labs(x = "Relative year", y = "Number of observations") +
-  theme_minimal(base_size = 15) +
-  theme(
-    legend.position = "top",
-    legend.box = "horizontal"
-  )
-
-
-# Outcome
-yvar <- "zscore_wealth"
-
-# fixest DID 2×2: placebo 1997–2008, traitement 2008–2021 ------------------
-
-# Placebo 1997–2008
-pre <- dat %>%
-  filter(DHSYEAR %in% c(1997, 2008)) %>%
-  mutate(post = as.integer(DHSYEAR == 2008),
-         treat_post = treat * post)
-
-f_pre <- as.formula(paste(
-  yvar, "~ treat + post + treat_post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre <- feols(f_pre, data = pre, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Traitement 2008–2021
-main <- dat %>%
-  filter(DHSYEAR %in% c(2008, 2021)) %>%
-  mutate(post = as.integer(DHSYEAR == 2021),
-         treat_post = treat * post)
-
-f_main <- f_pre  # même formule
-
-m_main <- feols(f_main, data = main, weights = ~ w_all, cluster = ~ cluster_uid)
-
-etable(m_pre, m_main, headers = c("Placebo 97–08", "Traitement 08–21"))
-
-# Extraction compacte des deux effets DID
-did_row <- function(model, year_post, vc = ~ cluster_uid, term = "treat_post"){
-  summary(model, vcov = vc) %>% broom::tidy() %>%
-    filter(term == !!term) %>%
-    transmute(year = year_post, estimate, se = std.error)
-}
-did_df <- bind_rows(
-  did_row(m_pre, 2008),
-  did_row(m_main, 2021)
-) %>%
-  mutate(period = factor(ifelse(year == 2008, "1997–2008 (placebo)", "2008–2021 (effect)"),
-                         levels = c("1997–2008 (placebo)", "2008–2021 (effect)")),
-         lo = estimate - 1.96*se,
-         hi = estimate + 1.96*se)
-
-h2_2x2_plot <- ggplot(did_df, aes(x = period, y = estimate)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = .2) +
-  geom_point(size = 3) +
-  labs(x = NULL, y = "Effect on z-score of wealth index centile",
-       title = "Impact on inequalities: 2x2 DiD impact on local population (< 10km)")
-
-# Statique (traitement "on/off")
-did2s_static_h2 <- did2s(
-  data        = dat2,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(treat_on, ref = FALSE),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
+# Invariant ATT : les traités conservent leur poids d'enquête
+stopifnot(
+  "C13b : les poids des traités ne sont pas conservés (ATT)" =
+    isTRUE(all.equal(c2b_2x2$w_entropy[c2b_2x2$treat == 1L],
+                     c2b_2x2$w_svy[c2b_2x2$treat == 1L])),
+  "C13b : poids d'entropie non strictement positifs" =
+    all(c2b_2x2$w_entropy > 0) && all(is.finite(c2b_2x2$w_entropy))
 )
 
+c2b_add("C13", "Entropy balancing without genetic matching - 2x2 DID (2008-2021) (eligible population)",
+        feols(as.formula(c2b_formula_2x2),
+              data = c2b_2x2, weights = ~ w_entropy, cluster = ~ cluster_uid),
+        c2b_2x2, c2b_outcome, units_cent,
+        "entropy balancing (WeightIt ebal, ATT, s.weights = survey weights; no matching)",
+        est_2x2_lab, inf_2x2_lab)
 
-# Event study
-dat2 <- dat2 |>
-  mutate(
-    rel_year_2yr2 = case_when(
-      is.na(rel_year_2yr) ~ "never",
-      TRUE ~ as.character(rel_year_2yr)
-    ),
-    rel_year_2yr2 = factor(
-      rel_year_2yr2,
-      levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never")
-    )
-  )
-
-did2s_es_2yr <- did2s(
-  data        = dat2,
-  yname       = yvar,
-  first_stage = ~ spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000 | treatment_cohort + DHSYEAR,
-  second_stage= ~ i(rel_year_2yr2, ref = c("-1", "never")),
-  treatment   = "treat_on",
-  cluster_var = "cluster_uid",
-  weights     = "w_all"
-)
-
-etable(did2s_es_2yr, headers = "did2s event-study (2-yr bins ±10)")
-
-# Tidy coefficients and plot
-plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_2yr::", term)) %>%
-  mutate(k = as.numeric(sub("^rel_year_2yr::", "", term))) %>%
-  arrange(k)
-
-plot_did2s_2yr <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_2yr2::", term)) %>%          # <- fix
-  mutate(k = sub("^rel_year_2yr2::", "", term)) %>%    # keep as string (includes "never")
-  mutate(k = factor(k, levels = c("-5","-4","-3","-2","0","1","2","3","4","5","never"))) %>%
-  arrange(k)
-
-h2_event_study_plot <- ggplot(plot_did2s_2yr, aes(k, estimate)) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  geom_point() +
-  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = .2) +
-  labs(
-    x = "Year-to-treatment (binned by 2 and at ±10 years)",
-    y = "Estimated effect on z-score of wealth centile",
-    title = "Impact on inequalities: Event-study with 2-year bins"
-  ) + 
-  scale_x_discrete(labels = bin_label)
-
-
-# Return relevant objects
-list(
-  did2s_tidy = plot_did2s_2yr,
-  plot = h2_event_study_plot
-)
-
-# Extraction des p-values de H2
-# DID statique
-p_H2_static <- broom::tidy(did2s_static_h2) %>%
-  filter(term == "treat_on::1") %>%
-  transmute(
-    hypothesis = "H2_static",
-    term      = term,
-    estimate  = estimate,
-    std.error = std.error,
-    p_value   = p.value
-  )
-
-# Event study
-ev_tidy <- broom::tidy(did2s_es_2yr, conf.int = TRUE) %>%
-  filter(grepl("^rel_year_2yr2::", term)) %>%
-  mutate(
-    k = sub("^rel_year_2yr2::", "", term),
-    k = factor(k, levels = c("-5","-4","-3","-2","-1","0","1","2","3","4","5","never"))
-  ) %>%
-  arrange(k) %>%
-  transmute(
-    hypothesis = "H2_event",
-    term      = term,
-    estimate  = estimate,
-    std.error = std.error,
-    p_value   = p.value
-  )
-
-
-all_tests <- bind_rows(
-  p_H2_static,
-  ev_tidy
-)
-
-
-# Application de la correction FDR
-results_FDR <- all_tests %>%
-  arrange(p_value) %>%
-  mutate(
-    p_BH = p.adjust(p_value, method = "BH"),
-    significant_5pct = p_BH < 0.05
-  )
-
-results_FDR
-
+# Diagnostics d'équilibre C13b : max |SMD| par vague après pondération, avec
+# le dénominateur production (SD des traités éligibles, cf. chapitre 07/B).
+c2b_ebal_diag <- bind_rows(lapply(c2b_yrs_2x2, function(yr) {
+  dw <- c2b_2x2 |> filter(DHSYEAR == yr)
+  den <- compute_smd_denominator(yr, radius = "10km")
+  Xt <- as.matrix(dw[dw$treat == 1L, c2b_matching_vars])
+  Xc <- as.matrix(dw[dw$treat == 0L, c2b_matching_vars])
+  wc <- dw$w_entropy[dw$treat == 0L]
+  targets <- colSums(Xt * dw$w_entropy[dw$treat == 1L]) / sum(dw$w_entropy[dw$treat == 1L])
+  smd <- (targets - colSums(Xc * wc) / sum(wc)) / den
+  data.frame(wave = yr,
+             max_abs_smd_ebal = round(max(abs(smd)), 4),
+             n_treated = sum(dw$treat == 1L), n_control = sum(dw$treat == 0L),
+             ess_control = round(sum(wc)^2 / sum(wc^2), 1))
+}))
+c2b_ebal_diag
 ```
-
-L'estimation DID statique indique qu'en moyenne, la création des aires protégées n'a pas modifié significativement le z-score de l'indice de richesse des ménages exposés (treat_on = 1 : +0,019 ; SE = 0,013 ; p = 0,14). L'analyse dynamique par event study ne met en évidence aucun bin clairement significatif : le seul coefficient au voisinage du seuil est le bin post-traitement 6–7 ans (+0,027 ; p = 0,05), et le bin pré-traitement −6 à −5 ans est marginalement négatif (−0,025 ; p = 0,06). Après application de la correction FDR à l'ensemble des onze tests de H2 (DID statique et bins de l'event study), aucun résultat ne demeure significatif (p_BH minimal = 0,34). On ne trouve donc pas de signal robuste d'un effet des aires protégées sur les inégalités.
-
-L'analyse distributionnelle (QTE, estimée dans les tests de sensibilité aux buffers de 5 et 15 km ci-dessus) nuance ce constat : les effets estimés varient le long de la distribution de richesse, les quantiles inférieurs à intermédiaires apparaissant les plus pénalisés dans ces spécifications alternatives. Cette hétérogénéité n'entre toutefois pas dans le champ de la correction multiple et doit être interprétée avec prudence, d'autant que les bras de buffer s'appuient encore sur l'implémentation d'appariement d'origine (cf. section « Sensibilité au mode d'appariement »).
-
-### Test multiple pour l'hypothèse H3
-
-H3-heterogeneity: Impacts vary across PA depending on governance, community participation, and management approaches.
 
 ```{r}
-library(stringr)
-yvar <- "wealth_centile_rural_weighted"
+#| label: c2b-alt-exports
+# Export C2b (C13) : table tidy et effectifs, directement depuis les objets
+# ajustés. Les lignes C14 (décrets permanents) sont ajoutées à la même table
+# consolidée par leur propre bloc d'export plus bas dans le chapitre.
+c2b_alt_results <- bind_rows(c2b_env$fits) |>
+  filter(spec_id == "C13") |>
+  relocate(spec_id, analysis, row_type, term)
+write_csv(c2b_alt_results, "output/sensitivity/alternative_counterfactuals_estimates.csv")
 
-# Classification stricte (IUCN I-IV) vs multi-usage (IUCN V-VI) : définition
-# partagée via utils/iucn_sets.R
-source("utils/iucn_sets.R")
+c2b_alt_counts <- bind_rows(c2b_env$counts) |>
+  filter(spec_id == "C13") |>
+  relocate(spec_id, analysis, row_type, DHSYEAR, GROUP) |>
+  mutate(n_excluded = n_households - n_complete_case)
+write_csv(c2b_alt_counts, "output/sensitivity/alternative_counterfactuals_sample_counts.csv")
 
-# DID 2x2-----------------------------------------------------
-dat3 <- dat %>%
-  mutate(
-    treat_strict = as.integer(GROUP == "Treatment" & is_strict(IUCN_CAT)),
-    treat_multi  = as.integer(GROUP == "Treatment" & is_multi(IUCN_CAT))
-  )
-
-# Placebo ---------------------------------------------------
-
-# Strict
-
-pre_strict <- dat3 %>%
-  filter(
-    DHSYEAR %in% c(1997, 2008),
-    treat_strict == 1 | (GROUP == "Control")
-  ) %>%
-  mutate(post = as.integer(DHSYEAR == 2008))
-
-
-f_pre_strict <- as.formula(paste(
-  yvar, "~ treat_strict + post + treat_strict:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_strict <- feols(f_pre_strict, data = pre_strict, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Multi
-pre_multi <- dat3 %>%
-  filter(
-    DHSYEAR %in% c(1997, 2008),
-    treat_multi == 1 | (GROUP == "Control")
-  ) %>%
-  mutate(post = as.integer(DHSYEAR == 2008))
-
-
-f_pre_multi <- as.formula(paste(
-  yvar, "~ treat_multi + post + treat_multi:post +",
-  "spei_wc_n_1 + hv219 + hv220 + treecover_area_2000 + slope_2000 + elevation_2000 + population_count_2000 + traveltime_2000_2000"
-))
-
-m_pre_multi <- feols(f_pre_multi, data = pre_multi, weights = ~ w_all, cluster = ~ cluster_uid)
-
-# Main estimation ---------------------------
-
-main_strict <- dat3 %>%
-  filter(
-    DHSYEAR %in% c(2008, 2021),
-    treat_strict == 1 | (GROUP == "Control")
-  ) %>%
-  mutate(post = as.integer(DHSYEAR == 2021))
-
-m_main_strict <- feols(f_pre_strict, data = main_strict, weights = ~ w_all, cluster = ~ cluster_uid)
-
-main_multi <- dat3 %>%
-  filter(
-    DHSYEAR %in% c(2008, 2021),
-    treat_multi == 1 | (GROUP == "Control")
-  ) %>%
-  mutate(post = as.integer(DHSYEAR == 2021))
-
-m_main_multi  <- feols(f_pre_multi, data = main_multi, weights = ~ w_all, cluster = ~ cluster_uid)
-
-
-did_row <- function(model, year_post, term){
-  summary(model) %>% broom::tidy() %>%
-    filter(term == !!term) %>%
-    transmute(year = year_post, estimate, se = std.error)
-}
-
-did_df <- bind_rows(
-  did_row(m_pre_strict, 2008, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_main_strict, 2021, "treat_strict:post") %>% mutate(type = "strict"),
-  did_row(m_pre_multi, 2008, "treat_multi:post") %>% mutate(type = "multi"),
-  did_row(m_main_multi, 2021, "treat_multi:post") %>% mutate(type = "multi")
-) %>%
-  mutate(
-    period = factor(ifelse(year == 2008, "1997–2008", "2008–2021"),
-                    levels = c("1997–2008","2008–2021")),
-    lo = estimate - 1.96*se,
-    hi = estimate + 1.96*se
-  )
-
-# Calcul des p-values
-did_df <- did_df %>%
-  mutate(
-    t_stat = estimate / se,           
-    p_value = 2 * (1 - pnorm(abs(t_stat)))
-  )
-
-# Application de FDR
-did_df <- did_df %>%
-  arrange(p_value) %>%
-  mutate(
-    p_BH = p.adjust(p_value, method = "BH"),      
-    significant_5pct = p_BH < 0.05          
-  )
-
-did_df
-
-tbl_gt <- did_df %>%
-  dplyr::select(type, period, year, estimate, lo, hi, t_stat, p_value, p_BH, significant_5pct) %>%
-  gt() %>%
-  tab_header(
-    title = "DID Estimates with FDR Correction",
-    subtitle = "Strict vs Multi IUCN categories"
-  ) %>%
-  fmt_number(
-    columns = vars(estimate, lo, hi, t_stat, p_value, p_BH),
-    decimals = 3
-  ) %>%
-  cols_label(
-    type = "Category",
-    period = "Period",
-    year = "Year",
-    estimate = "Coefficient",
-    lo = "CI Lower",
-    hi = "CI Upper",
-    t_stat = "t-stat",
-    p_value = "p-value",
-    p_BH = "p-value (FDR BH)",
-    significant_5pct = "Significant"
-  ) %>%
-  tab_style(
-    style = cell_fill(color = "lightgreen"),
-    locations = cells_body(
-      columns = vars(significant_5pct),
-      rows = significant_5pct == TRUE
-    )
-  )
-
-tbl_gt
-
-
+c2b_alt_results |>
+  filter(row_type %in% c("effect", "benchmark"),
+         term %in% c("treat_post", "treat_on::1")) |>
+  transmute(spec_id, analysis, term, estimate, std.error, conf.low, conf.high,
+            p.value, n_obs, n_clusters)
 ```
 
-Avant correction multiple, aucun des quatre coefficients n'est significatif au seuil de 5 % : l'effet placebo 1997–2008 est de −7,9 centiles pour les aires strictes (SE = 8,9) et de +1,5 pour les aires multi-usage (SE = 11,1), et l'effet principal 2008–2021 de +10,7 centiles pour les aires strictes (SE = 8,8 ; p = 0,23) et de +4,7 pour les aires multi-usage (SE = 6,9 ; p = 0,50). Après correction FDR, aucun résultat ne demeure significatif (p_BH ≥ 0,66). L'hypothèse H3 d'une hétérogénéité des impacts selon le mode de gouvernance ne trouve donc pas de support dans ces données : aires strictes et multi-usage produisent des effets de même signe (positif), estimés avec une forte incertitude, en particulier pour les aires strictes dont l'échantillon apparié est plus restreint.
+## Tests multiples : familles 2x2 DID (2008-2021) figées
+
+La convention BH de la révision distingue exactement deux familles de deux tests :
+
+- Famille secondaire enregistrée : 2x2 DID (2008-2021) H2 signé (C15, position relative intra-grappe, sans interprétation en termes d'inégalité) et contraste 2x2 DID (2008-2021) H3 strict moins multi-usages (C18).
+- Famille corrective de révision : 2x2 DID (2008-2021) H2 écart-type des centiles (C16) et 2x2 DID (2008-2021) H2 écart-type de l'Index A (C17).
+
+Les placebos sont des diagnostics. Les effets propres à chaque catégorie H3 et les estimations échelonnées/dynamiques sont supplémentaires et ne font partie d'aucune de ces familles 2x2 DID (2008-2021). Le PAP demande une correction des hypothèses secondaires mais ne définit pas de façon unique la famille exacte ; cette convention opérationnelle a été figée dans le protocole de révision, sans prétendre à un préenregistrement rétrospectif.
+
+Les tableaux ci-dessous lisent les exports issus des objets modèles des chapitres C3/C4. Aucun modèle H2 ou H3 n'est réestimé ici. Les p-values brutes et ajustées ainsi que la composition exacte sont exportées dans `output/main_results/mht_secondary_registered_families.csv` ; le registre des exclusions figure dans `output/main_results/mht_secondary_test_membership.csv`.
+
+```{r}
+#| label: tbl-secondary-2x2-bh
+#| tbl-cap: "Frozen 2x2 DID (2008-2021) families: raw and separately BH-adjusted p-values."
+#| error: false
+bh_c4 <- readr::read_csv("output/main_results/mht_secondary_registered_families.csv", show_col_types = FALSE)
+stopifnot(nrow(bh_c4) == 4L, all(table(bh_c4$family) == 2L))
+gt::gt(bh_c4 |> dplyr::select(family, spec_id, test, estimate, std.error,
+  conf.low, conf.high, p.value, p_BH))
+```
+
+La mise en commun de H3 corrige le groupe de comparaison et permet le test direct de différence. Elle ne garantit pas les tendances parallèles et ne corrige pas la rareté des grappes strictes. Le placebo strict et le contraste placebo sont rapportés au chapitre 08 avec leurs p-values brutes ; ils ne sont pas inclus dans la correction 2x2 DID (2008-2021).
+
+### Ancienne famille exploratoire H2 : explicitement distincte
+
+Le tableau exploratoire déjà présent (statique H2 signé et dix coefficients dynamiques, onze tests) est conservé séparément, alimenté par l'export C3 régénéré. Sa correction ne couvre ni les tests secondaires enregistrés ni les résultats correctifs de dispersion. Une absence de significativité du z-score signé ne constitue pas une preuve d'absence d'effet sur les inégalités.
+
+```{r}
+#| label: tbl-exploratory-h2-fdr
+#| tbl-cap: "Existing exploratory H2 static/dynamic family (11 tests); separate from both 2x2 DID (2008-2021) families."
+exploratory_h2 <- readr::read_csv("output/main_results/mht_exploratory_h2_fdr.csv", show_col_types = FALSE)
+stopifnot(nrow(exploratory_h2) == 11L)
+gt::gt(exploratory_h2 |> dplyr::select(analysis, term, estimate, std.error,
+  p.value, p_BH_exploratory))
+```
+
+L'ancien tableau H3 qui ajustait ensemble quatre effets de sous-groupe (dont deux placebos) est remplacé par le contraste 2x2 DID (2008-2021) groupé de la famille enregistrée ci-dessus. Il ne représente pas une famille enregistrée supplémentaire.
 
 ## Pseudo Panel
 
@@ -4601,16 +4009,60 @@ years_data <- list(
   "2021" = data_matched_2021
 )
 
-results_all <- lapply(names(years_data), function(year) {
-  df <- years_data[[year]]
-  treated <- df$wealth_centile_rural_simple[df$GROUP == "Treatment"]
-  control <- df$wealth_centile_rural_simple[df$GROUP == "Control"]
+# Reconstruction des paires réelles issues de l'allocation d'appariement
+# génétique original (figée en B2) : psens calcule les bornes de Rosenbaum du
+# test de rang signé APPARIÉ — x et y doivent être alignés par paire. Les
+# indices de paires de matching_result_<année> (pair_index_treated[i] <->
+# pair_index_control[i]) désignent les ménages dans la grille d'éligibilité
+# de production, reconstruite ici à partir des intrants hr finalisés
+# (recette build_eligible de production) ; les résultats appariés sont
+# ensuite alignés par identifiant de ménage (vague/EA/ménage).
+MATCHING_VARIABLES <- c("treecover_area_2000", "slope_2000", "elevation_2000",
+                        "population_count_2000", "traveltime_2000_2000")
+hh_key <- function(d) paste(d$DHSYEAR, d$hv001, d$hv002, sep = "_")
 
-  # Test de Wilcoxon pour psens
-  wilcox_test <- wilcox.test(treated, control)
+rebuild_eligible <- function(yr) {
+  readRDS(glue::glue("data/derived/hr_{yr}_final.rds")) |>
+    dplyr::filter(GROUP %in% c("Treatment", "Control")) |>
+    dplyr::mutate(treatment = if_else(GROUP == "Treatment", 1L, 0L)) |>
+    tidyr::drop_na(dplyr::all_of(MATCHING_VARIABLES))
+}
+
+# Paires alignées + vérification de la correspondance par identifiants
+aligned_pairs <- function(year, outcome_var) {
+  df  <- years_data[[year]]
+  mr  <- readRDS(glue::glue("data/derived/matching_result_{year}.rds"))
+  elig <- rebuild_eligible(year)
+  stopifnot(
+    nrow(elig) == mr$meta$n_eligible,
+    nrow(df) == mr$meta$n_matched,
+    nrow(df) == 2 * mr$meta$n_treated,
+    length(mr$pair_index_treated) == length(mr$pair_index_control),
+    all(elig$GROUP[mr$pair_index_treated] == "Treatment"),
+    all(elig$GROUP[mr$pair_index_control] == "Control")
+  )
+  key_t <- hh_key(elig)[mr$pair_index_treated]
+  key_c <- hh_key(elig)[mr$pair_index_control]
+  df_t <- df[df$GROUP == "Treatment", , drop = FALSE]
+  df_c <- df[df$GROUP == "Control", , drop = FALSE]
+  stopifnot(
+    setequal(key_t, hh_key(df_t)),
+    setequal(key_c, hh_key(df_c))
+  )
+  treated <- df_t[[outcome_var]][match(key_t, hh_key(df_t))]
+  control <- df_c[[outcome_var]][match(key_c, hh_key(df_c))]
+  stopifnot(!anyNA(treated), !anyNA(control))
+  list(treated = treated, control = control, n_pairs = length(treated))
+}
+
+results_all <- lapply(names(years_data), function(year) {
+  pairs <- aligned_pairs(year, "wealth_centile_rural_weighted")
+
+  # Test de Wilcoxon apparié (rang signé), cohérent avec la statistique de psens
+  wilcox_test <- wilcox.test(pairs$treated, pairs$control, paired = TRUE)
 
   # Sensibilité sur les p-values
-  res_p <- psens(x = treated, y = control, Gamma = 3, GammaInc = 0.5)
+  res_p <- psens(x = pairs$treated, y = pairs$control, Gamma = 3, GammaInc = 0.5)
 
   list(
     Year = year,
@@ -4621,29 +4073,25 @@ results_all <- lapply(names(years_data), function(year) {
 print(results_all)
 
 # Extraire les résultats dans un tibble
-# NB : les bornes de Hodges-Lehmann (hlsens) exigeaient un appariement 1:1
-# (x et y de même longueur) ; le design final d'appariement par profils ATT
-# équilibrés produit des groupes de tailles inégales avec poids d'appariement,
-# rendant hlsens inapplicable. La sensibilité aux valeurs non observées est
-# conservée via psens (bornes Gamma sur la p-value), compatible avec des
-# groupes inégaux.
+# Les paires 1:1 reconstruites ci-dessus rendent psens applicable tel quel.
+# La borne de Hodges-Lehmann (hlsens) reste hors de la convention de
+# rapportation gelée : seule la sensibilité de la p-value (psens, bornes
+# Gamma) est produite.
 results_tbl <- lapply(names(years_data), function(year) {
-  df <- years_data[[year]]
-  treated <- df$wealth_centile_rural_simple[df$GROUP == "Treatment"]
-  control <- df$wealth_centile_rural_simple[df$GROUP == "Control"]
+  pairs <- aligned_pairs(year, "wealth_centile_rural_weighted")
 
-  # Test de Wilcoxon
-  wilcox_test <- wilcox.test(treated, control)
+  # Test de Wilcoxon apparié
+  wilcox_test <- wilcox.test(pairs$treated, pairs$control, paired = TRUE)
 
   # Sensibilité
-  res_p <- psens(x = treated, y = control, Gamma = 3, GammaInc = 0.5)
+  res_p <- psens(x = pairs$treated, y = pairs$control, Gamma = 3, GammaInc = 0.5)
 
   # Extraire les bornes min/max pour p-value
   tibble(
     Year = year,
     Wilcoxon_p = wilcox_test$p.value,
-    Gamma_p_min = min(res_p$bounds$Upper, res_p$bounds$Lower),
-    Gamma_p_max = max(res_p$bounds$Upper, res_p$bounds$Lower)
+    Gamma_p_min = min(res_p$bounds[["Lower bound"]], res_p$bounds[["Upper bound"]]),
+    Gamma_p_max = max(res_p$bounds[["Lower bound"]], res_p$bounds[["Upper bound"]])
   )
 }) %>%
   bind_rows()
@@ -4660,14 +4108,16 @@ tbl_gt <- results_tbl %>%
   ) %>%
   cols_label(
     Year = "Survey Year",
-    Wilcoxon_p = "Wilcoxon p-value",
+    Wilcoxon_p = "Wilcoxon paired p-value",
     Gamma_p_min = "Gamma p min",
     Gamma_p_max = "Gamma p max"
   )
 
 ```
 
-Le résultat montre que les effets estimés diffèrent selon les années, mais restent globablement peu robustes face à l'hypothèse d'un biais non observé. En 2008, 2011 et 2016, les tests suggèrent un effet significatif lorsqu'on suppose l'absence de biais ( Γ = 1). cependant, cet effet disparaît rapidement dès qu'un faible déséquilibre non mesuré est introduit ( Γ \> 1). Les bornes de p-values dépassent le seuil de 0.05, remettant en question la significativité. Pour les années 1997, 2013 et 2021, aucun effet significatif n'est détecté et les bornes de sensibilité montrent qu'un biais très faible suffit à rendre les conclusions incertaines. (Les bornes de Hodges-Lehmann, qui exigent un appariement 1:1, ne sont plus calculées avec le design final d'appariement par profils ATT — cf. note du chunk.)
+Le résultat montre que les effets estimés diffèrent selon les années, mais restent globablement peu robustes face à l'hypothèse d'un biais non observé. Les bornes sont calculées sur les paires appariées réelles de l'allocation d'appariement génétique originale (revérifiée par identifiants de ménage) et sur le résultat de richesse pondéré produit. À Γ = 1 (aucun biais caché), la différence appariée est significative en 2008 (p apparié bilatéral = 0,0001 ; différence négative), en 2011 (p \< 0,0001 ; différence positive) et en 2021 (p \< 0,0001 ; différence positive) ; elle ne l'est pas en 1997, 2013, 2016 et 2018. La robustesse à un biais caché reste faible : pour 2011, la significativité tient encore à Γ = 1,5 (borne supérieure 0,026) mais disparaît à Γ = 2 (borne supérieure 0,67) ; pour 2021, elle disparaît dès Γ = 1,5 (borne supérieure 0,116) ; pour 2008, l'intervalle des p-values possibles inclut déjà, à Γ = 1,5, des valeurs de part et d'autre de 0,05. Pour les vagues sans différence significative à Γ = 1, l'intervalle s'élargit immédiatement au-delà de Γ \> 1. (La borne de Hodges-Lehmann, hlsens, reste hors de la convention de rapportation gelée ; seule la sensibilité de la p-value appariée, psens, est produite — cf. note du chunk.)
+
+**Limites de cette analyse de sensibilité appariée non pondérée.** psens évalue la sensibilité de la différence appariée intra-vague, sans pondération d'enquête : les poids hv005 utilisés par l'estimateur DID pondéré ne sont pas pris en compte (les poids d'appariement originaux valent exactement 1, seule la pondération d'enquête différencie les ménages appariés). L'analyse porte sur le niveau du résultat dans chaque vague, et non sur la différence double (post − pré) du DID ; ses bornes Γ concernent l'assignation du traitement au sein des paires appariées, et non la structure en grappes (EA × vague) de l'inférence DID. Il s'agit donc d'un diagnostic complémentaire de sensibilité aux confondeurs non observés au niveau du ménage, et non d'une sensibilité de l'estimation DID elle-même.
 
 ## Effets hétérogènes
 
@@ -4888,13 +4338,13 @@ Le résultat montre que les aires protégées n'ont pas d'impact significatif su
 
 ## Sensibilité à la datation du traitement : décrets de création permanents
 
-Cette section évalue la sensibilité des estimations échelonnées du chapitre 07 à la définition de la **date d'entrée en traitement**. Dans la spécification principale, le traitement d'une aire protégée date du **premier jalon individuel de protection ou de gestion vérifié** (registre de `01-treatment-assignation.qmd` : arrêté de mise en protection temporaire, contrat ou délégation de gestion, etc.). La variante testée ici remplace cette date par celle du **premier décret de création définitive (permanent) vérifié** (`date_permanent` du même registre : décret individuel, ou site nommé dans un décret collectif dont l'appariement est documenté `high`/`medium`). La protection temporaire et ses prorogations, la délégation de gestion, les actes blanket et les modifications ultérieures de limites ne qualifient pas ; lorsqu'aucun décret ne peut être attribué avec certitude (absence de décret vérifié, ou décret daté au-delà de la fenêtre d'observation), les catchments potentiels de l'AP sont classés `Excluded` et ne rejoignent jamais le pool de contrôle.
+Cette section évalue la sensibilité des estimations échelonnées du chapitre 07 à la définition de la **date d'entrée en traitement**. Dans la spécification principale, le traitement d'une aire protégée date du **premier jalon individuel de protection ou de gestion vérifié** (registre de `01-treatment-assignment.qmd` : arrêté de mise en protection temporaire, contrat ou délégation de gestion, etc.). La variante testée ici remplace cette date par celle du **premier décret de création définitive (permanent) vérifié** (`date_permanent` du même registre : décret individuel, ou site nommé dans un décret collectif dont l'appariement est documenté `high`/`medium`). La protection temporaire et ses prorogations, la délégation de gestion, les actes blanket et les modifications ultérieures de limites ne qualifient pas ; lorsqu'aucun décret ne peut être attribué avec certitude (absence de décret vérifié, ou décret daté au-delà de la fenêtre d'observation), les catchments potentiels de l'AP sont classés `Excluded` et ne rejoignent jamais le pool de contrôle.
 
 **Portée de l'exercice.** Il s'agit d'une analyse de sensibilité à la **datation** du traitement, et non d'une estimation de l'effet causal incrémental du statut permanent : les deux scénarios datent le même traitement de deux façons différentes, ils ne constituent pas deux designs causaux distincts. Les formules d'estimation, les covariables du PAP, les pondérations (enquête × appariement), le clustering (grappes d'enquête), les bornes temporelles et les binnes d'event-study sont strictement identiques au chapitre 07 ; seule la date d'entrée en traitement change, avec sa conséquence sur la construction des cohortes (`g_eff`) et de `treat_on`.
 
 ### Définition et échantillon
 
-L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignation.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_v2.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
+L'export de classification « permanent » (`data/derived/cluster_treatment_classification_staggered_permanent_robustness.csv`, produit par `01-treatment-assignment.qmd`) passe par la **chaîne de production identique** : jointure des covariables du chapitre 04, puis appariement génétique v2 du chapitre 05 (`utils/matching_genetic.R` : optimisation `genoud` des poids sur la cible préenregistrée max |SMD| ≤ 0,10, puis assignation gloutonne 1:1 sans remise sous caliper de distance, élargi — remède PAP — si nécessaire), réexécuté en isolation sur la nouvelle affectation. Aucun fichier de production n'est modifié ; les intermédiaires vivent dans un cache local ignoré par git (`documentation/permanent_decree_estimation/data/`), validé par empreinte md5 des entrées — si le cache est absent ou périmé (entrées modifiées), le chunk ci-dessous relance automatiquement la chaîne complète en isolation (`pa_perm_run_substitution(force = TRUE)` de `utils/pa_permanent_decree_scenario.R`). L'appariement et l'estimation passent par le script suivi `utils/pa_permanent_decree_scenario.R`, qui encapsule cette chaîne sous forme de fonctions réutilisables (le comportement des chemins de production reste inchangé).
 
 L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est **indépendante de la datation** et s'applique à l'identique dans les deux scénarios ; elle se distingue du statut `Excluded` induit par l'absence de décret résolu (Tsinjoarivo Ambalaomby, Ivohiboro, Kinkony Lake). L'incertitude documentaire restante sur Ankafobe (décret 2021-919 vs texte « PROJET » 2026-1526 non adopté) n'a aucune conséquence ici : aucune grappe assignée, cohorte 2022 postérieure à la fenêtre d'observation.
 
@@ -4902,10 +4352,9 @@ L'exclusion de la Rivière Nosivolo (géométrie linéaire, cf. chapitre 01) est
 #| label: perm-scenario-setup
 #| message: false
 #| warning: false
-library(did2s)
-library(broom)
-source("utils/pa_permanent_scenario.R")
-source("utils/iucn_sets.R")
+# BJS (2024) pour comparaison GenMatch défauts vs v2
+source("utils/pa_permanent_decree_scenario.R")
+source("utils/pa_iucn_categories.R")
 
 # Cache du scénario permanent validé par empreinte md5 des entrées.
 # Si le cache est absent ou périmé (entrées modifiées), la chaîne
@@ -5059,7 +4508,7 @@ tbl_perm_static <- est_all_sc |>
     std.error = "É.-t.",
     nobs = "N"
   ) |>
-  tab_caption("Effet statique (did2s, traité au 1er juin de référence) : datation principale vs décrets permanents")
+  tab_caption("Effet statique (BJS, traité au 1er juin de référence) : datation principale vs décrets permanents")
 
 tbl_perm_static
 ```
@@ -5067,9 +4516,58 @@ tbl_perm_static
 L'effet statique garde le même signe (positif) et le même ordre de grandeur dans les deux scénarios : H1 passe de 5,45 (é.-t. 3,63) à 3,92 (é.-t. 3,30) centiles de richesse, soit un niveau d'environ 28 % plus faible sous la datation permanente ; H2 passe de 0,0173 (é.-t. 0,0074) à 0,0227 (é.-t. 0,0081) écart-type, légèrement plus élevé. Aucun scénario ne fait basculer un résultat significatif en non significatif ou inversement (H2 : t ≈ 2,4 et 2,8 ; H1 statique reste imprécis, t ≈ 1,5 et 1,2). L'hétérogénéité H3 suit la même logique, avec la limite de support propre au sous-échantillon strict signalée au chapitre 07, qui se retrouve — et se durcit — sous datation permanente.
 
 ```{r}
+#| label: c2b-perm-export
+# =====================================================================
+# C2b — export C14 : lignes H1 (statique + event-study) des deux scénarios
+# de datation, extraites directement des objets ajustés (pa_perm_run_models),
+# puis consolidation dans la table des contrefactuels alternatifs C13.
+# =====================================================================
+c2b_perm_nc <- bind_rows(
+  dat2_main_sc |> sf::st_drop_geometry() |>
+    dplyr::summarise(scenario = "principal", n_clusters = dplyr::n_distinct(cluster_uid)),
+  dat2_perm_sc |> sf::st_drop_geometry() |>
+    dplyr::summarise(scenario = "permanent", n_clusters = dplyr::n_distinct(cluster_uid))
+)
+
+c2b_perm_h1 <- est_all_sc |>
+  filter(model_id %in% c("h1_static", "h1_es")) |>
+  dplyr::left_join(c2b_perm_nc, by = "scenario") |>
+  transmute(
+    spec_id = "C14",
+    analysis = paste(
+      "Permanent-decree scenario -", scenario,
+      if_else(family == "static", "staggered static BJS",
+              "staggered event study BJS (2-yr bins)")),
+    row_type = "effect",
+    term,
+    estimate, std.error, statistic, p.value, conf.low, conf.high,
+    outcome,
+    outcome_units = "wealth centile 0-100",
+    weight_scheme = "original (w_all = survey x matching)",
+    estimator = "BJS (2024) WLS imputation (controls_pap)",
+    inference = "BJS Theorem 3 conservative EA x wave clustered SE",
+    n_obs = nobs,
+    n_clusters
+  )
+write_csv(c2b_perm_h1, "output/sensitivity/permanent_decree_timing_h1.csv")
+
+# Consolidation : ajout des lignes C14 à la table des contrefactuels
+# alternatifs écrite plus haut dans le chapitre (C13)
+c2b_alt_path <- "output/sensitivity/alternative_counterfactuals_estimates.csv"
+c2b_alt_all <- if (file.exists(c2b_alt_path)) {
+  bind_rows(read_csv(c2b_alt_path, show_col_types = FALSE), c2b_perm_h1)
+} else c2b_perm_h1
+write_csv(c2b_alt_all, c2b_alt_path)
+
+c2b_perm_h1 |>
+  filter(term %in% c("treat_on::1", "rel_year_2yr2::3")) |>
+  transmute(analysis, term, estimate, std.error, p.value, n_obs, n_clusters)
+```
+
+```{r}
 #| label: perm-scenario-es-figure
 #| message: false
-#| fig-cap: "Event-study (did2s, binnes de deux ans) : datation principale vs décrets permanents. Seules les binnes estimables sont représentées ; les binnes sans support ne sont ni tracées ni assimilées à zéro."
+#| fig-cap: "Event-study (BJS, binnes de deux ans) : datation principale vs décrets permanents. Les binnes pré-traitement proviennent de la régression séparée sur l'échantillon non traité (référence −2/−1) et les binnes post-traitement de l'imputation BJS. Seules les binnes estimables sont représentées."
 es_plot_sc <- est_all_sc |>
   filter(family == "es", model_id %in% c("h1_es", "h2_es"), !is.na(term)) |>
   mutate(
@@ -5187,3 +4685,89 @@ prep_sc$counts
 - **Design effectivement monocohorte.** Sous datation permanente, l'adoption échelonnée s'effondre sur une seule cohorte observée (2015) : l'event-study ne peut pas soutenir des dynamiques fines et les binnes « −6 à −5 », « 4 à 5 », « 8 à 9 » et « 10 et plus » (indices −3, +2, +4 et +5) sont **non estimables** par construction (aucune observation) ; elles ne sont ni tracées ni rapportées comme des zéros.
 - **Pré-periods non propres.** Les AP redatées en cohorte 2015 incluent celles datées 2009 et 2014 dans le scénario principal (décisions collectives, protections temporaires) : leurs observations 2008–2013 peuvent donc correspondre à des années de protection ou de gestion temporaires déjà effectives. Les coefficients de pré-period du scénario permanent ne sont pas des pré-tendances « non traitées » au sens propre et sous-estiment, le cas échéant, les écarts au contrefactuel non traité.
 - **Portée.** L'exercice explore la sensibilité des estimations au moment retenu de l'entrée en traitement ; il ne date pas le début opérationnel de la protection et n'identifie pas d'effet distinct du statut permanent. Aucune affirmation directionnelle sur un biais n'est possible sans hypothèse d'identification supplémentaire.
+
+## Sensibilité à la datation du traitement : arrêté collectif de 2008 (`18633/2008`)
+
+En symétrie du test sur les décrets permanents (borne tardive), cette section évalue la sensibilité des résultats H1 à une **borne précoce** faisant débuter le traitement dès l'arrêté interministériel collectif de protection temporaire n° 18633/2008 (17 octobre 2008, publié au JO le 10 novembre 2008), rattaché par proxy SAPM à 34 des 52 AP éligibles (ainsi qu'aux 5 arrêtés site-spécifiques du 2 décembre 2008, publiés au JO le 15 décembre 2008).
+
+Comme toutes les grappes rurales traitées de ces 39 AP dans l'enquête DHS 2008 ont été enquêtées à partir du 20 décembre 2008 (donc après la signature et la publication au JO), cette variante place l'ensemble des 39 AP de 2008 en **cohorte 2008** (entrée en traitement antérieure à l'enquête DHS 2008, DHS 1997 devenant l'unique vague pré-traitement), tandis que les 13 AP postérieures à 2008 conservent leur date de signature vérifiée et la règle du 1er juin du reste de l'étude. L'appartenance `GROUP` (`Treatment` / `Control` / `Excluded`) étant strictement identique entre les classifications principale et *blanket* sur l'ensemble des 3 175 grappes × 7 vagues (`0` divergence), **aucun ré-appariement n'est nécessaire**.
+
+```{r}
+#| label: c2008-scenario-run
+#| message: false
+#| warning: false
+source("utils/pa_collective_2008_scenario.R")
+
+c2008_inv <- pa_c2008_verify_invariance()
+c2008_res <- pa_c2008_run_estimations(export = TRUE)
+
+c2008_res$cohort_support |>
+  gt() |>
+  fmt_number(columns = -cohort, decimals = 0) |>
+  cols_label(
+    cohort = "Cohorte",
+    n_pas = "AP",
+    n_waves_before = "Vagues avant",
+    n_waves_after = "Vagues après",
+    n_hh_before = "Ménages avant",
+    n_hh_after = "Ménages après",
+    n_cl_before = "Grappes avant",
+    n_cl_after = "Grappes après"
+  ) |>
+  tab_caption("Support des cohortes sous datation par l'arrêté collectif de 2008 (cohorte 2008 antérieure à DHS 2008)")
+```
+
+```{r}
+#| label: c2008-scenario-estimates
+#| message: false
+#| warning: false
+c2008_summary <- c2008_res$estimates |>
+  filter(row_type == "effect") |>
+  transmute(
+    Spécification = analysis,
+    Coefficient = estimate,
+    `É.-t.` = std.error,
+    `IC 95 %` = sprintf("[%+.2f, %+.2f]", conf.low, conf.high),
+    `p` = p.value,
+    N = n_obs,
+    Grappes = n_clusters
+  )
+
+c2008_summary |>
+  gt() |>
+  fmt_number(columns = c(Coefficient, `É.-t.`), decimals = 2) |>
+  fmt_number(columns = p, decimals = 3) |>
+  fmt_number(columns = c(N, Grappes), decimals = 0) |>
+  tab_caption("Effets H1 (centile de richesse rurale, 10 km) sous datation par l'arrêté collectif de 2008")
+```
+
+```{r}
+#| label: c2008-scenario-es-figure
+#| message: false
+#| warning: false
+#| fig-cap: "Event-study H1 (BJS, binnes de 2 ans) sous datation par l'arrêté collectif de 2008 (pré-tendances sur échantillon non traité, référence −2/−1 ; seulement 2 grappes traitées dans la binne de référence)."
+c2008_es_df <- c2008_res$estimates |>
+  filter(row_type == "effect_dynamic") |>
+  mutate(
+    bin = sub("^rel_year_2yr2::", "", term),
+    bin = factor(bin, levels = setdiff(pa_c2008_es_levels, "never"))
+  )
+
+ggplot(c2008_es_df, aes(bin, estimate)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey45") +
+  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0.2, colour = "#2C5282") +
+  geom_point(size = 2.6, colour = "#2C5282") +
+  scale_x_discrete(labels = pa_c2008_bin_label) +
+  labs(
+    x = "Année relative au traitement (binnes de 2 ans)",
+    y = "Effet estimé (centiles de richesse)",
+    title = "Event-study H1 — arrêté collectif de 2008 (avant DHS 2008)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+```
+
+Deux constats ressortent de cette borne précoce :
+
+- **Perte du placebo 1997–2008 et estimation 2×2 1997–2021.** DHS 2008 devenant post-traitement pour 31 des 35 grappes traitées, le test placebo 1997–2008 n'est plus disponible et le 2×2 pré-post propre devient **1997–2021**, qui reste positif mais imprécis (**+8,67 centiles**, é.-t. 8,33, *p* = 0,300 ; 128 grappes).
+- **Effondrement du support de base échelonné.** Dans l'imputation BJS à 7 vagues, l'effet statique passe à **−2,81 centiles** (IC 95 % [−17,57 ; +11,94]), car toute la ligne de base pré-traitement de la cohorte 2008 (39 AP sur 52) repose sur **8 grappes en DHS 1997** (253 ménages, 11 ans avant l'arrêté), tandis que les vagues 2008 et 2013 entrent dans la période post-traitement. Aucune estimation n'étaye un appauvrissement généralisé, mais le résultat échelonné principal dépend du choix de dater l'entrée en traitement au premier acte nominatif plutôt qu'à l'arrêté collectif de 2008.
